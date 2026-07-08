@@ -1,0 +1,77 @@
+import { Theme } from "theme.slint";
+import { TextEdit } from "std-widgets.slint";
+
+export component MainWindow inherits Window {
+    width: 1024px;
+    height: 768px;
+    title: "PGML Editor";
+    background: Theme.background;
+
+    in-out property <string> document-text: "// PGML Document: Ethereal Workspace\n[SECTION] Header\n  [TITLE] The Biophilic Manifesto [/TITLE]\n[/SECTION]";
+    callback document_text_changed(string);
+
+    VerticalLayout {
+        // Toolbar
+        Rectangle {
+            height: 64px;
+            background: Theme.surface.with-alpha(0.8);
+            border-color: Theme.outline-variant.with-alpha(0.2);
+            border-width: 1px;
+            
+            HorizontalLayout {
+                padding: Theme.padding-lg;
+                Text {
+                    text: "PGML Editor";
+                    color: Theme.primary;
+                    font-size: 22px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            // Sidebar
+            Rectangle {
+                width: 256px;
+                background: Theme.surface.with-alpha(0.7);
+                border-color: Theme.outline-variant.with-alpha(0.3);
+                border-width: 1px;
+                
+                VerticalLayout {
+                    padding: Theme.padding-md;
+                    Text {
+                        text: "Workspace";
+                        color: Theme.on-surface-variant;
+                        font-size: 13px;
+                    }
+                }
+            }
+
+            // Editor
+            Rectangle {
+                padding: Theme.padding-md;
+                
+                Rectangle {
+                    background: Theme.surface.with-alpha(0.9);
+                    border-radius: Theme.border-radius;
+                    border-width: 1px;
+                    border-color: Theme.outline-variant.with-alpha(0.2);
+                    
+                    TextEdit {
+                        text: root.document-text;
+                        font-size: 14px;
+                        wrap: TextWrap.word-wrap;
+                        x: Theme.padding-md;
+                        y: Theme.padding-md;
+                        width: parent.width - Theme.padding-md * 2;
+                        height: parent.height - Theme.padding-md * 2;
+                        edited => {
+                            root.document_text_changed(self.text);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
