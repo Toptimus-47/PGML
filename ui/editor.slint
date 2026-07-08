@@ -1,77 +1,497 @@
 import { Theme } from "theme.slint";
 import { TextEdit } from "std-widgets.slint";
 
-export component MainWindow inherits Window {
-    width: 1024px;
-    height: 768px;
-    title: "PGML Editor";
-    background: Theme.background;
+export struct LineData {
+    raw-text: string,
+    rich-text: string,
+}
 
-    in-out property <string> document-text: "// PGML Document: Ethereal Workspace\n[SECTION] Header\n  [TITLE] The Biophilic Manifesto [/TITLE]\n[/SECTION]";
-    callback document_text_changed(string);
+// ─── 아이콘 버튼 컴포넌트 ───────────────────────────────────────────────────
+component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> tooltip-text;
+    in property <bool>   filled: false;
 
+    callback clicked;
+
+    width: 40px;
+    height: 40px;
+    border-radius: Theme.radius-md;
+
+    background: touch.pressed  ? Theme.surface-variant
+              : touch.has-hover ? Theme.surface-container-high.with-alpha(0.6)
+              : transparent;
+
+    animate background { duration: 120ms; }
+
+    Text {
+        text: root.icon;
+        font-size: 20px;
+        color: Theme.on-surface-variant;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// ─── 상단 툴바 ────────────────────────────────────────────────────────────────
+component TopBar inherits Rectangle {
+    in property <string> file-name: "document.pgml";
+
+    callback save-clicked;
+    callback bold-clicked;
+    callback italic-clicked;
+    callback link-clicked;
+    callback array-clicked;
+
+    height: Theme.toolbar-height;
+    background: Theme.glass-surface;
+    border-color: Theme.outline-variant.with-alpha(0.2);
+    border-width: 1px;
+
+    // 툴바 내부 전체를 VerticalLayout으로 감싸 수직 중앙 정렬 보장
     VerticalLayout {
-        // Toolbar
-        Rectangle {
-            height: 64px;
-            background: Theme.surface.with-alpha(0.8);
-            border-color: Theme.outline-variant.with-alpha(0.2);
-            border-width: 1px;
-            
-            HorizontalLayout {
-                padding: Theme.padding-lg;
-                Text {
-                    text: "PGML Editor";
-                    color: Theme.primary;
-                    font-size: 22px;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                }
-            }
-        }
+        alignment: center;
+        padding-left: Theme.space-lg;
+        padding-right: Theme.space-lg;
 
         HorizontalLayout {
-            // Sidebar
-            Rectangle {
-                width: 256px;
-                background: Theme.surface.with-alpha(0.7);
-                border-color: Theme.outline-variant.with-alpha(0.3);
-                border-width: 1px;
-                
-                VerticalLayout {
-                    padding: Theme.padding-md;
+            spacing: Theme.space-sm;
+            alignment: space-between;
+
+            // 좌측: 메뉴 + 로고 + 파일명
+            HorizontalLayout {
+                spacing: Theme.space-md;
+                alignment: start;
+
+                // 메뉴 아이콘
+                IconButton { icon: "☰"; }
+
+                // 리프 아이콘 + 타이틀
+                HorizontalLayout {
+                    spacing: Theme.space-xs;
+                    alignment: start;
+                    Text { text: "🌿"; font-size: 20px; vertical-alignment: center; }
                     Text {
-                        text: "Workspace";
-                        color: Theme.on-surface-variant;
-                        font-size: 13px;
+                        text: "PGML Editor";
+                        color: Theme.primary;
+                        font-size: Theme.font-size-h3;
+                        font-weight: 700;
+                        vertical-alignment: center;
                     }
                 }
-            }
 
-            // Editor
-            Rectangle {
-                padding: Theme.padding-md;
-                
+                // 파일명 칩 — Opacity 10% 배경
                 Rectangle {
-                    background: Theme.surface.with-alpha(0.9);
-                    border-radius: Theme.border-radius;
-                    border-width: 1px;
+                    height: 32px;
+                    border-radius: Theme.radius-md;
+                    background: Theme.on-surface.with-alpha(0.10);
                     border-color: Theme.outline-variant.with-alpha(0.2);
-                    
-                    TextEdit {
-                        text: root.document-text;
-                        font-size: 14px;
-                        wrap: TextWrap.word-wrap;
-                        x: Theme.padding-md;
-                        y: Theme.padding-md;
-                        width: parent.width - Theme.padding-md * 2;
-                        height: parent.height - Theme.padding-md * 2;
-                        edited => {
-                            root.document_text_changed(self.text);
+                    border-width: 1px;
+                    HorizontalLayout {
+                        padding-left: Theme.space-md;
+                        padding-right: Theme.space-md;
+                        spacing: Theme.space-xs;
+                        alignment: center;
+                        Text { text: "📄"; font-size: 14px; vertical-alignment: center; }
+                        Text {
+                            text: root.file-name;
+                            font-size: Theme.font-size-label;
+                            color: Theme.on-surface-variant;
+                            vertical-alignment: center;
                         }
                     }
                 }
             }
+
+            // 우측: 포맷 버튼 + 구분선 + Save 버튼
+            HorizontalLayout {
+                spacing: Theme.space-xs;
+                alignment: center;
+
+                Rectangle { width: 1px; height: 24px; background: Theme.outline-variant; }
+
+                IconButton { icon: "𝐁"; tooltip-text: "Bold"; clicked => { root.bold-clicked(); } }
+                IconButton { icon: "𝘐"; tooltip-text: "Italic"; clicked => { root.italic-clicked(); } }
+                IconButton { icon: "🔗"; tooltip-text: "Link"; clicked => { root.link-clicked(); } }
+                IconButton { icon: "[]"; tooltip-text: "Array"; clicked => { root.array-clicked(); } }
+
+                // Save 버튼
+                Rectangle {
+                    height: 36px;
+                    width: 80px;
+                    border-radius: Theme.radius-md;
+                    background: save-touch.has-hover ? Theme.primary : Theme.primary-container;
+                    animate background { duration: 150ms; }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: Theme.space-xs;
+                        Text { text: "☁"; font-size: 14px; color: save-touch.has-hover ? Theme.on-primary : Theme.on-primary-container; vertical-alignment: center; }
+                        Text {
+                            text: "Save";
+                            font-size: Theme.font-size-label;
+                            font-weight: 600;
+                            color: save-touch.has-hover ? Theme.on-primary : Theme.on-primary-container;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    save-touch := TouchArea { clicked => { root.save-clicked(); } }
+                }
+            }
+        }
+    }
+}
+
+// ─── 사이드바 내비게이션 아이템 ───────────────────────────────────────────────
+component NavItem inherits Rectangle {
+    in property <string>  icon;
+    in property <string>  label;
+    in property <bool>    active: false;
+
+    callback clicked;
+
+    height: 44px;
+    border-radius: Theme.radius-md;
+    background: root.active ? Theme.secondary-container
+              : touch.has-hover ? Theme.surface-container-highest.with-alpha(0.5)
+              : transparent;
+    animate background { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: Theme.space-md;
+        padding-right: Theme.space-md;
+        spacing: Theme.space-md;
+        alignment: center;
+
+        Text {
+            text: root.icon;
+            font-size: 20px;
+            color: root.active ? Theme.on-secondary-container : Theme.on-surface-variant;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.label;
+            font-size: Theme.font-size-body;
+            font-weight: root.active ? 600 : 400;
+            color: root.active ? Theme.on-secondary-container : Theme.on-surface-variant;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// ─── 사이드바 ─────────────────────────────────────────────────────────────────
+component Sidebar inherits Rectangle {
+    in-out property <int> active-item: 1; // 0=Explorer,1=Recent,2=Guide,3=Settings,4=Cloud
+
+    width: Theme.sidebar-width;
+    background: Theme.glass-surface;
+    border-color: Theme.outline-variant.with-alpha(0.3);
+    border-width: 1px;
+
+    VerticalLayout {
+        padding-top: Theme.space-md;
+        padding-bottom: Theme.space-md;
+        spacing: Theme.space-xs;
+
+        // 헤더
+        HorizontalLayout {
+            padding-left: Theme.space-lg;
+            padding-right: Theme.space-lg;
+            padding-bottom: Theme.space-md;
+            alignment: space-between;
+            Text {
+                text: "WORKSPACE";
+                font-size: Theme.font-size-label;
+                letter-spacing: 2px;
+                color: Theme.on-surface-variant;
+                vertical-alignment: center;
+            }
+            IconButton { icon: "✕"; width: 28px; height: 28px; }
+        }
+
+        HorizontalLayout {
+            padding-left: Theme.space-sm;
+            padding-right: Theme.space-sm;
+            Rectangle { height: 1px; background: Theme.outline-variant.with-alpha(0.2); }
+        }
+
+        // 네비게이션 아이템
+        VerticalLayout {
+            padding-left: Theme.space-sm;
+            padding-right: Theme.space-sm;
+            spacing: Theme.space-xs;
+
+            NavItem { icon: "📁"; label: "Explorer";         active: root.active-item == 0; clicked => { root.active-item = 0; } }
+            NavItem { icon: "🕐"; label: "Recent Documents"; active: root.active-item == 1; clicked => { root.active-item = 1; } }
+            NavItem { icon: "📖"; label: "PGML Guide";       active: root.active-item == 2; clicked => { root.active-item = 2; } }
+        }
+
+        // 하단 구분
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            padding-left: Theme.space-sm;
+            padding-right: Theme.space-sm;
+            Rectangle { height: 1px; background: Theme.outline-variant.with-alpha(0.2); }
+        }
+
+        VerticalLayout {
+            padding-left: Theme.space-sm;
+            padding-right: Theme.space-sm;
+            spacing: Theme.space-xs;
+
+            NavItem { icon: "⚙"; label: "Settings";   active: root.active-item == 3; clicked => { root.active-item = 3; } }
+            NavItem { icon: "☁"; label: "Cloud Sync"; active: root.active-item == 4; clicked => { root.active-item = 4; } }
+        }
+    }
+}
+
+// ─── 에디터 캔버스 (라인 번호 + 하이브리드 렌더링 영역) ─────────────────────
+component EditorCanvas inherits Rectangle {
+    in property <[LineData]> lines;
+    in-out property <int> current-line: 1;
+
+    callback line-changed(int, string);
+    callback line-focused(int);
+
+    background: Theme.glass-surface;
+    border-radius: Theme.radius-lg;
+    border-color: Theme.glass-border;
+    border-width: 1px;
+
+    Flickable {
+        viewport-height: lines-layout.preferred-height + Theme.space-md * 2;
+
+        lines-layout := VerticalLayout {
+            padding: Theme.space-sm;
+            spacing: 2px;
+            alignment: start;
+
+            for line[idx] in root.lines : Rectangle {
+                height: max(28px, text-container.preferred-height);
+                background: (idx + 1) == root.current-line
+                    ? Theme.primary-container.with-alpha(0.08)
+                    : transparent;
+                border-radius: Theme.radius-sm;
+
+                HorizontalLayout {
+                    spacing: Theme.space-sm;
+
+                    // 라인 번호 영역
+                    Rectangle {
+                        width: Theme.line-number-width;
+                        Text {
+                            text: idx + 1;
+                            font-size: 12px;
+                            color: (idx + 1) == root.current-line ? Theme.primary : Theme.outline-variant;
+                            font-weight: (idx + 1) == root.current-line ? 700 : 400;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // 구분선
+                    Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.15); }
+
+                    // 편집 및 프리뷰 텍스트 영역
+                    text-container := Rectangle {
+                        horizontal-stretch: 1;
+
+                        // 편집 중인 라인은 투명한 텍스트 입력창 (raw text)
+                        if (idx + 1) == root.current-line : TextInput {
+                            text: line.raw-text;
+                            font-size: Theme.font-size-mono;
+                            color: Theme.on-surface;
+                            vertical-alignment: center;
+                            edited => {
+                                root.line-changed(idx, self.text);
+                            }
+                        }
+
+                        // 비활성 라인은 파싱된 리치 텍스트
+                        if (idx + 1) != root.current-line : Text {
+                            text: line.rich-text;
+                            font-size: Theme.font-size-body;
+                            color: Theme.on-surface;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+
+                        // 비활성 라인 클릭 시 포커스 강제 전환
+                        if (idx + 1) != root.current-line : TouchArea {
+                            clicked => {
+                                root.current-line = idx + 1;
+                                root.line-focused(idx);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ─── 상태바 ───────────────────────────────────────────────────────────────────
+component StatusBar inherits Rectangle {
+    in property <int>    current-line: 12;
+    in property <int>    total-lines: 342;
+    in property <string> encoding: "UTF-8";
+    in property <string> lang: "PGML";
+    in property <string> toast-message: "Formatting saved";
+    in property <bool>   show-toast: true;
+
+    height: Theme.status-bar-height;
+    background: Theme.surface-container-low.with-alpha(0.9);
+    border-color: Theme.outline-variant.with-alpha(0.2);
+    border-width: 1px;
+
+    HorizontalLayout {
+        padding-left: Theme.space-lg;
+        padding-right: Theme.space-lg;
+        alignment: space-between;
+
+        // 좌측: 위치 정보
+        HorizontalLayout {
+            spacing: Theme.space-md;
+            alignment: center;
+
+            HorizontalLayout {
+                spacing: Theme.space-xs;
+                Text { text: "📍"; font-size: 13px; vertical-alignment: center; }
+                Text {
+                    text: "Ln " + root.current-line + ", Total " + root.total-lines;
+                    font-size: Theme.font-size-label;
+                    color: Theme.on-surface-variant;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle { width: 4px; height: 4px; border-radius: 2px; background: Theme.outline-variant; }
+            Text { text: root.encoding; font-size: Theme.font-size-label; color: Theme.on-surface-variant; vertical-alignment: center; }
+            Rectangle { width: 4px; height: 4px; border-radius: 2px; background: Theme.outline-variant; }
+            Text { text: root.lang; font-size: Theme.font-size-label; color: Theme.on-surface-variant; vertical-alignment: center; }
+        }
+
+        // 우측: Toast 알림
+        if root.show-toast : Rectangle {
+            height: 28px;
+            border-radius: Theme.radius-sm;
+            background: Theme.primary-container.with-alpha(0.3);
+            border-color: Theme.primary-container.with-alpha(0.5);
+            border-width: 1px;
+            HorizontalLayout {
+                padding-left: Theme.space-sm;
+                padding-right: Theme.space-sm;
+                spacing: Theme.space-xs;
+                alignment: center;
+                Text { text: "✓"; font-size: 12px; color: Theme.on-primary-container; vertical-alignment: center; }
+                Text {
+                    text: root.toast-message;
+                    font-size: Theme.font-size-label;
+                    color: Theme.on-primary-container;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+// ─── 메인 윈도우 ──────────────────────────────────────────────────────────────
+export component MainWindow inherits Window {
+    width: 1280px;
+    height: 800px;
+    title: "PGML Editor — Ethereal";
+    background: Theme.background;
+
+    // PGML 예제 문서 — Software_Development_Document.pdf 스펙 기준
+    // 블록: [H1]/[H2], [TBL]/[/TBL], [CD lang]/[/CD]
+    // 인라인 span: [태그명]/[/태그명] (B, I, U, 적, 강조 등 모두 SpanStyle)
+    //              [M desc]/[/M] (Maintain), [/] (StyleReset)
+    in-out property <string> document-text:
+        "// PGML Document: Ethereal Workspace\n" +
+        "[H1] The Biophilic Manifesto\n" +
+        "\n" +
+        "Nature is not a place to visit. It is home.\n" +
+        "In this digital canvas, we plant seeds of light.\n" +
+        "\n" +
+        "[H2] Introduction\n" +
+        "\n" +
+        "We embrace the [B]biophilic[/TC] [I]minimalism[/TC].\n" +
+        "Hello [B]World[/TC] — [U]underlined passage[/TC].\n" +
+        "And continue to [B, I]breathe life[/] into the digital space.\n" +
+        "\n" +
+        "The [적]primary color[/] evokes calm and clarity.\n" +
+        "\n" +
+        "[H2] Data Table\n" +
+        "\n" +
+        "[TBL]\n" +
+        "Element	Role	Color\n" +
+        "Primary	Action	Calm Green\n" +
+        "Secondary	Accent	Yellow Green\n" +
+        "[/TBL]\n" +
+        "\n" +
+        "[H2] Code Sample\n" +
+        "\n" +
+        "[CD rust]\n" +
+        "fn main() {\n" +
+        "    `[B] this is not bold\n" +
+        "}\n" +
+        "[/CD]\n" +
+        "\n" +
+        "// End of document snippet";
+
+    in-out property <int>    current-line: 1;
+    in-out property <int>    total-lines: 30;
+    in-out property <bool>   show-toast: true;
+    in-out property <string> toast-message: "Formatting saved";
+    in-out property <[LineData]> document-lines: [];
+
+    callback line-edited(int, string);
+    callback save-requested;
+
+    VerticalLayout {
+        // 상단 툴바
+        TopBar {
+            file-name: "document.pgml";
+            save-clicked  => { root.save-requested(); }
+            bold-clicked  => { root.document-text += "[B][/B]"; }
+            italic-clicked => { root.document-text += "[I][/I]"; }
+        }
+
+        HorizontalLayout {
+            padding-left: Theme.space-sm;
+            padding-right: Theme.space-sm;
+            padding-top: Theme.space-xs;
+            padding-bottom: Theme.space-xs;
+            spacing: Theme.space-sm;
+
+            // 사이드바
+            Sidebar {}
+
+            // 통합형 하이브리드 라인 에디터
+            EditorCanvas {
+                lines: root.document-lines;
+                current-line <=> root.current-line;
+                line-changed(idx, text) => {
+                    root.line-edited(idx, text);
+                }
+                line-focused(idx) => {
+                    // 라인 포커스 시 처리
+                }
+            }
+        }
+
+        // 하단 상태바
+        StatusBar {
+            current-line: root.current-line;
+            total-lines: root.total-lines;
+            show-toast: root.show-toast;
+            toast-message: root.toast-message;
         }
     }
 }

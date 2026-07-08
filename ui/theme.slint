@@ -1,14 +1,68 @@
+// DESIGN.md 기반 "Ethereal Editor" 완전한 색상 팔레트 + 간격 시스템
 export global Theme {
-    out property <color> background: #d6e6f5; // Pastel Sky Blue
-    out property <color> surface: #ffffff;
-    out property <color> primary: #426745; // Calm Green
-    out property <color> on-primary: #ffffff;
-    out property <color> secondary: #4a662f;
-    out property <color> outline-variant: #c2c8be;
+    // --- 60% 배경/서피스 컬러 ---
+    out property <color> background: #d6e6f5;             // Pastel Sky Blue (캔버스 배경)
+    out property <color> surface: #f9faf4;                // 자연 빛 서피스 (기존 #ffffff 수정)
+    out property <color> surface-dim: #dadad5;
+    out property <color> surface-container-lowest: #ffffff;
+    out property <color> surface-container-low: #f4f4ef;
+    out property <color> surface-container: #eeeee9;
+    out property <color> surface-container-high: #e8e8e3;
+    out property <color> surface-container-highest: #e2e3de;
+    out property <color> surface-variant: #e2e3de;
+
+    // --- 30% 구조/텍스트 컬러 ---
     out property <color> on-surface: #1a1c19;
     out property <color> on-surface-variant: #424941;
-    out property <length> padding-sm: 8px;
-    out property <length> padding-md: 16px;
-    out property <length> padding-lg: 24px;
-    out property <length> border-radius: 8px;
+    out property <color> outline: #727970;
+    out property <color> outline-variant: #c2c8be;
+    out property <color> inverse-surface: #2f312e;
+    out property <color> inverse-on-surface: #f1f1ec;
+
+    // --- 10% 액센트/프라이머리 컬러 (Calm Green) ---
+    out property <color> primary: #426745;
+    out property <color> on-primary: #ffffff;
+    out property <color> primary-container: #a3cca3;      // Calm Green
+    out property <color> on-primary-container: #335737;
+    out property <color> inverse-primary: #a8d1a8;
+    out property <color> primary-fixed: #c3edc2;
+    out property <color> primary-fixed-dim: #a8d1a8;
+
+    // --- 세컨더리 (Yellow Green 계열) ---
+    out property <color> secondary: #4a662f;
+    out property <color> on-secondary: #ffffff;
+    out property <color> secondary-container: #c9eaa5;    // Yellow Green
+    out property <color> on-secondary-container: #4e6b32;
+
+    // --- 에러 ---
+    out property <color> error: #ba1a1a;
+    out property <color> on-error: #ffffff;
+    out property <color> error-container: #ffdad6;
+
+    // --- Glassmorphism 서피스 ---
+    out property <color> glass-surface: rgba(255, 255, 255, 0.75);
+    out property <color> glass-border: rgba(163, 204, 163, 0.35); // Subtle Calm Green
+
+    // --- 타이포그래피 ---
+    out property <length> font-size-label: 13px;    // label-sm
+    out property <length> font-size-body: 16px;     // body-md
+    out property <length> font-size-h3: 22px;       // h3
+    out property <length> font-size-mono: 14px;     // 에디터 코드폰트
+    // --- 간격 (8px 이하로 제어) ---
+    out property <length> space-xs: 4px;
+    out property <length> space-sm: 8px;
+    out property <length> space-md: 8px;
+    out property <length> space-lg: 8px;
+    out property <length> space-xl: 8px;
+
+    // --- 보더 반경 (Tidy) ---
+    out property <length> radius-sm: 4px;
+    out property <length> radius-md: 6px;
+    out property <length> radius-lg: 8px;
+    out property <length> radius-full: 9999px;
+    // --- 컴포넌트 고정 크기 ---
+    out property <length> toolbar-height: 64px;
+    out property <length> sidebar-width: 256px;
+    out property <length> line-number-width: 48px;
+    out property <length> status-bar-height: 40px;
 }
