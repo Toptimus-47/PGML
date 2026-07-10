@@ -21,15 +21,15 @@ pub enum SpanAttr {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Token<'a> {
     HeaderOpen(u8),
-    TableOpen,
+    TableOpen(Option<String>),
     TableClose,
-    TableBodyOpen,             // [TB]
-    TableBodyClose,            // [/TB]
     FootnoteOpen(Option<&'a str>),
     FootnoteClose,
     HorizontalRule,
     SpanOpen(Vec<SpanAttr>),
     SpanClose(Option<String>), // None 이면 [/TC], Some(tag) 이면 [/B] 등 개별 닫기
+    CodeBlockOpen(Option<String>), // [CD rust]
+    CodeBlockClose,                 // [/CD]
     Text(String),              // 이스케이프가 반영된 텍스트
     Newline,
     Comment(&'a str),
@@ -39,11 +39,12 @@ pub enum Token<'a> {
 pub struct Lexer<'a> {
     input: &'a str,
     position: usize,
+    in_code_block: bool,
 }
 
 impl<'a> Lexer<'a> {
     pub fn new(input: &'a str) -> Self {
-        Lexer { input, position: 0 }
+        Lexer { input, position: 0, in_code_block: false }
     }
 
     pub fn tokenize(&mut self) -> Vec<Token<'a>> {
@@ -65,6 +66,50 @@ impl<'a> Lexer<'a> {
         if remaining.starts_with('\n') {
             self.position += 1;
             return Some(Token::Newline);
+        }
+
+        // 1-1. 코드 블록 내부 특수 처리
+        if self.in_code_block {
+            if remaining.starts_with("[/CD]") || remaining.to_uppercase().starts_with("[/CD]") {
+                self.in_code_block = false;
+                self.position += 5;
+                return Some(Token::CodeBlockClose);
+            }
+
+            let mut text_buf = String::new();
+            let mut idx = 0;
+            let chars: Vec<char> = remaining.chars().collect();
+            while idx < chars.len() {
+                let c = chars[idx];
+                if c == '\n' {
+                    break;
+                }
+                let rem_sub: String = chars[idx..].iter().collect();
+                if rem_sub.to_uppercase().starts_with("[/CD]") {
+                    break;
+                }
+                
+                // 이스케이프 백틱 (`) 처리
+                if c == '`' {
+                    if idx + 1 < chars.len() {
+                        text_buf.push(chars[idx + 1]);
+                        idx += 2;
+                    } else {
+                        text_buf.push('`');
+                        idx += 1;
+                    }
+                    continue;
+                }
+                
+                text_buf.push(c);
+                idx += 1;
+            }
+
+            if !text_buf.is_empty() {
+                let consumed_bytes: usize = remaining.chars().take(idx).map(|c| c.len_utf8()).sum();
+                self.position += consumed_bytes;
+                return Some(Token::Text(text_buf));
+            }
         }
 
         // 2. 가로줄 (Horizontal Rule): 단독 라인의 --- 또는 ***
@@ -104,15 +149,38 @@ impl<'a> Lexer<'a> {
         }
 
         // 5. 태그 파싱 [태그명]
+        let mut parsed_tag = None;
         if remaining.starts_with('[') {
             if let Some(close_idx) = remaining.find(']') {
                 let inner = &remaining[1..close_idx];
-                let token = self.parse_tag(inner, close_idx + 1);
-                if let Some(tok) = token {
+                parsed_tag = self.parse_tag(inner, close_idx + 1);
+            }
+        }
+        if let Some(tok) = parsed_tag {
+            return Some(tok);
+        }
+
+        // 5.1 WYSIWYG 표(Table) 태그 복원 파싱
+        // 표를 편집할 때 괄호가 잠시 지워져도 표가 유지되도록 함
+        let is_line_start = self.position == 0 || self.input[..self.position].ends_with('\n');
+        if is_line_start {
+            let eol = remaining.find('\n').unwrap_or(remaining.len());
+            let line_text = remaining[..eol].trim();
+            let upper = line_text.to_uppercase();
+            
+            // Check if it looks like a malformed table tag
+            let is_malformed_table = upper.starts_with("[TL") || upper.starts_with("[TB") || upper.starts_with("[/TL") || upper.starts_with("[/TB")
+                || upper.starts_with("TL]") || upper.starts_with("TB]") || upper.starts_with("/TL]") || upper.starts_with("/TB]")
+                || upper == "TL" || upper == "TB" || upper == "TBL" || upper == "/TL" || upper == "/TB" || upper == "/TBL"
+                || upper.starts_with("TL(") || upper.starts_with("TB(") || upper.starts_with("TBL(");
+
+            if is_malformed_table {
+                if let Some(tok) = self.parse_table_tag_resilient(line_text, eol) {
                     return Some(tok);
                 }
             }
         }
+
 
         // 6. 일반 텍스트 (백틱 이스케이프 지원)
         let mut text_buf = String::new();
@@ -174,55 +242,64 @@ impl<'a> Lexer<'a> {
             return Some(Token::SpanClose(None));
         }
 
-        // ── 블록 레벨 단독 태그 ──────────────────────────────────────────────
-        match upper.as_str() {
-            "TBL" => {
-                self.position += consumed;
-                return Some(Token::TableOpen);
-            }
-            "/TBL" => {
-                self.position += consumed;
-                return Some(Token::TableClose);
-            }
-            "TB" => {
-                self.position += consumed;
-                return Some(Token::TableBodyOpen);
-            }
-            "/TB" => {
-                self.position += consumed;
-                return Some(Token::TableBodyClose);
-            }
-            "FN" => {
-                self.position += consumed;
-                return Some(Token::FootnoteOpen(None));
-            }
-            "/FN" => {
-                self.position += consumed;
-                return Some(Token::FootnoteClose);
-            }
-            _ => {}
+        // ── 코드 블록 감지 ───────────────────────────────────────────────
+        if upper.starts_with("CD ") || upper == "CD" {
+            let lang = if upper.starts_with("CD ") {
+                Some(trimmed[3..].trim().to_string())
+            } else {
+                None
+            };
+            self.in_code_block = true;
+            self.position += consumed;
+            return Some(Token::CodeBlockOpen(lang));
         }
 
-        // 개별 속성 닫기 (예: [/B], [/적])
+        // ── 표(Table) 태그 감지 ───────────────────────────────────────────
+        if upper == "TL" || upper == "TB" || upper == "TBL" || 
+           upper.starts_with("TL(") || upper.starts_with("TB(") || upper.starts_with("TBL(") {
+            let name = if trimmed.contains('(') && trimmed.ends_with(')') {
+                let start_idx = trimmed.find('(').unwrap();
+                Some(trimmed[start_idx + 1..trimmed.len() - 1].trim().to_string())
+            } else {
+                None
+            };
+            self.position += consumed;
+            return Some(Token::TableOpen(name));
+        }
+
+        if upper == "/TL" || upper == "/TB" || upper == "/TBL" {
+            self.position += consumed;
+            return Some(Token::TableClose);
+        }
+
+        // ── 각주 태그 감지 ───────────────────────────────────────────────
+        if upper == "FN" {
+            self.position += consumed;
+            return Some(Token::FootnoteOpen(None));
+        }
+        if upper == "/FN" {
+            self.position += consumed;
+            return Some(Token::FootnoteClose);
+        }
+        if upper.starts_with("FN ") {
+            let param = &trimmed[3..].trim();
+            self.position += consumed;
+            return Some(Token::FootnoteOpen(Some(param)));
+        }
+
+        // ── 개별 속성 닫기 (예: [/B], [/적]) ────────────────────────────────────
         if let Some(close_attr) = trimmed.strip_prefix('/') {
             let attr_upper = close_attr.trim().to_uppercase();
             let tag_name = match attr_upper.as_str() {
                 "B" | "굵게" => "B".to_string(),
                 "I" | "기울임" => "I".to_string(),
-                "UL" | "밑줄" => "UL".to_string(),
+                "UL" | "밑줄" | "U" => "UL".to_string(),
                 "CL" | "가운뎃줄" => "CL".to_string(),
                 "HL" | "강조" => "HL".to_string(),
                 _ => attr_upper,
             };
             self.position += consumed;
             return Some(Token::SpanClose(Some(tag_name)));
-        }
-
-        // ── 각주 파라미터 처리: [fn type(normal)] ────────────────────────────
-        if upper.starts_with("FN ") {
-            let param = &trimmed[3..].trim();
-            self.position += consumed;
-            return Some(Token::FootnoteOpen(Some(param)));
         }
 
         // ── 헤더 처리 (닫는 태그 없음, [H1] ~ [H6]) ───────────────────────────
@@ -280,7 +357,7 @@ impl<'a> Lexer<'a> {
                     attrs.push(SpanAttr::Italic);
                     continue;
                 }
-                "UL" | "밑줄" => {
+                "UL" | "밑줄" | "U" => {
                     attrs.push(SpanAttr::Underline);
                     continue;
                 }
@@ -290,6 +367,10 @@ impl<'a> Lexer<'a> {
                 }
                 "HL" | "강조" => {
                     attrs.push(SpanAttr::Highlight);
+                    continue;
+                }
+                "C" => {
+                    attrs.push(SpanAttr::Color(ColorVal::Named("".to_string())));
                     continue;
                 }
                 _ => {}
@@ -320,7 +401,9 @@ impl<'a> Lexer<'a> {
         // 형식 1: C=값
         if let Some(val) = upper.strip_prefix("C=") {
             let val = val.trim();
-            if val.starts_with('#') {
+            if val.is_empty() {
+                return Some(ColorVal::Named("".to_string()));
+            } else if val.starts_with('#') {
                 return Some(ColorVal::Hex(val.to_string()));
             } else {
                 return Some(ColorVal::Named(val.to_string()));
@@ -330,6 +413,9 @@ impl<'a> Lexer<'a> {
         // 형식 2: C(값)
         if upper.starts_with("C(") && upper.ends_with(')') {
             let inner = &s[2..s.len() - 1].trim();
+            if inner.is_empty() {
+                return Some(ColorVal::Named("".to_string()));
+            }
             // 쉼표로 분할하여 RGB or CMYK 판별
             let nums: Vec<&str> = inner.split(',').map(|n| n.trim()).collect();
 
@@ -355,6 +441,42 @@ impl<'a> Lexer<'a> {
                 let k = u8::from_str(nums[3]).unwrap_or(0);
                 return Some(ColorVal::Cmyk(c, m, y, k));
             }
+        }
+
+        None
+    }
+
+    /// WYSIWYG 편집 중에 괄호가 떨어져나간 Table 태그도 유연하게 잡아내기 위한 파서
+    fn parse_table_tag_resilient(&mut self, line_text: &'a str, consumed: usize) -> Option<Token<'a>> {
+        let mut inner = line_text.trim();
+        if inner.starts_with('[') {
+            inner = &inner[1..];
+        }
+        if inner.ends_with(']') {
+            inner = &inner[..inner.len() - 1];
+        }
+        inner = inner.trim();
+        let upper = inner.to_uppercase();
+
+        if upper == "TL" || upper == "TB" || upper == "TBL" || 
+           upper.starts_with("TL(") || upper.starts_with("TB(") || upper.starts_with("TBL(") {
+            let name = if inner.contains('(') {
+                let start_idx = inner.find('(').unwrap();
+                let mut end_idx = inner.len();
+                if inner.ends_with(')') {
+                    end_idx -= 1;
+                }
+                Some(inner[start_idx + 1..end_idx].trim().to_string())
+            } else {
+                None
+            };
+            self.position += consumed;
+            return Some(Token::TableOpen(name));
+        }
+
+        if upper == "/TL" || upper == "/TB" || upper == "/TBL" {
+            self.position += consumed;
+            return Some(Token::TableClose);
         }
 
         None
@@ -426,4 +548,70 @@ mod tests {
             assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Cmyk(0, 100, 100, 0)));
         }
     }
+
+    #[test]
+    fn test_underline_u() {
+        let mut lexer = Lexer::new("[U] underlined text [/U]");
+        let tokens = lexer.tokenize();
+        assert!(matches!(tokens[0], Token::SpanOpen(_)));
+        if let Token::SpanOpen(attrs) = &tokens[0] {
+            assert_eq!(attrs[0], SpanAttr::Underline);
+        }
+        assert_eq!(tokens[2], Token::SpanClose(Some("UL".to_string())));
+    }
+
+    #[test]
+    fn test_code_block() {
+        let mut lexer = Lexer::new("[CD rust]\nfn main() {\n    `[B] this is not bold\n}\n[/CD]");
+        let tokens = lexer.tokenize();
+        assert_eq!(tokens[0], Token::CodeBlockOpen(Some("rust".to_string())));
+        assert_eq!(tokens[1], Token::Newline);
+        assert_eq!(tokens[2], Token::Text("fn main() {".to_string()));
+        assert_eq!(tokens[3], Token::Newline);
+        assert_eq!(tokens[4], Token::Text("    [B] this is not bold".to_string()));
+        assert_eq!(tokens[5], Token::Newline);
+        assert_eq!(tokens[6], Token::Text("}".to_string()));
+        assert_eq!(tokens[7], Token::Newline);
+        assert_eq!(tokens[8], Token::CodeBlockClose);
+    }
+
+    #[test]
+    fn test_table_open_tags() {
+        let mut lexer = Lexer::new("[TL] [TBL(이름)] [TB]");
+        let tokens = lexer.tokenize();
+        assert_eq!(tokens[0], Token::TableOpen(None));
+        assert_eq!(tokens[2], Token::TableOpen(Some("이름".to_string())));
+        assert_eq!(tokens[4], Token::TableOpen(None));
+        
+        let mut lexer_close = Lexer::new("[/TL] [/TBL] [/TB]");
+        let tokens_close = lexer_close.tokenize();
+        assert_eq!(tokens_close[0], Token::TableClose);
+        assert_eq!(tokens_close[2], Token::TableClose);
+        assert_eq!(tokens_close[4], Token::TableClose);
+    }
+
+    #[test]
+    fn test_empty_and_standalone_colors() {
+        let mut lexer = Lexer::new("[C] [C=] [C()] [B C]");
+        let tokens = lexer.tokenize();
+        
+        // Standalone [C]
+        if let Token::SpanOpen(attrs) = &tokens[0] {
+            assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Named("".to_string())));
+        }
+        // [C=]
+        if let Token::SpanOpen(attrs) = &tokens[2] {
+            assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Named("".to_string())));
+        }
+        // [C()]
+        if let Token::SpanOpen(attrs) = &tokens[4] {
+            assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Named("".to_string())));
+        }
+        // [B C] compound
+        if let Token::SpanOpen(attrs) = &tokens[6] {
+            assert_eq!(attrs[0], SpanAttr::Bold);
+            assert_eq!(attrs[1], SpanAttr::Color(ColorVal::Named("".to_string())));
+        }
+    }
 }
+

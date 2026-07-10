@@ -42,23 +42,29 @@ export global Theme {
     // --- Glassmorphism 서피스 ---
     out property <color> glass-surface: rgba(255, 255, 255, 0.75);
     out property <color> glass-border: rgba(163, 204, 163, 0.35); // Subtle Calm Green
+    out property <color> shadow-color: rgba(163, 204, 163, 0.15); // Biophilic Soft Shadow
+    out property <color> shadow-color-focused: rgba(163, 204, 163, 0.25);
 
     // --- 타이포그래피 ---
     out property <length> font-size-label: 13px;    // label-sm
     out property <length> font-size-body: 16px;     // body-md
-    out property <length> font-size-h3: 22px;       // h3
+    out property <length> font-size-h1: 30px;       // h1
+    out property <length> font-size-h2: 25px;       // h2
+    out property <length> font-size-h3: 20px;       // h3
     out property <length> font-size-mono: 14px;     // 에디터 코드폰트
-    // --- 간격 (8px 이하로 제어) ---
+
+    // --- 간격 (DESIGN.md 명세 사양 복원) ---
     out property <length> space-xs: 4px;
     out property <length> space-sm: 8px;
-    out property <length> space-md: 8px;
-    out property <length> space-lg: 8px;
-    out property <length> space-xl: 8px;
+    out property <length> space-md: 16px;
+    out property <length> space-lg: 24px;
+    out property <length> space-xl: 32px;
 
-    // --- 보더 반경 (Tidy) ---
+    // --- 보더 반경 (DESIGN.md 유기적 라운딩) ---
     out property <length> radius-sm: 4px;
-    out property <length> radius-md: 6px;
-    out property <length> radius-lg: 8px;
+    out property <length> radius-md: 8px;
+    out property <length> radius-lg: 12px;
+    out property <length> radius-xl: 16px;
     out property <length> radius-full: 9999px;
     // --- 컴포넌트 고정 크기 ---
     out property <length> toolbar-height: 64px;

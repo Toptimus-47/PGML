@@ -1,1 +1,15 @@
 /target
+.vscode/
+*.rs.bk
+*.swp
+.DS_Store
+
+# PII & Secrets
+.env
+.env.*
+*.log
+logs/
+*.local.json
+secrets.json
+*.crash
+*.dmp
