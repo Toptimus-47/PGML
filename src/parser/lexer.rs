@@ -26,6 +26,9 @@ pub enum Token<'a> {
     FootnoteOpen(Option<&'a str>),
     FootnoteClose,
     HorizontalRule,
+    UnorderedList,
+    OrderedList,
+    BlockQuote,
     SpanOpen(Vec<SpanAttr>),
     SpanClose(Option<String>), // None 이면 [/TC], Some(tag) 이면 [/B] 등 개별 닫기
     CodeBlockOpen(Option<String>), // [CD rust]
@@ -112,24 +115,42 @@ impl<'a> Lexer<'a> {
             }
         }
 
-        // 2. 가로줄 (Horizontal Rule): 단독 라인의 --- 또는 ***
-        // 단, 현재 라인의 시작이거나 이전 문자가 개행인 경우에만 감지하도록 합니다.
+        // 2. 블록 요소 감지 (라인 시작인 경우)
         let is_line_start = self.position == 0 || self.input[..self.position].ends_with('\n');
         if is_line_start {
-            if remaining.starts_with("---") {
-                let count = remaining.chars().take_while(|&c| c == '-').count();
-                let next_char = remaining.chars().nth(count);
-                if next_char.is_none() || next_char == Some('\n') || next_char == Some('\r') {
-                    self.position += count;
-                    return Some(Token::HorizontalRule);
-                }
-            } else if remaining.starts_with("***") {
-                let count = remaining.chars().take_while(|&c| c == '*').count();
-                let next_char = remaining.chars().nth(count);
-                if next_char.is_none() || next_char == Some('\n') || next_char == Some('\r') {
-                    self.position += count;
-                    return Some(Token::HorizontalRule);
-                }
+            // 2-1. 인용문
+            if remaining.starts_with("> ") {
+                self.position += 2;
+                return Some(Token::BlockQuote);
+            }
+
+            // 2-2. 순서 없는 리스트
+            if remaining.starts_with("- ") {
+                self.position += 2;
+                return Some(Token::UnorderedList);
+            }
+            if remaining.starts_with("* ") {
+                self.position += 2;
+                return Some(Token::UnorderedList);
+            }
+
+            // 2-3. 순서 있는 리스트 (#. 또는 # )
+            if remaining.starts_with("#. ") {
+                self.position += 3;
+                return Some(Token::OrderedList);
+            }
+            if remaining.starts_with("# ") {
+                self.position += 2;
+                return Some(Token::OrderedList);
+            }
+
+            // 2-4. 가로줄: [HR], [HZ], [HRZ] (대소문자 무관) 단독 라인
+            let eol = remaining.find('\n').unwrap_or(remaining.len());
+            let line_text = remaining[..eol].trim();
+            let upper = line_text.to_uppercase();
+            if upper == "[HR]" || upper == "[HZ]" || upper == "[HRZ]" {
+                self.position += eol;
+                return Some(Token::HorizontalRule);
             }
         }
 
@@ -589,12 +610,36 @@ mod tests {
 
     #[test]
     fn test_horizontal_rules() {
-        let mut lexer = Lexer::new("---\n***\nnot rule ---");
+        let mut lexer = Lexer::new("[HR]\n[hz]\nnot rule [HRZ]\n[hrz]");
         let tokens = lexer.tokenize();
-        assert_eq!(tokens[0], Token::HorizontalRule);
-        assert_eq!(tokens[2], Token::HorizontalRule);
-        // "not rule ---"의 경우 라인의 시작이 아니거나 다른 텍스트가 있으므로 rule이 아님
-        assert!(matches!(tokens.last().unwrap(), Token::Text(_)));
+        let hr_tokens: Vec<_> = tokens.iter().filter(|t| matches!(t, Token::HorizontalRule)).collect();
+        assert_eq!(hr_tokens.len(), 3);
+        
+        // "not rule [HRZ]" 부분에는 HorizontalRule이 없어야 함 (일반 텍스트로 처리됨)
+        let has_not_rule = tokens.iter().any(|t| {
+            if let Token::Text(text) = t {
+                text.contains("not rule [HRZ]") || text.contains("not rule")
+            } else {
+                false
+            }
+        });
+        assert!(has_not_rule);
+    }
+
+    #[test]
+    fn test_lists_and_quotes() {
+        let mut lexer = Lexer::new("> quote\n- list1\n* list2\n#. order1\n# order2");
+        let tokens = lexer.tokenize();
+        assert_eq!(tokens[0], Token::BlockQuote);
+        assert_eq!(tokens[1], Token::Text("quote".to_string()));
+        assert_eq!(tokens[3], Token::UnorderedList);
+        assert_eq!(tokens[4], Token::Text("list1".to_string()));
+        assert_eq!(tokens[6], Token::UnorderedList);
+        assert_eq!(tokens[7], Token::Text("list2".to_string()));
+        assert_eq!(tokens[9], Token::OrderedList);
+        assert_eq!(tokens[10], Token::Text("order1".to_string()));
+        assert_eq!(tokens[12], Token::OrderedList);
+        assert_eq!(tokens[13], Token::Text("order2".to_string()));
     }
 
     #[test]

@@ -48,7 +48,8 @@ pub fn delete_table(raw_lines: &mut Vec<String>, start_idx: usize) {
     }
     let mut end_idx = start_idx;
     for i in start_idx..raw_lines.len() {
-        if raw_lines[i].to_uppercase().starts_with("[/TBL]") {
+        let upper = raw_lines[i].trim().to_uppercase();
+        if upper.starts_with("[/TBL]") || upper.starts_with("[/TL]") || upper.starts_with("[/TB]") {
             end_idx = i;
             break;
         }
@@ -69,7 +70,8 @@ pub fn add_col(raw_lines: &mut Vec<String>, line_idx: usize, col_idx: usize) {
     
     let mut end_idx = line_idx;
     for i in line_idx..raw_lines.len() {
-        if raw_lines[i].to_uppercase().starts_with("[/TBL]") {
+        let upper = raw_lines[i].trim().to_uppercase();
+        if upper.starts_with("[/TBL]") || upper.starts_with("[/TL]") || upper.starts_with("[/TB]") {
             end_idx = i;
             break;
         }

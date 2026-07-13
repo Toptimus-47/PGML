@@ -12,6 +12,10 @@ export component PGMLTable inherits Rectangle {
     in property <bool> show-buttons: true;
     in-out property <int> focused-row: -1;
     in-out property <int> focused-col: 0;
+    
+    in property <int> table-edit-mode: 0;
+    in property <int> table-start-line-idx: 0;
+    in property <int> editor-current-line: 0;
 
     callback cell-edited(int, int, string);
     callback title-edited(string);
@@ -139,24 +143,20 @@ export component PGMLTable inherits Rectangle {
                     padding-left: Theme.space-md;
                     padding-right: Theme.space-md;
                     
-                    for cell_val[col_idx] in row_data.cells : HorizontalLayout {
+                    for cell_val[col_idx] in row_data.cells : Rectangle {
                         horizontal-stretch: 1;
                         min-width: 0px;
                         preferred-width: 0px;
-                        spacing: Theme.space-md;
 
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            min-width: 0px;
-                            preferred-width: 0px;
-                            property <bool> is-cell-focused: root.is-active && root.focused-row == row_idx && root.focused-col == col_idx;
-                            changed is-cell-focused => {
-                                if (self.is-cell-focused) { cell-input.focus(); }
-                            }
-                            cell-input := TextInput {
-                                width: 100%;
-                                height: 100%;
-                            text: cell_val;
+                        property <bool> is-cell-focused: root.is-active && root.focused-row == row_idx && root.focused-col == col_idx;
+                        changed is-cell-focused => {
+                            if (self.is-cell-focused) { cell-input.focus(); }
+                        }
+                        
+                        cell-input := TextInput {
+                            width: 100%;
+                            height: 100%;
+                            text: (root.table-edit-mode == 1 && root.table-start-line-idx + row_idx + 2 == root.editor-current-line) ? "" : cell_val;
                             font-size: Theme.font-size-body;
                             font-weight: row_idx == 0 ? 700 : 400;
                             color: Theme.on-surface;
@@ -228,10 +228,12 @@ export component PGMLTable inherits Rectangle {
                                 return reject;
                             }
                         } // close TextInput
-                        } // close Rectangle
                         
                         if (col_idx < row_data.cells.length - 1) : Rectangle {
+                            x: parent.width - 1px;
+                            y: 0px;
                             width: 1px;
+                            height: 100%;
                             background: Theme.on-surface.with-alpha(0.35);
                         }
                     }

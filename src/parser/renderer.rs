@@ -1,5 +1,15 @@
 use crate::parser::lexer::{Token, SpanAttr, ColorVal};
-use crate::SpanData;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SpanData {
+    pub text: String,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strikethrough: bool,
+    pub has_color: bool,
+    pub color: String,
+}
 
 pub fn escape_html(s: &str, _in_code: bool) -> String {
     let mut out = String::with_capacity(s.len() + 10);
@@ -43,6 +53,10 @@ pub struct ProcessedLine {
     pub table_title: String,
     pub table_rows: Vec<Vec<String>>,
     pub code_content: String,
+    pub is_unordered_list: bool,
+    pub is_ordered_list: bool,
+    pub ordered_list_index: i32,
+    pub is_blockquote: bool,
 }
 
 pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine> {
@@ -69,6 +83,10 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
     let mut in_code_block = false;
     let mut current_is_code_block = false;
     let mut current_is_hr = false;
+    let mut current_is_unordered_list = false;
+    let mut current_is_ordered_list = false;
+    let mut current_is_blockquote = false;
+    let mut ordered_list_counter = 0;
 
     for token in tokens {
         // 테이블 내부 격리 및 수집
@@ -99,6 +117,10 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
                         table_title: table_name.clone().unwrap_or_default(),
                         table_rows: table_rows.clone(),
                         code_content: String::new(),
+                        is_unordered_list: false,
+                        is_ordered_list: false,
+                        ordered_list_index: 0,
+                        is_blockquote: false,
                     });
 
                     // Headers and Data rows (is_table_content = true)
@@ -120,6 +142,10 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
                             table_title: String::new(),
                             table_rows: Vec::new(),
                             code_content: String::new(),
+                            is_unordered_list: false,
+                            is_ordered_list: false,
+                            ordered_list_index: 0,
+                            is_blockquote: false,
                         });
                     }
 
@@ -140,6 +166,10 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
                         table_title: String::new(),
                         table_rows: Vec::new(),
                         code_content: String::new(),
+                        is_unordered_list: false,
+                        is_ordered_list: false,
+                        ordered_list_index: 0,
+                        is_blockquote: false,
                     });
 
                     table_rows.clear();
@@ -323,12 +353,32 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
                 current_is_special = true;
                 current_is_hr = true;
                 last_was_header = false;
+                ordered_list_counter = 0;
+            }
+            Token::UnorderedList => {
+                current_is_unordered_list = true;
+                current_is_special = true;
+                last_was_header = false;
+                ordered_list_counter = 0;
+            }
+            Token::OrderedList => {
+                current_is_ordered_list = true;
+                current_is_special = true;
+                ordered_list_counter += 1;
+                last_was_header = false;
+            }
+            Token::BlockQuote => {
+                current_is_blockquote = true;
+                current_is_special = true;
+                last_was_header = false;
+                ordered_list_counter = 0;
             }
             Token::CodeBlockOpen(_) => {
                 in_code_block = true;
                 current_is_code_block = true;
                 last_was_header = false;
                 current_is_special = true;
+                ordered_list_counter = 0;
             }
             Token::CodeBlockClose => {
                 in_code_block = false;
@@ -455,7 +505,7 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
                 let strikethrough = tag_stack.iter().any(|(_, close)| close == "~~");
                 
                 let mut has_color = false;
-                let mut color = slint::Color::from_argb_u8(255, 0, 0, 0);
+                let mut color = String::new();
                 for (open, close) in tag_stack.iter().rev() {
                     if close == "</font>" || close == "</u></font>" {
                         if let Some(start) = open.find("color='") {
@@ -463,30 +513,7 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
                             if let Some(end) = color_str.find("'") {
                                 let c = &color_str[..end];
                                 has_color = true;
-                                if c.starts_with("rgb(") {
-                                    let parts: Vec<&str> = c[4..c.len()-1].split(',').collect();
-                                    if parts.len() == 3 {
-                                        color = slint::Color::from_argb_u8(255, parts[0].parse().unwrap_or(0), parts[1].parse().unwrap_or(0), parts[2].parse().unwrap_or(0));
-                                    }
-                                } else if c == "red" { color = slint::Color::from_argb_u8(255, 255, 0, 0); }
-                                else if c == "green" { color = slint::Color::from_argb_u8(255, 0, 255, 0); }
-                                else if c == "blue" { color = slint::Color::from_argb_u8(255, 0, 0, 255); }
-                                else if c == "black" { color = slint::Color::from_argb_u8(255, 0, 0, 0); }
-                                else if c == "white" { color = slint::Color::from_argb_u8(255, 255, 255, 255); }
-                                else if c == "yellow" { color = slint::Color::from_argb_u8(255, 255, 255, 0); }
-                                else if c == "cyan" { color = slint::Color::from_argb_u8(255, 0, 255, 255); }
-                                else if c == "magenta" { color = slint::Color::from_argb_u8(255, 255, 0, 255); }
-                                else if c.starts_with("#") {
-                                    if c.len() == 7 {
-                                        if let Ok(r) = u8::from_str_radix(&c[1..3], 16) {
-                                            if let Ok(g) = u8::from_str_radix(&c[3..5], 16) {
-                                                if let Ok(b) = u8::from_str_radix(&c[5..7], 16) {
-                                                    color = slint::Color::from_argb_u8(255, r, g, b);
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                color = c.to_string();
                             }
                         }
                         break;
@@ -529,7 +556,18 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
                     table_title: String::new(),
                     table_rows: Vec::new(),
                     code_content: String::new(),
+                    is_unordered_list: current_is_unordered_list,
+                    is_ordered_list: current_is_ordered_list,
+                    ordered_list_index: if current_is_ordered_list { ordered_list_counter } else { 0 },
+                    is_blockquote: current_is_blockquote,
                 });
+                
+                if !current_is_ordered_list && !current_line_plain.trim().is_empty() {
+                    ordered_list_counter = 0;
+                } else if current_line_plain.trim().is_empty() {
+                    ordered_list_counter = 0;
+                }
+
                 current_line_html.clear();
                 current_line_plain.clear();
                 current_spans.clear();
@@ -537,6 +575,9 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
                 last_was_header = false;
                 current_is_comment = false;
                 current_is_hr = false;
+                current_is_unordered_list = false;
+                current_is_ordered_list = false;
+                current_is_blockquote = false;
                 if !in_code_block {
                     current_is_special = false;
                     current_is_code_block = false;
@@ -579,6 +620,10 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
         table_title: String::new(),
         table_rows: Vec::new(),
         code_content: String::new(),
+        is_unordered_list: false,
+        is_ordered_list: false,
+        ordered_list_index: 0,
+        is_blockquote: false,
     });
 
     // 각주 리스트 존재 시 맨 마지막 라인에 덧붙여 노출
@@ -617,6 +662,10 @@ pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine
             table_title: String::new(),
             table_rows: Vec::new(),
             code_content: String::new(),
+            is_unordered_list: false,
+            is_ordered_list: false,
+            ordered_list_index: 0,
+            is_blockquote: false,
         });
     }
 

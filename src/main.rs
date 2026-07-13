@@ -1,22 +1,30 @@
 slint::include_modules!();
 
-mod parser;
-mod pdf_exporter;
-mod config;
-
-use parser::lexer::Lexer;
-use parser::renderer::convert_pgml_to_rich_text_by_lines;
-use pdf_exporter::export_to_pdf;
+use PGML_Editor::parser::lexer::Lexer;
+use PGML_Editor::parser::renderer::convert_pgml_to_rich_text_by_lines;
+use PGML_Editor::pdf_exporter::export_to_pdf;
+use PGML_Editor::table_editor::TableEditViewModel;
 use std::rc::Rc;
 use slint::{Model, ModelRc, VecModel};
 
 #[tokio::main]
 async fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
+    
+    // Load preferences
+    let prefs = PGML_Editor::config::load_preferences();
+    let initial_table_mode = match prefs.table_edit_mode {
+        PGML_Editor::config::TableEditMode::Wysiwyg => 0,
+        PGML_Editor::config::TableEditMode::Hybrid => 1,
+        PGML_Editor::config::TableEditMode::Text => 2,
+    };
+    ui.set_table_edit_mode(initial_table_mode);
+
     let ui_handle = ui.as_weak();
 
     // 초기 예제 데이터 적재 및 쪼개기
-    let initial_text = ui.get_document_text().to_string();
+    let initial_text = std::fs::read_to_string("Documents/PGML_Specification.PGML").unwrap_or_default();
+    ui.set_document_text(initial_text.clone().into());
     let mut raw_lines: Vec<String> = initial_text.lines().map(|s| s.to_string()).collect();
     if raw_lines.is_empty() {
         raw_lines.push(String::new());
@@ -64,7 +72,20 @@ async fn main() -> Result<(), slint::PlatformError> {
             let mut slint_spans: slint::SharedVector<SpanData> = Default::default();
             if let Some(r_info) = rich_info {
                 for span in &r_info.spans {
-                    slint_spans.push(span.clone());
+                    let slint_color = if span.has_color {
+                        parse_color(&span.color)
+                    } else {
+                        slint::Color::default()
+                    };
+                    slint_spans.push(SpanData {
+                        text: span.text.clone().into(),
+                        bold: span.bold,
+                        italic: span.italic,
+                        underline: span.underline,
+                        strikethrough: span.strikethrough,
+                        has_color: span.has_color,
+                        color: slint_color,
+                    });
                 }
             }
             let slint_spans_model: ModelRc<SpanData> = Rc::new(VecModel::from(slint_spans.to_vec())).into();
@@ -110,7 +131,20 @@ async fn main() -> Result<(), slint::PlatformError> {
 
                 let mut slint_spans: slint::SharedVector<SpanData> = Default::default();
                 for span in &rich_info.spans {
-                    slint_spans.push(span.clone());
+                    let slint_color = if span.has_color {
+                        parse_color(&span.color)
+                    } else {
+                        slint::Color::default()
+                    };
+                    slint_spans.push(SpanData {
+                        text: span.text.clone().into(),
+                        bold: span.bold,
+                        italic: span.italic,
+                        underline: span.underline,
+                        strikethrough: span.strikethrough,
+                        has_color: span.has_color,
+                        color: slint_color,
+                    });
                 }
                 let slint_spans_model: ModelRc<SpanData> = Rc::new(VecModel::from(slint_spans.to_vec())).into();
 
@@ -282,27 +316,90 @@ async fn main() -> Result<(), slint::PlatformError> {
     let update_all_lines_cell = update_all_lines.clone();
     let ui_handle_cell = ui.as_weak();
     ui.on_table_cell_edited(move |line_idx, row_idx, col_idx, new_text| {
+        let line_idx = line_idx as usize;
         let mut lines = raw_lines_rc_cell.borrow_mut();
-        let target_line = line_idx as usize + 1 + row_idx as usize;
-        if target_line < lines.len() {
-            let row_text = &lines[target_line];
-            let mut parts: Vec<String> = if row_text.contains('\t') {
-                row_text.split('\t').map(|s| s.to_string()).collect()
-            } else if row_text.contains("    ") {
-                row_text.split("    ").map(|s| s.to_string()).collect()
-            } else {
-                vec![row_text.clone()]
-            };
-            
-            let c_idx = col_idx as usize;
-            if parts.len() <= c_idx {
-                parts.resize(c_idx + 1, String::new());
-            }
-            parts[c_idx] = new_text.to_string();
-            lines[target_line] = parts.join("\t");
+        if let Some(mut model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
+            model.edit_cell(row_idx as usize, col_idx as usize, new_text.to_string());
+            model.apply_to_raw_lines(&mut lines);
             update_all_lines_cell(&lines);
-            
             if let Some(ui) = ui_handle_cell.upgrade() {
+                let full = lines.join("\n");
+                ui.set_document_text(full.into());
+            }
+        }
+    });
+
+    let raw_lines_rc_title = raw_lines_rc.clone();
+    let update_all_lines_title = update_all_lines.clone();
+    let ui_handle_title = ui.as_weak();
+    ui.on_table_title_edited(move |line_idx, new_title| {
+        let line_idx = line_idx as usize;
+        let mut lines = raw_lines_rc_title.borrow_mut();
+        if let Some(mut model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
+            model.edit_title(new_title.to_string());
+            model.apply_to_raw_lines(&mut lines);
+            update_all_lines_title(&lines);
+            if let Some(ui) = ui_handle_title.upgrade() {
+                let full = lines.join("\n");
+                ui.set_document_text(full.into());
+            }
+        }
+    });
+
+    let raw_lines_rc_row = raw_lines_rc.clone();
+    let update_all_lines_row = update_all_lines.clone();
+    let ui_handle_row = ui.as_weak();
+    ui.on_table_row_added(move |line_idx, row_idx, num_cols| {
+        let line_idx = line_idx as usize;
+        let mut lines = raw_lines_rc_row.borrow_mut();
+        if let Some(mut model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
+            model.add_row(row_idx as usize, num_cols as usize);
+            model.apply_to_raw_lines(&mut lines);
+            update_all_lines_row(&lines);
+            if let Some(ui) = ui_handle_row.upgrade() {
+                let full = lines.join("\n");
+                ui.set_document_text(full.into());
+            }
+        }
+    });
+
+    let raw_lines_rc_col = raw_lines_rc.clone();
+    let update_all_lines_col = update_all_lines.clone();
+    let ui_handle_col = ui.as_weak();
+    ui.on_table_col_added(move |line_idx, col_idx| {
+        let line_idx = line_idx as usize;
+        let mut lines = raw_lines_rc_col.borrow_mut();
+        if let Some(mut model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
+            model.add_col(col_idx as usize);
+            model.apply_to_raw_lines(&mut lines);
+            update_all_lines_col(&lines);
+            if let Some(ui) = ui_handle_col.upgrade() {
+                let full = lines.join("\n");
+                ui.set_document_text(full.into());
+            }
+        }
+    });
+
+    let raw_lines_rc_del = raw_lines_rc.clone();
+    let update_all_lines_del = update_all_lines.clone();
+    let ui_handle_del = ui.as_weak();
+    ui.on_table_delete_requested(move |line_idx| {
+        let line_idx = line_idx as usize;
+        let mut lines = raw_lines_rc_del.borrow_mut();
+        if line_idx < lines.len() {
+            let mut end_idx = line_idx;
+            for i in line_idx..lines.len() {
+                if lines[i].trim().to_uppercase().starts_with("[/TBL]") {
+                    end_idx = i;
+                    break;
+                }
+            }
+            lines.drain(line_idx..=end_idx);
+            if lines.is_empty() {
+                lines.push(String::new());
+            }
+            update_all_lines_del(&lines);
+            if let Some(ui) = ui_handle_del.upgrade() {
                 let full = lines.join("\n");
                 ui.set_document_text(full.into());
             }
@@ -408,6 +505,16 @@ async fn main() -> Result<(), slint::PlatformError> {
                 }
             }
         }
+    });
+
+    ui.on_table_edit_mode_changed(move |mode| {
+        let mut prefs = PGML_Editor::config::load_preferences();
+        prefs.table_edit_mode = match mode {
+            1 => PGML_Editor::config::TableEditMode::Hybrid,
+            2 => PGML_Editor::config::TableEditMode::Text,
+            _ => PGML_Editor::config::TableEditMode::Wysiwyg,
+        };
+        PGML_Editor::config::save_preferences(&prefs);
     });
 
     let ui_handle = ui.as_weak();
@@ -519,4 +626,40 @@ async fn main() -> Result<(), slint::PlatformError> {
     });
 
     ui.run()
+}
+
+fn parse_color(c: &str) -> slint::Color {
+    let c = c.trim().to_lowercase();
+    if c.starts_with("rgb(") && c.ends_with(')') {
+        let parts: Vec<&str> = c[4..c.len()-1].split(',').collect();
+        if parts.len() == 3 {
+            let r = parts[0].trim().parse().unwrap_or(0);
+            let g = parts[1].trim().parse().unwrap_or(0);
+            let b = parts[2].trim().parse().unwrap_or(0);
+            return slint::Color::from_argb_u8(255, r, g, b);
+        }
+    } else if c.starts_with('#') {
+        if c.len() == 7 {
+            if let Ok(r) = u8::from_str_radix(&c[1..3], 16) {
+                if let Ok(g) = u8::from_str_radix(&c[3..5], 16) {
+                    if let Ok(b) = u8::from_str_radix(&c[5..7], 16) {
+                        return slint::Color::from_argb_u8(255, r, g, b);
+                    }
+                }
+            }
+        }
+    } else {
+        match c.as_str() {
+            "red" => return slint::Color::from_argb_u8(255, 255, 0, 0),
+            "green" => return slint::Color::from_argb_u8(255, 0, 255, 0),
+            "blue" => return slint::Color::from_argb_u8(255, 0, 0, 255),
+            "black" => return slint::Color::from_argb_u8(255, 0, 0, 0),
+            "white" => return slint::Color::from_argb_u8(255, 255, 255, 255),
+            "yellow" => return slint::Color::from_argb_u8(255, 255, 255, 0),
+            "cyan" => return slint::Color::from_argb_u8(255, 0, 255, 255),
+            "magenta" => return slint::Color::from_argb_u8(255, 255, 0, 255),
+            _ => {}
+        }
+    }
+    slint::Color::from_argb_u8(255, 0, 0, 0)
 }

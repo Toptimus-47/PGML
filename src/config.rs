@@ -2,9 +2,24 @@ use serde::{Serialize, Deserialize};
 use std::path::Path;
 use std::fs;
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum TableEditMode {
+    Wysiwyg,
+    Hybrid,
+    Text,
+}
+
+impl Default for TableEditMode {
+    fn default() -> Self {
+        Self::Wysiwyg
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
     pub font_paths: Vec<String>,
+    #[serde(default)]
+    pub table_edit_mode: TableEditMode,
 }
 
 const PREFS_DIR: &str = ".local_data";
@@ -57,6 +72,7 @@ pub fn load_preferences() -> Preferences {
     // 파일이 없거나 파싱 실패 시 기본값 생성 및 저장
     let prefs = Preferences {
         font_paths: get_default_font_paths(),
+        table_edit_mode: TableEditMode::Wysiwyg,
     };
     save_preferences(&prefs);
     prefs

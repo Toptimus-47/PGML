@@ -1,9 +1,6 @@
 import { Theme } from "theme.slint";
 import { TextEdit } from "std-widgets.slint";
-
-export struct TableRow {
-    cells: [string],
-}
+import { TableRow, PGMLTable } from "components/table.slint";
 
 export struct SpanData {
     text:          string,
@@ -82,66 +79,6 @@ component PGMLHRule inherits Rectangle {
 }
 
 // Removed PGMLRichLine as it causes compilation errors with wrap in HorizontalLayout.
-// ─── 네이티브 표 뷰어 컴포넌트 ──────────────────────────────────────────────
-component PGMLTable inherits Rectangle {
-    in property <string> title;
-    in property <[TableRow]> rows;
-    callback cell-edited(int, int, string);
-
-    background: Theme.surface-container-lowest;
-    border-radius: Theme.radius-md;
-    border-width: 1px;
-    border-color: Theme.glass-border;
-
-    preferred-height: layout.preferred-height;
-
-    layout := VerticalLayout {
-        padding: Theme.space-md;
-        spacing: Theme.space-sm;
-        
-        if title != "" : Text {
-            text: title;
-            font-size: Theme.font-size-body;
-            font-weight: 700;
-            color: Theme.primary;
-            horizontal-alignment: left;
-        }
-
-        VerticalLayout {
-            spacing: 1px;
-            for row_data[row_idx] in root.rows : Rectangle {
-                background: row_idx == 0 
-                    ? Theme.primary.with-alpha(0.08)
-                    : Math.mod(row_idx, 2) == 0 ? Theme.surface-container-low : transparent;
-                height: 32px;
-                border-radius: row_idx == 0 ? Theme.radius-sm : 0px;
-
-                HorizontalLayout {
-                    spacing: Theme.space-md;
-                    padding-left: Theme.space-md;
-                    padding-right: Theme.space-md;
-                    
-                    for cell_val[col_idx] in row_data.cells : Rectangle {
-                        horizontal-stretch: 1;
-                        TextInput {
-                            width: 100%;
-                            height: 100%;
-                            text: cell_val;
-                            font-size: Theme.font-size-body;
-                            font-weight: row_idx == 0 ? 700 : 400;
-                            color: Theme.on-surface;
-                            vertical-alignment: center;
-                            horizontal-alignment: left;
-                            edited => {
-                                root.cell-edited(row_idx, col_idx, self.text);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 // ─── Placeholder 컴포넌트 (고속 스크롤용) ──────────────────────────────────
 component PGMLPlaceholder inherits Rectangle {
     in property <string> text-content: "Loading...";
@@ -415,6 +352,7 @@ component EditorCanvas inherits Rectangle {
     in property <[LineData]> lines;
     in-out property <int> current-line: 1;
     in-out property <int> active-cursor-position: 0;
+    in property <int> table-edit-mode: 0;
 
     callback line-changed(int, string);
     callback line-focused(int);
@@ -422,6 +360,10 @@ component EditorCanvas inherits Rectangle {
     callback merge-line(int);
     callback insert-tab(int, int);
     callback table-cell-edited(int, int, int, string);
+    callback table-delete-requested(int);
+    callback table-title-edited(int, string);
+    callback table-row-added(int, int, int);
+    callback table-col-added(int, int);
     
     in-out property <int> restore-cursor-idx: -1;
     in-out property <int> restore-cursor-pos: -1;
@@ -555,18 +497,31 @@ component EditorCanvas inherits Rectangle {
                             }
                         }
 
-                        // 0) 네이티브 테이블 라인 (활성화 여부 무관하게 항상 유지)
+                        // 0) 네이티브 테이블 라인
                         if line.is-table-start : Rectangle {
-                            height: layout.preferred-height;
-                            layout := VerticalLayout {
-                                if root.is-fast-scrolling || (!is-visible && (idx+1) != root.current-line) : PGMLPlaceholder {
-                                    text-content: "Table: " + line.table-title;
-                                }
-                                if !root.is-fast-scrolling && (is-visible || (idx+1) == root.current-line) : PGMLTable {
+                            height: layout_tbl.preferred-height;
+                            layout_tbl := VerticalLayout {
+                                if !is-visible : Rectangle { height: 28px; }
+                                if !root.is-fast-scrolling && root.table-edit-mode != 2 && (is-visible || (idx+1) == root.current-line) : PGMLTable {
                                     title: line.table-title;
                                     rows: line.table-rows;
+                                    table-edit-mode: root.table-edit-mode;
+                                    table-start-line-idx: idx;
+                                    editor-current-line: root.current-line;
                                     cell-edited(r, c, txt) => {
                                         root.table-cell-edited(idx, r, c, txt);
+                                    }
+                                    delete-requested() => {
+                                        root.table-delete-requested(idx);
+                                    }
+                                    title-edited(txt) => {
+                                        root.table-title-edited(idx, txt);
+                                    }
+                                    row-added(r, c) => {
+                                        root.table-row-added(idx, r, c);
+                                    }
+                                    col-added(c) => {
+                                        root.table-col-added(idx, c);
                                     }
                                 }
                             }
@@ -589,7 +544,7 @@ component EditorCanvas inherits Rectangle {
                         if (idx + 1) != root.current-line && line.is-hr : PGMLHRule {
                         }
 
-                        // 1) 비활성 일반 리치 텍스트 라인 (PGMLRichLine 사용)
+                        // 1) 비활성 일반 리치 텍스트 라인
                         if (idx + 1) != root.current-line && line.header-level == 0 && !line.is-special && !line.is-comment && !line.is-table-start && !line.is-code-start && !line.is-code-content && !line.is-hr : Rectangle {
                             height: layout3.preferred-height;
                             layout3 := VerticalLayout {
@@ -613,18 +568,14 @@ component EditorCanvas inherits Rectangle {
                             }
                         }
 
-                        // 2) 비활성 특수 평문 라인 (테이블 내부 수축 라인 제외, 코드/HR 제외)
-                        if (idx + 1) != root.current-line && line.header-level == 0 && line.is-special && !line.is-table-start && !line.is-table-content && !line.is-code-start && !line.is-code-content && !line.is-hr : Rectangle {
+                        // 2) 비활성 특수 평문 라인
+                        if (idx + 1) != root.current-line && line.header-level == 0 && line.is-special && !line.is-table-start && (!line.is-table-content || root.table-edit-mode == 2) && !line.is-code-start && !line.is-code-content && !line.is-hr : Rectangle {
                             height: layout5.preferred-height;
                             layout5 := VerticalLayout {
                                 if !is-visible : Rectangle { height: 28px; }
-                                if is-visible : Text {
-                                    text: line.clean-text;
-                                    font-size: Theme.font-size-mono;
-                                    color: Theme.on-surface-variant;
-                                    horizontal-alignment: left;
-                                    vertical-alignment: center;
-                                    wrap: word-wrap;
+                                if is-visible : PGMLRichLine {
+                                    spans: line.spans;
+                                    header-level: 0;
                                 }
                             }
                         }
@@ -780,9 +731,16 @@ export component MainWindow inherits Window {
     in-out property <[LineData]> document-lines: [];
 
     callback table-cell-edited(int, int, int, string); // line_idx, row, col, text
+    callback table-delete-requested(int);
+    callback table-title-edited(int, string); // line_idx, text
+    callback table-row-added(int, int, int); // line_idx, row_idx, num_cols
+    callback table-col-added(int, int); // line_idx, col_idx
 
     in-out property <string> file-name: "Untitled.pgml";
     in-out property <bool>   show-menu: false;
+    in-out property <int>    table-edit-mode: 0; // 0: Wysiwyg, 1: Hybrid, 2: Text
+
+    callback table-edit-mode-changed(int);
     
     // Dialog properties added for the file menu
     in-out property <string> dialog-title: "";
@@ -834,14 +792,15 @@ export component MainWindow inherits Window {
                 spacing: Theme.space-sm;
 
                 // 사이드바
-                Sidebar {}
+                sidebar := Sidebar {}
 
                 // 통합형 하이브리드 라인 에디터
-                EditorCanvas {
+                if sidebar.active-item != 3 : EditorCanvas {
                     horizontal-stretch: 1;
                     lines: root.document-lines;
                     current-line <=> root.current-line;
                     active-cursor-position <=> root.active-cursor-position;
+                    table-edit-mode: root.table-edit-mode;
                     line-changed(idx, text) => {
                         root.line-edited(idx, text);
                     }
@@ -860,8 +819,79 @@ export component MainWindow inherits Window {
                     table-cell-edited(idx, r, c, txt) => {
                         root.table-cell-edited(idx, r, c, txt);
                     }
+                    table-delete-requested(idx) => {
+                        root.table-delete-requested(idx);
+                    }
+                    table-title-edited(idx, txt) => {
+                        root.table-title-edited(idx, txt);
+                    }
+                    table-row-added(idx, r, c) => {
+                        root.table-row-added(idx, r, c);
+                    }
+                    table-col-added(idx, c) => {
+                        root.table-col-added(idx, c);
+                    }
                     restore-cursor-idx <=> root.restore-cursor-idx;
                     restore-cursor-pos <=> root.restore-cursor-pos;
+                }
+
+                if sidebar.active-item == 3 : Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.glass-surface;
+                    border-radius: Theme.radius-xl;
+                    border-color: Theme.glass-border;
+                    border-width: 1px;
+                    
+                    VerticalLayout {
+                        padding: Theme.space-xl * 2;
+                        spacing: Theme.space-lg;
+                        alignment: start;
+                        
+                        Text { text: "Settings"; font-size: 24px; font-weight: 700; color: Theme.on-surface; }
+                        
+                        Rectangle { height: 1px; background: Theme.outline-variant; }
+                        
+                        VerticalLayout {
+                            spacing: Theme.space-sm;
+                            Text { text: "Table Edit Mode"; font-size: 16px; font-weight: 600; color: Theme.on-surface; }
+                            Text { text: "Choose how tables are displayed and edited in the editor."; font-size: 14px; color: Theme.on-surface-variant; }
+                            
+                            HorizontalLayout {
+                                spacing: Theme.space-md;
+                                alignment: start;
+                                height: 40px;
+                                padding-top: Theme.space-sm;
+                                
+                                Rectangle {
+                                    width: 120px;
+                                    background: root.table-edit-mode == 0 ? Theme.primary : Theme.surface-variant;
+                                    border-radius: Theme.radius-sm;
+                                    border-width: 1px;
+                                    border-color: root.table-edit-mode == 0 ? Theme.primary : Theme.outline-variant;
+                                    Text { text: "WYSIWYG"; color: root.table-edit-mode == 0 ? Theme.on-primary : Theme.on-surface; vertical-alignment: center; horizontal-alignment: center; font-weight: 600; }
+                                    TouchArea { clicked => { root.table-edit-mode = 0; root.table-edit-mode-changed(0); } }
+                                }
+                                Rectangle {
+                                    width: 120px;
+                                    background: root.table-edit-mode == 1 ? Theme.primary : Theme.surface-variant;
+                                    border-radius: Theme.radius-sm;
+                                    border-width: 1px;
+                                    border-color: root.table-edit-mode == 1 ? Theme.primary : Theme.outline-variant;
+                                    Text { text: "Hybrid"; color: root.table-edit-mode == 1 ? Theme.on-primary : Theme.on-surface; vertical-alignment: center; horizontal-alignment: center; font-weight: 600; }
+                                    TouchArea { clicked => { root.table-edit-mode = 1; root.table-edit-mode-changed(1); } }
+                                }
+                                Rectangle {
+                                    width: 120px;
+                                    background: root.table-edit-mode == 2 ? Theme.primary : Theme.surface-variant;
+                                    border-radius: Theme.radius-sm;
+                                    border-width: 1px;
+                                    border-color: root.table-edit-mode == 2 ? Theme.primary : Theme.outline-variant;
+                                    Text { text: "Text Only"; color: root.table-edit-mode == 2 ? Theme.on-primary : Theme.on-surface; vertical-alignment: center; horizontal-alignment: center; font-weight: 600; }
+                                    TouchArea { clicked => { root.table-edit-mode = 2; root.table-edit-mode-changed(2); } }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
