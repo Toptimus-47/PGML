@@ -78,8 +78,10 @@ std::fs::write(target_path, bytes)?;
 ---
 
 ## 4. 렌더링 아키텍처 의사결정 (Slint Native UI)
-- **결정 사항**: PGML 에디터의 텍스트 렌더링은 웹 기반(WebView, Tauri 등)으로 전환하지 않고, 현재의 **Rust Native Framework (Slint)** 방식을 유지합니다.
+- **결정 사항**: PGML 에디터의 텍스트 렌더링은 웹 기반(WebView, Tauri 등)으로 전환하지 않고, 현재의 **Rust Native Framework (Slint)** 방식을 유지하되, 고품질 글꼴 표현 및 모바일 하드웨어 가속을 위해 **Skia 렌더링 백엔드**를 전면 적용합니다.
 - **채택 사유**:
   - 기존에 구현된 Line-based Hybrid WYSIWYG 제어(방향키 포커스 가로채기, 라인 병합/분할 로직 등) 코드를 보존하고 재활용합니다.
   - 리소스 점유가 적고 가벼운 네이티브 데스크톱 성능의 이점을 챙깁니다.
+  - 에디터 가독성을 결정하는 텍스트 렌더링 품질(Subpixel Antialiasing, Text Shaping 등)을 높이기 위해 기본 FemtoVG 대신 산업계 표준인 Skia 엔진을 활성화(Cargo.toml 내 `features = ["renderer-skia"]`)하여 사용합니다.
+  - 모바일 타겟 플랫폼의 GPU 하드웨어 가속 최적화와 에너지 효율성 측면에서도 검증된 성능을 보장받을 수 있습니다.
   - HTML 태그 파싱 제약이나 컴포넌트 렌더링의 한계는 Slint의 커스텀 렌더러(예: 4원화 분기 처리) 및 백엔드 파서 강화를 통해 점진적으로 극복하는 방향을 고수합니다.

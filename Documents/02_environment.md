@@ -7,5 +7,5 @@
 
 ## 개발 환경 설정 요약
 - **Rust Toolchain**: `cargo`를 이용한 빌드 및 종속성 관리
-- **UI Framework**: Slint Native UI
+- **UI Framework**: Slint Native UI (Skia rendering backend enabled)
 - 자세한 의존성 및 설정은 `Cargo.toml` 및 부트스트랩 가이드를 확인하세요.

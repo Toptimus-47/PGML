@@ -11,6 +11,30 @@
 
 ## 아키텍처 요약
 - **UI 패턴**: 하이브리드 WYSIWYG 포커스 & 오토포커스
-- **렌더링**: Rust Native (Slint) 방식 적용 (WebView 미사용)
+- **렌더링**: Rust Native (Slint / Skia 백엔드) 방식 적용 (WebView 미사용)
 - **성능 최적화**: 뷰포트 기반 DOM 가상화 및 스크롤 스로틀링 (Lazy Loading)
 - **PDF 변환**: `printpdf` 기반의 선언적 오퍼레이션 리스트 빌드
+
+## 소스 모듈 구조
+
+| 모듈 경로 | 역할 |
+|---|---|
+| `src/main.rs` | Slint UI 바인딩 및 콜백 진입점 |
+| `src/parser/lexer.rs` | PGML 토크나이저 |
+| `src/parser/renderer.rs` | 리치 텍스트 변환 (PGML → Slint 모델) |
+| `src/parser/ast.rs` | AST 노드 구조 정의 및 serde 직렬화 |
+| `src/config.rs` | 로컬 설정 파일 (.preferences) 로드/저장, OS별 기본 폰트 경로 분기 |
+| `src/pdf_exporter.rs` | printpdf 기반 PDF 내보내기 |
+| `src/table_handler.rs` | 테이블 렌더링 처리 |
+
+## 로컬 데이터 격리 정책
+- 모든 로컬 상태 파일 (예: `.preferences`) 은 `/.local_data/` 디렉터리에 격리 저장됩니다.
+- 이 디렉터리는 프로그램 최초 실행 또는 PDF 내보내기 시 자동으로 생성됩니다.
+
+## 폰트 설정 전략
+- 폰트 경로 목록은 `/.local_data/.preferences` 파일(JSON 포맷)에서 로드됩니다.
+- 최초 실행 시 실행 플랫폼(`target_os`)에 따라 OS별 기본 경로를 자동 주입합니다:
+  - **Linux**: NanumGothic, Noto CJK, DejaVu, Liberation
+  - **Windows**: 맑은고딕, Arial, Consolas
+  - **macOS/iOS**: Apple SD Gothic Neo, Helvetica
+- 사용자가 `.preferences` 파일을 수정하여 커스텀 폰트를 지정할 수 있습니다.

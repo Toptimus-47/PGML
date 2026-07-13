@@ -319,20 +319,62 @@ impl<'a> Lexer<'a> {
         let mut parts = Vec::new();
         let mut start = 0;
         let mut in_parens = 0;
+        let mut in_c_equals = false;
         let chars: Vec<char> = trimmed.chars().collect();
-        for i in 0..chars.len() {
+        let mut i = 0;
+        while i < chars.len() {
             let c = chars[i];
             if c == '(' {
                 in_parens += 1;
+                i += 1;
             } else if c == ')' {
                 if in_parens > 0 { in_parens -= 1; }
-            } else if (c == ' ' || c == ',') && in_parens == 0 {
-                let segment: String = chars[start..i].iter().collect();
-                let seg_trimmed = segment.trim();
-                if !seg_trimmed.is_empty() {
-                    parts.push(seg_trimmed.to_string());
+                i += 1;
+            } else if i + 2 <= chars.len() && (chars[i].to_ascii_uppercase() == 'C' && chars[i+1] == '=') {
+                in_c_equals = true;
+                i += 2;
+            } else if (c == ' ' || c == ',' || c == '\t' || c == '\n' || c == '\r') && in_parens == 0 {
+                let mut should_split = true;
+                if in_c_equals {
+                    let mut next_start = i + 1;
+                    while next_start < chars.len() && (chars[next_start] == ' ' || chars[next_start] == ',' || chars[next_start] == '\t' || chars[next_start] == '\n' || chars[next_start] == '\r') {
+                        next_start += 1;
+                    }
+                    let mut next_end = next_start;
+                    while next_end < chars.len() && chars[next_end] != ' ' && chars[next_end] != ',' && chars[next_end] != '\t' && chars[next_end] != '\n' && chars[next_end] != '\r' && chars[next_end] != '(' && chars[next_end] != '=' {
+                        next_end += 1;
+                    }
+                    if next_end < chars.len() && (chars[next_end] == '(' || chars[next_end] == '=') {
+                        next_end += 1;
+                    }
+                    if next_start < next_end {
+                        let next_word: String = chars[next_start..next_end].iter().collect();
+                        let next_word_upper = next_word.to_uppercase();
+                        match next_word_upper.as_str() {
+                            "B" | "굵게" | "I" | "기울임" | "UL" | "밑줄" | "U" | "CL" | "가운뎃줄" | "HL" | "강조" | "C" | "RGB(" | "HEX(" | "C(" | "C=" => {
+                                should_split = true;
+                                in_c_equals = false;
+                            }
+                            _ => {
+                                should_split = false;
+                            }
+                        }
+                    } else {
+                        should_split = true;
+                    }
                 }
-                start = i + 1;
+                
+                if should_split {
+                    let segment: String = chars[start..i].iter().collect();
+                    let seg_trimmed = segment.trim();
+                    if !seg_trimmed.is_empty() {
+                        parts.push(seg_trimmed.to_string());
+                    }
+                    start = i + 1;
+                }
+                i += 1;
+            } else {
+                i += 1;
             }
         }
         if start < chars.len() {
@@ -398,43 +440,93 @@ impl<'a> Lexer<'a> {
     fn parse_color_attr(&self, s: &str) -> Option<ColorVal> {
         let upper = s.to_uppercase();
 
-        // 형식 1: C=값
-        if let Some(val) = upper.strip_prefix("C=") {
-            let val = val.trim();
-            if val.is_empty() {
-                return Some(ColorVal::Named("".to_string()));
-            } else if val.starts_with('#') {
-                return Some(ColorVal::Hex(val.to_string()));
-            } else {
-                return Some(ColorVal::Named(val.to_string()));
-            }
-        }
-
-        // 형식 2: C(값)
-        if upper.starts_with("C(") && upper.ends_with(')') {
-            let inner = &s[2..s.len() - 1].trim();
-            if inner.is_empty() {
+        // 1. C=값
+        if let Some(_val) = upper.strip_prefix("C=") {
+            let mut val_str = upper[2..].trim();
+            if val_str.is_empty() {
                 return Some(ColorVal::Named("".to_string()));
             }
-            // 쉼표로 분할하여 RGB or CMYK 판별
-            let nums: Vec<&str> = inner.split(',').map(|n| n.trim()).collect();
+            if val_str.starts_with('(') && val_str.ends_with(')') {
+                val_str = val_str[1..val_str.len() - 1].trim();
+            }
+            let nums: Vec<&str> = val_str.split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|item| !item.is_empty())
+                .collect();
 
-            if nums.len() == 1 {
-                // HEX 단일 값일 수 있음 (예: C(F00))
-                let hex_val = nums[0];
-                if hex_val.starts_with('#') {
-                    return Some(ColorVal::Hex(hex_val.to_string()));
-                } else {
-                    return Some(ColorVal::Hex(format!("#{}", hex_val)));
-                }
-            } else if nums.len() == 3 {
-                // RGB
+            if nums.len() == 3 {
                 let r = u8::from_str(nums[0]).unwrap_or(0);
                 let g = u8::from_str(nums[1]).unwrap_or(0);
                 let b = u8::from_str(nums[2]).unwrap_or(0);
                 return Some(ColorVal::Rgb(r, g, b));
             } else if nums.len() == 4 {
-                // CMYK
+                let c = u8::from_str(nums[0]).unwrap_or(0);
+                let m = u8::from_str(nums[1]).unwrap_or(0);
+                let y = u8::from_str(nums[2]).unwrap_or(0);
+                let k = u8::from_str(nums[3]).unwrap_or(0);
+                return Some(ColorVal::Cmyk(c, m, y, k));
+            } else if nums.len() == 1 {
+                let hex_val = nums[0];
+                if hex_val.starts_with('#') {
+                    return Some(ColorVal::Hex(hex_val.to_string()));
+                } else if hex_val.chars().all(|c| c.is_ascii_hexdigit()) && (hex_val.len() == 3 || hex_val.len() == 6) {
+                    return Some(ColorVal::Hex(format!("#{}", hex_val)));
+                } else {
+                    return Some(ColorVal::Named(hex_val.to_string()));
+                }
+            } else {
+                return Some(ColorVal::Named(val_str.to_string()));
+            }
+        }
+
+        // 2. RGB(값)
+        if upper.starts_with("RGB(") && upper.ends_with(')') {
+            let inner = &s[4..s.len() - 1].trim();
+            let nums: Vec<&str> = inner.split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|item| !item.is_empty())
+                .collect();
+            if nums.len() == 3 {
+                let r = u8::from_str(nums[0]).unwrap_or(0);
+                let g = u8::from_str(nums[1]).unwrap_or(0);
+                let b = u8::from_str(nums[2]).unwrap_or(0);
+                return Some(ColorVal::Rgb(r, g, b));
+            }
+        }
+
+        // 3. HEX(값)
+        if upper.starts_with("HEX(") && upper.ends_with(')') {
+            let inner = s[4..s.len() - 1].trim();
+            if inner.starts_with('#') {
+                return Some(ColorVal::Hex(inner.to_string()));
+            } else {
+                return Some(ColorVal::Hex(format!("#{}", inner)));
+            }
+        }
+
+        // 4. C(값)
+        if upper.starts_with("C(") && upper.ends_with(')') {
+            let inner = &s[2..s.len() - 1].trim();
+            if inner.is_empty() {
+                return Some(ColorVal::Named("".to_string()));
+            }
+            let nums: Vec<&str> = inner.split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|item| !item.is_empty())
+                .collect();
+
+            if nums.len() == 1 {
+                let hex_val = nums[0];
+                if hex_val.starts_with('#') {
+                    return Some(ColorVal::Hex(hex_val.to_string()));
+                } else if hex_val.chars().all(|c| c.is_ascii_hexdigit()) && (hex_val.len() == 3 || hex_val.len() == 6) {
+                    return Some(ColorVal::Hex(format!("#{}", hex_val)));
+                } else {
+                    return Some(ColorVal::Named(hex_val.to_string()));
+                }
+            } else if nums.len() == 3 {
+                let r = u8::from_str(nums[0]).unwrap_or(0);
+                let g = u8::from_str(nums[1]).unwrap_or(0);
+                let b = u8::from_str(nums[2]).unwrap_or(0);
+                return Some(ColorVal::Rgb(r, g, b));
+            } else if nums.len() == 4 {
                 let c = u8::from_str(nums[0]).unwrap_or(0);
                 let m = u8::from_str(nums[1]).unwrap_or(0);
                 let y = u8::from_str(nums[2]).unwrap_or(0);
@@ -528,7 +620,7 @@ mod tests {
 
     #[test]
     fn test_colors() {
-        let mut lexer = Lexer::new("[C=red] [C(#FF0000)] [C(255,0,0)] [C(0,100,100,0)]");
+        let mut lexer = Lexer::new("[C=red] [C(#FF0000)] [C(255,0,0)] [C(0,100,100,0)] [RGB(255 \t 120,0)] [HEX(AABBCC)] [c=128, 128 \t 128] [c=(128, 128, 128)]");
         let tokens = lexer.tokenize();
         
         // Named
@@ -546,6 +638,22 @@ mod tests {
         // CMYK
         if let Token::SpanOpen(attrs) = &tokens[6] {
             assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Cmyk(0, 100, 100, 0)));
+        }
+        // RGB New Format
+        if let Token::SpanOpen(attrs) = &tokens[8] {
+            assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Rgb(255, 120, 0)));
+        }
+        // HEX New Format
+        if let Token::SpanOpen(attrs) = &tokens[10] {
+            assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Hex("#AABBCC".to_string())));
+        }
+        // Equal Rgb 1
+        if let Token::SpanOpen(attrs) = &tokens[12] {
+            assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Rgb(128, 128, 128)));
+        }
+        // Equal Rgb 2
+        if let Token::SpanOpen(attrs) = &tokens[14] {
+            assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Rgb(128, 128, 128)));
         }
     }
 

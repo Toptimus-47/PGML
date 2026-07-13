@@ -1,0 +1,673 @@
+use crate::parser::lexer::{Token, SpanAttr, ColorVal};
+use crate::SpanData;
+
+pub fn escape_html(s: &str, _in_code: bool) -> String {
+    let mut out = String::with_capacity(s.len() + 10);
+    for c in s.chars() {
+        match c {
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '&' => out.push_str("&amp;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+pub fn is_valid_html_color(c: &str) -> bool {
+    let c = c.to_lowercase();
+    if c.starts_with('#') {
+        c.len() == 4 || c.len() == 7
+    } else if c.starts_with("rgb(") && c.ends_with(')') {
+        true
+    } else {
+        matches!(c.as_str(), 
+            "black" | "silver" | "gray" | "white" | "maroon" | "red" | "purple" | "fuchsia" | "green" | "lime" | "olive" | "yellow" | "navy" | "blue" | "teal" | "aqua" | "orange" | "aliceblue" | "antiquewhite" | "aquamarine" | "azure" | "beige" | "bisque" | "blanchedalmond" | "blueviolet" | "brown" | "burlywood" | "cadetblue" | "chartreuse" | "chocolate" | "coral" | "cornflowerblue" | "cornsilk" | "crimson" | "cyan" | "darkblue" | "darkcyan" | "darkgoldenrod" | "darkgray" | "darkgreen" | "darkgrey" | "darkkhaki" | "darkmagenta" | "darkolivegreen" | "darkorange" | "darkorchid" | "darkred" | "darksalmon" | "darkseagreen" | "darkslateblue" | "darkslategray" | "darkslategrey" | "darkturquoise" | "darkviolet" | "deeppink" | "deepskyblue" | "dimgray" | "dimgrey" | "dodgerblue" | "firebrick" | "floralwhite" | "forestgreen" | "gainsboro" | "ghostwhite" | "gold" | "goldenrod" | "greenyellow" | "grey" | "honeydew" | "hotpink" | "indianred" | "indigo" | "ivory" | "khaki" | "lavender" | "lavenderblush" | "lawngreen" | "lemonchiffon" | "lightblue" | "lightcoral" | "lightcyan" | "lightgoldenrodyellow" | "lightgray" | "lightgreen" | "lightgrey" | "lightpink" | "lightsalmon" | "lightseagreen" | "lightskyblue" | "lightslategray" | "lightslategrey" | "lightsteelblue" | "lightyellow" | "magenta" | "mediumaquamarine" | "mediumblue" | "mediumorchid" | "mediumpurple" | "mediumseagreen" | "mediumslateblue" | "mediumspringgreen" | "mediumturquoise" | "mediumvioletred" | "midnightblue" | "mintcream" | "mistyrose" | "moccasin" | "navajowhite" | "oldlace" | "olivedrab" | "orangered" | "orchid" | "palegoldenrod" | "palegreen" | "paleturquoise" | "palevioletred" | "papayawhip" | "peachpuff" | "peru" | "pink" | "plum" | "powderblue" | "rosybrown" | "royalblue" | "saddlebrown" | "salmon" | "sandybrown" | "seagreen" | "seashell" | "sienna" | "skyblue" | "snow" | "springgreen" | "steelblue" | "tan" | "thistle" | "tomato" | "turquoise" | "violet" | "wheat" | "whitesmoke" | "yellowgreen"
+        )
+    }
+}
+
+pub struct ProcessedLine {
+    pub rich_text: String,
+    pub clean_text: String,
+    pub spans: Vec<SpanData>,
+    pub header_level: i32,
+    pub is_special: bool,
+    pub is_comment: bool,
+    pub is_table_content: bool,
+    pub is_table_start: bool,
+    pub is_code_block: bool,
+    pub is_code_start: bool,
+    pub is_code_content: bool,
+    pub is_hr: bool,
+    pub table_title: String,
+    pub table_rows: Vec<Vec<String>>,
+    pub code_content: String,
+}
+
+pub fn convert_pgml_to_rich_text_by_lines(tokens: &[Token]) -> Vec<ProcessedLine> {
+    let mut lines_rich_text = Vec::new();
+    let mut current_line_html = String::new();
+    let mut current_line_plain = String::new();
+    let mut current_header_level = 0;
+    let mut last_was_header = false;
+    let mut current_is_special = false;
+    let mut current_is_comment = false;
+    let mut current_spans: Vec<SpanData> = Vec::new();
+    
+    // (open_tag, close_tag) stack to accurately restore styles on new lines
+    let mut tag_stack: Vec<(String, String)> = Vec::new();
+    let mut in_table = false;
+    let mut table_name: Option<String> = None;
+    let mut table_rows: Vec<Vec<String>> = Vec::new();
+    let mut current_row: Vec<String> = Vec::new();
+    let mut in_footnote = false;
+    let mut footnote_content = String::new();
+    let mut footnote_param: Option<String> = None;
+    let mut footnote_tag_stack: Vec<(String, String)> = Vec::new();
+    let mut footnotes: Vec<(String, Option<String>)> = Vec::new();
+    let mut in_code_block = false;
+    let mut current_is_code_block = false;
+    let mut current_is_hr = false;
+
+    for token in tokens {
+        // 테이블 내부 격리 및 수집
+        if in_table {
+            match token {
+                Token::TableClose => {
+                    in_table = false;
+                    
+                    if !current_row.is_empty() {
+                        table_rows.push(current_row.clone());
+                        current_row.clear();
+                    }
+
+                    // 1st row: table start (is_table_start = true, table_rows = table_rows.clone())
+                    lines_rich_text.push(ProcessedLine {
+                        rich_text: String::new(),
+                        clean_text: String::new(),
+                        spans: Vec::new(),
+                        header_level: 0,
+                        is_special: true,
+                        is_comment: false,
+                        is_table_content: false,
+                        is_table_start: true,
+                        is_code_block: false,
+                        is_code_start: false,
+                        is_code_content: false,
+                        is_hr: false,
+                        table_title: table_name.clone().unwrap_or_default(),
+                        table_rows: table_rows.clone(),
+                        code_content: String::new(),
+                    });
+
+                    // Headers and Data rows (is_table_content = true)
+                    for row in &table_rows {
+                        let orig_row_text = row.join("\t");
+                        lines_rich_text.push(ProcessedLine {
+                            rich_text: String::new(),
+                            clean_text: orig_row_text.clone(),
+                            spans: Vec::new(),
+                            header_level: 0,
+                            is_special: true,
+                            is_comment: false,
+                            is_table_content: true,
+                            is_table_start: false,
+                            is_code_block: false,
+                            is_code_start: false,
+                            is_code_content: false,
+                            is_hr: false,
+                            table_title: String::new(),
+                            table_rows: Vec::new(),
+                            code_content: String::new(),
+                        });
+                    }
+
+                    // /TBL row (is_table_content = true)
+                    lines_rich_text.push(ProcessedLine {
+                        rich_text: String::new(),
+                        clean_text: "[/TBL]".to_string(),
+                        spans: Vec::new(),
+                        header_level: 0,
+                        is_special: true,
+                        is_comment: false,
+                        is_table_content: true,
+                        is_table_start: false,
+                        is_code_block: false,
+                        is_code_start: false,
+                        is_code_content: false,
+                        is_hr: false,
+                        table_title: String::new(),
+                        table_rows: Vec::new(),
+                        code_content: String::new(),
+                    });
+
+                    table_rows.clear();
+                    table_name = None;
+                    current_is_special = false;
+                }
+                Token::Text(s) => {
+                    let parts: Vec<String> = s.split('\t')
+                        .map(|x| x.trim().to_string())
+                        .collect();
+                    if parts.len() > 1 {
+                        current_row.extend(parts);
+                    } else {
+                        let space_parts: Vec<String> = s.split("    ")
+                            .map(|x| x.trim().to_string())
+                            .collect();
+                        current_row.extend(space_parts);
+                    }
+                }
+                Token::Newline => {
+                    if !current_row.is_empty() {
+                        table_rows.push(current_row.clone());
+                        current_row.clear();
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+
+        // 각주 내부 격리 및 수집
+        if in_footnote {
+            match token {
+                Token::FootnoteClose => {
+                    while let Some((_, close_tag)) = footnote_tag_stack.pop() {
+                        footnote_content.push_str(&close_tag);
+                    }
+                    footnotes.push((footnote_content.clone(), footnote_param.clone()));
+                    in_footnote = false;
+                }
+                Token::SpanOpen(attrs) => {
+                    for attr in attrs {
+                        match attr {
+                            SpanAttr::Bold => {
+                                footnote_content.push_str("**");
+                                footnote_tag_stack.push(("**".to_string(), "**".to_string()));
+                            }
+                            SpanAttr::Italic => {
+                                footnote_content.push_str("*");
+                                footnote_tag_stack.push(("*".to_string(), "*".to_string()));
+                            }
+                            SpanAttr::Underline => {
+                                footnote_content.push_str("<u>");
+                                footnote_tag_stack.push(("<u>".to_string(), "</u>".to_string()));
+                            }
+                            SpanAttr::Strikethrough => {
+                                footnote_content.push_str("~~");
+                                footnote_tag_stack.push(("~~".to_string(), "~~".to_string()));
+                            }
+                            SpanAttr::Highlight => {
+                                footnote_content.push_str("<font color=\"#335737\"><u>");
+                                footnote_tag_stack.push(("<font color=\"#335737\"><u>".to_string(), "</u></font>".to_string()));
+                            }
+                            SpanAttr::Color(color_val) => {
+                                let color_str = match color_val {
+                                    ColorVal::Named(s) => {
+                                        if s.is_empty() {
+                                            "black".to_string()
+                                        } else {
+                                            match s.to_lowercase().as_str() {
+                                                "적" | "적색" | "빨강" | "빨간색" | "red" => "#C8102E".to_string(),
+                                                "녹" | "녹색" | "초록" | "초록색" | "green" => "#00B140".to_string(),
+                                                "청" | "청색" | "파랑" | "파란색" | "blue" => "#003DA5".to_string(),
+                                                "흑" | "흑색" | "검정" | "검은색" | "black" => "#2D2926".to_string(),
+                                                "백" | "백색" | "흰색" | "하얀색" | "white" => "#FFFFFF".to_string(),
+                                                "황" | "황색" | "노랑" | "노란색" | "yellow" => "#FED100".to_string(),
+                                                "청록" | "청록색" | "cyan" => "#00A3E0".to_string(),
+                                                "자홍" | "자홍색" | "magenta" => "#E4007B".to_string(),
+                                                "주황" | "주황색" | "orange" => "#FF6C2F".to_string(),
+                                                "회색" | "grey" | "gray" => "#97999B".to_string(),
+                                                "보라" | "보라색" | "purple" => "#5F4B8B".to_string(),
+                                                other => other.to_string(),
+                                            }
+                                        }
+                                    }
+                                    ColorVal::Hex(s) => {
+                                        if s == "#" {
+                                            "black".to_string()
+                                        } else {
+                                            s.clone()
+                                        }
+                                    }
+                                    ColorVal::Rgb(r, g, b) => format!("rgb({},{},{})", r, g, b),
+                                    ColorVal::Cmyk(c, m, y, k) => {
+                                        let r = (255.0 * (1.0 - (*c as f32) / 100.0) * (1.0 - (*k as f32) / 100.0)) as u8;
+                                        let g = (255.0 * (1.0 - (*m as f32) / 100.0) * (1.0 - (*k as f32) / 100.0)) as u8;
+                                        let b = (255.0 * (1.0 - (*y as f32) / 100.0) * (1.0 - (*k as f32) / 100.0)) as u8;
+                                        format!("rgb({},{},{})", r, g, b)
+                                    }
+                                };
+                                if is_valid_html_color(&color_str) {
+                                    footnote_content.push_str(&format!("<font color='{}'>", color_str));
+                                    footnote_tag_stack.push((format!("<font color='{}'>", color_str), "</font>".to_string()));
+                                }
+                            }
+                        }
+                    }
+                }
+                Token::SpanClose(opt_tag) => {
+                    match opt_tag {
+                        None => {
+                            while let Some((_, close_tag)) = footnote_tag_stack.pop() {
+                                footnote_content.push_str(&close_tag);
+                            }
+                        }
+                        Some(tag) => {
+                            let match_tag = match tag.as_str() {
+                                "B" => "**",
+                                "I" => "*",
+                                "UL" => "</u>",
+                                "CL" => "~~",
+                                "HL" => "</u></font>",
+                                _ => "</font>",
+                            };
+                            if let Some(pos) = footnote_tag_stack.iter().rposition(|(_, close)| close == match_tag) {
+                                let mut to_restore = Vec::new();
+                                for i in (pos..footnote_tag_stack.len()).rev() {
+                                    footnote_content.push_str(&footnote_tag_stack[i].1);
+                                    if i > pos {
+                                        to_restore.push(footnote_tag_stack[i].clone());
+                                    }
+                                }
+                                footnote_tag_stack.drain(pos..);
+                                to_restore.reverse();
+                                for (open_tag, close_tag) in to_restore {
+                                    footnote_content.push_str(&open_tag);
+                                    footnote_tag_stack.push((open_tag, close_tag));
+                                }
+                            }
+                        }
+                    }
+                }
+                Token::Text(s) => {
+                    footnote_content.push_str(&escape_html(s, false));
+                }
+                Token::Newline => {
+                    footnote_content.push_str(" ");
+                }
+                Token::SoftLineBreak => {
+                    footnote_content.push_str("<br>");
+                }
+                _ => {}
+            }
+            continue;
+        }
+
+        match token {
+            Token::HeaderOpen(level) => {
+                current_header_level = *level as i32;
+                last_was_header = true;
+                let hash_prefix = "#".repeat(*level as usize) + " ";
+                current_line_html.push_str(&hash_prefix);
+                tag_stack.push(("".to_string(), "".to_string()));
+            }
+            Token::TableOpen(name) => {
+                in_table = true;
+                table_name = name.clone();
+                last_was_header = false;
+                current_is_special = true;
+            }
+            Token::FootnoteOpen(opt_param) => {
+                in_footnote = true;
+                footnote_param = opt_param.map(|s| s.to_string());
+                footnote_content.clear();
+                let fn_idx = footnotes.len() + 1;
+                current_line_html.push_str(&format!("<sup>[{}]</sup>", fn_idx));
+                last_was_header = false;
+            }
+            Token::HorizontalRule => {
+                current_line_html.push_str("---");
+                current_is_special = true;
+                current_is_hr = true;
+                last_was_header = false;
+            }
+            Token::CodeBlockOpen(_) => {
+                in_code_block = true;
+                current_is_code_block = true;
+                last_was_header = false;
+                current_is_special = true;
+            }
+            Token::CodeBlockClose => {
+                in_code_block = false;
+                current_is_code_block = false;
+                last_was_header = false;
+                current_is_special = false;
+            }
+            Token::SpanOpen(attrs) => {
+                for attr in attrs {
+                    match attr {
+                        SpanAttr::Bold => {
+                            current_line_html.push_str("**");
+                            tag_stack.push(("**".to_string(), "**".to_string()));
+                        }
+                        SpanAttr::Italic => {
+                            current_line_html.push_str("*");
+                            tag_stack.push(("*".to_string(), "*".to_string()));
+                        }
+                        SpanAttr::Underline => {
+                            current_line_html.push_str("<u>");
+                            tag_stack.push(("<u>".to_string(), "</u>".to_string()));
+                        }
+                        SpanAttr::Strikethrough => {
+                            current_line_html.push_str("~~");
+                            tag_stack.push(("~~".to_string(), "~~".to_string()));
+                        }
+                        SpanAttr::Highlight => {
+                            current_line_html.push_str("<font color=\"#335737\"><u>");
+                            tag_stack.push(("<font color=\"#335737\"><u>".to_string(), "</u></font>".to_string()));
+                        }
+                        SpanAttr::Color(color_val) => {
+                            let color_str = match color_val {
+                                ColorVal::Named(s) => {
+                                    if s.is_empty() {
+                                        "black".to_string()
+                                    } else {
+                                        match s.to_lowercase().as_str() {
+                                            "적" | "적색" | "빨강" | "빨간색" | "red" => "#C8102E".to_string(),
+                                            "녹" | "녹색" | "초록" | "초록색" | "green" => "#00B140".to_string(),
+                                            "청" | "청색" | "파랑" | "파란색" | "blue" => "#003DA5".to_string(),
+                                            "흑" | "흑색" | "검정" | "검은색" | "black" => "#2D2926".to_string(),
+                                            "백" | "백색" | "흰색" | "하얀색" | "white" => "#FFFFFF".to_string(),
+                                            "황" | "황색" | "노랑" | "노란색" | "yellow" => "#FED100".to_string(),
+                                            "청록" | "청록색" | "cyan" => "#00A3E0".to_string(),
+                                            "자홍" | "자홍색" | "magenta" => "#E4007B".to_string(),
+                                            "주황" | "주황색" | "orange" => "#FF6C2F".to_string(),
+                                            "회색" | "grey" | "gray" => "#97999B".to_string(),
+                                            "보라" | "보라색" | "purple" => "#5F4B8B".to_string(),
+                                            other => other.to_string(),
+                                        }
+                                    }
+                                }
+                                ColorVal::Hex(s) => {
+                                    if s == "#" {
+                                        "black".to_string()
+                                    } else {
+                                        s.clone()
+                                    }
+                                }
+                                ColorVal::Rgb(r, g, b) => format!("rgb({},{},{})", r, g, b),
+                                ColorVal::Cmyk(c, m, y, k) => {
+                                    let r = (255.0 * (1.0 - (*c as f32) / 100.0) * (1.0 - (*k as f32) / 100.0)) as u8;
+                                    let g = (255.0 * (1.0 - (*m as f32) / 100.0) * (1.0 - (*k as f32) / 100.0)) as u8;
+                                    let b = (255.0 * (1.0 - (*y as f32) / 100.0) * (1.0 - (*k as f32) / 100.0)) as u8;
+                                    format!("rgb({},{},{})", r, g, b)
+                                }
+                            };
+                            if is_valid_html_color(&color_str) {
+                                current_line_html.push_str(&format!("<font color='{}'>", color_str));
+                                tag_stack.push((format!("<font color='{}'>", color_str), "</font>".to_string()));
+                            }
+                        }
+                    }
+                }
+                last_was_header = false;
+            }
+            Token::SpanClose(opt_tag) => {
+                match opt_tag {
+                    None => {
+                        while let Some((_, close_tag)) = tag_stack.pop() {
+                            current_line_html.push_str(&close_tag);
+                        }
+                    }
+                    Some(tag) => {
+                        let match_tag = match tag.as_str() {
+                            "B" => "**",
+                            "I" => "*",
+                            "UL" => "</u>",
+                            "CL" => "~~",
+                            "HL" => "</u></font>",
+                            _ => "</font>",
+                        };
+                        if let Some(pos) = tag_stack.iter().rposition(|(_, close)| close == match_tag) {
+                            let mut to_restore = Vec::new();
+                            for i in (pos..tag_stack.len()).rev() {
+                                current_line_html.push_str(&tag_stack[i].1);
+                                if i > pos {
+                                    to_restore.push(tag_stack[i].clone());
+                                }
+                            }
+                            tag_stack.drain(pos..);
+                            to_restore.reverse();
+                            for (open_tag, close_tag) in to_restore {
+                                current_line_html.push_str(&open_tag);
+                                tag_stack.push((open_tag, close_tag));
+                            }
+                        }
+                    }
+                }
+                last_was_header = false;
+            }
+            Token::Text(s) => {
+                let text_to_push = if last_was_header {
+                    s.trim_start()
+                } else {
+                    s
+                };
+                current_line_html.push_str(&escape_html(text_to_push, in_code_block || in_table));
+                current_line_plain.push_str(text_to_push);
+                
+                let bold = tag_stack.iter().any(|(_, close)| close == "**");
+                let italic = tag_stack.iter().any(|(_, close)| close == "*");
+                let underline = tag_stack.iter().any(|(_, close)| close == "</u>" || close == "</u></font>");
+                let strikethrough = tag_stack.iter().any(|(_, close)| close == "~~");
+                
+                let mut has_color = false;
+                let mut color = slint::Color::from_argb_u8(255, 0, 0, 0);
+                for (open, close) in tag_stack.iter().rev() {
+                    if close == "</font>" || close == "</u></font>" {
+                        if let Some(start) = open.find("color='") {
+                            let color_str = &open[start + 7..];
+                            if let Some(end) = color_str.find("'") {
+                                let c = &color_str[..end];
+                                has_color = true;
+                                if c.starts_with("rgb(") {
+                                    let parts: Vec<&str> = c[4..c.len()-1].split(',').collect();
+                                    if parts.len() == 3 {
+                                        color = slint::Color::from_argb_u8(255, parts[0].parse().unwrap_or(0), parts[1].parse().unwrap_or(0), parts[2].parse().unwrap_or(0));
+                                    }
+                                } else if c == "red" { color = slint::Color::from_argb_u8(255, 255, 0, 0); }
+                                else if c == "green" { color = slint::Color::from_argb_u8(255, 0, 255, 0); }
+                                else if c == "blue" { color = slint::Color::from_argb_u8(255, 0, 0, 255); }
+                                else if c == "black" { color = slint::Color::from_argb_u8(255, 0, 0, 0); }
+                                else if c == "white" { color = slint::Color::from_argb_u8(255, 255, 255, 255); }
+                                else if c == "yellow" { color = slint::Color::from_argb_u8(255, 255, 255, 0); }
+                                else if c == "cyan" { color = slint::Color::from_argb_u8(255, 0, 255, 255); }
+                                else if c == "magenta" { color = slint::Color::from_argb_u8(255, 255, 0, 255); }
+                                else if c.starts_with("#") {
+                                    if c.len() == 7 {
+                                        if let Ok(r) = u8::from_str_radix(&c[1..3], 16) {
+                                            if let Ok(g) = u8::from_str_radix(&c[3..5], 16) {
+                                                if let Ok(b) = u8::from_str_radix(&c[5..7], 16) {
+                                                    color = slint::Color::from_argb_u8(255, r, g, b);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+
+                current_spans.push(SpanData {
+                    text: text_to_push.into(),
+                    bold,
+                    italic,
+                    underline,
+                    strikethrough,
+                    has_color,
+                    color,
+                });
+                
+                last_was_header = false;
+            }
+            Token::Newline => {
+                let mut temp_close = String::new();
+                for (_, close_tag) in tag_stack.iter().rev() {
+                    temp_close.push_str(close_tag);
+                }
+                
+                current_line_html.push_str(&temp_close);
+
+                lines_rich_text.push(ProcessedLine {
+                    rich_text: current_line_html.clone(),
+                    clean_text: current_line_plain.trim().to_string(),
+                    spans: current_spans.clone(),
+                    header_level: current_header_level,
+                    is_special: current_is_special || in_code_block,
+                    is_comment: current_is_comment,
+                    is_table_content: false,
+                    is_table_start: false,
+                    is_code_block: current_is_code_block || in_code_block,
+                    is_code_start: false,
+                    is_code_content: false,
+                    is_hr: current_is_hr,
+                    table_title: String::new(),
+                    table_rows: Vec::new(),
+                    code_content: String::new(),
+                });
+                current_line_html.clear();
+                current_line_plain.clear();
+                current_spans.clear();
+                current_header_level = 0;
+                last_was_header = false;
+                current_is_comment = false;
+                current_is_hr = false;
+                if !in_code_block {
+                    current_is_special = false;
+                    current_is_code_block = false;
+                }
+
+                // 개행 후 임시 스타일 복원
+                for (open_tag, _) in &tag_stack {
+                    current_line_html.push_str(open_tag);
+                }
+            }
+            Token::Comment(s) => {
+                current_line_html.push_str(&format!("// {}", escape_html(s, false)));
+                last_was_header = false;
+                current_is_comment = true;
+            }
+            Token::SoftLineBreak => {
+                current_line_html.push_str("<br>");
+                last_was_header = false;
+            }
+            _ => {}
+        }
+    }
+
+    while let Some((_, close_tag)) = tag_stack.pop() {
+        current_line_html.push_str(&close_tag);
+    }
+    lines_rich_text.push(ProcessedLine {
+        rich_text: String::new(),
+        clean_text: "[CD]".to_string(),
+        spans: Vec::new(),
+        header_level: current_header_level,
+        is_special: current_is_special || in_code_block,
+        is_comment: current_is_comment,
+        is_table_content: false,
+        is_table_start: false,
+        is_code_block: current_is_code_block || in_code_block,
+        is_code_start: false,
+        is_code_content: false,
+        is_hr: current_is_hr,
+        table_title: String::new(),
+        table_rows: Vec::new(),
+        code_content: String::new(),
+    });
+
+    // 각주 리스트 존재 시 맨 마지막 라인에 덧붙여 노출
+    if !footnotes.is_empty() {
+        let mut fn_list = String::new();
+        fn_list.push_str("\n────────────────────────────────────────\n");
+        for (i, (fn_text, fn_param)) in footnotes.iter().enumerate() {
+            if let Some(param) = fn_param {
+                fn_list.push_str(&format!(
+                    "[{}] ({}) {}\n",
+                    i + 1,
+                    escape_html(param, false),
+                    fn_text
+                ));
+            } else {
+                fn_list.push_str(&format!(
+                    "[{}] {}\n",
+                    i + 1,
+                    fn_text
+                ));
+            }
+        }
+        lines_rich_text.push(ProcessedLine {
+            rich_text: fn_list.clone(),
+            clean_text: fn_list,
+            spans: Vec::new(),
+            header_level: 0,
+            is_special: true,
+            is_comment: false,
+            is_table_content: false,
+            is_table_start: false,
+            is_code_block: false,
+            is_code_start: false,
+            is_code_content: false,
+            is_hr: false,
+            table_title: String::new(),
+            table_rows: Vec::new(),
+            code_content: String::new(),
+        });
+    }
+
+    // 포스트 프로세싱: 코드 블록 그룹화
+    let mut code_start_idx: Option<usize> = None;
+    for i in 0..lines_rich_text.len() {
+        if lines_rich_text[i].is_code_block {
+            if code_start_idx.is_none() {
+                code_start_idx = Some(i);
+                lines_rich_text[i].is_code_start = true;
+            } else {
+                lines_rich_text[i].is_code_content = true;
+            }
+        } else {
+            if let Some(start) = code_start_idx {
+                let mut content = String::new();
+                for j in start..i {
+                    let text = lines_rich_text[j].clean_text.trim();
+                    if text == "[CD]" || text == "[/CD]" {
+                        continue;
+                    }
+                    content.push_str(&lines_rich_text[j].clean_text);
+                    if j < i - 1 {
+                        content.push('\n');
+                    }
+                }
+                if content.ends_with('\n') {
+                    content.pop();
+                }
+                lines_rich_text[start].code_content = content;
+                code_start_idx = None;
+            }
+        }
+    }
+    if let Some(start) = code_start_idx {
+        let mut content = String::new();
+        for j in start..lines_rich_text.len() {
+            let text = lines_rich_text[j].clean_text.trim();
+            if text == "[CD]" || text == "[/CD]" {
+                continue;
+            }
+            content.push_str(&lines_rich_text[j].clean_text);
+            if j < lines_rich_text.len() - 1 {
+                content.push('\n');
+            }
+        }
+        if content.ends_with('\n') {
+            content.pop();
+        }
+        lines_rich_text[start].code_content = content;
+    }
+
+    lines_rich_text
+}

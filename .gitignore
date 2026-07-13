@@ -14,3 +14,33 @@ secrets.json
 *.crash
 *.dmp
 .vscode/
+
+# Build and dependencies
+target/
+Cargo.lock
+*.rlib
+*.so
+*.dylib
+*.dll
+*.exe
+
+# IDE and editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# AI and agent files
+.ai/
+.agents/
+
+# Development documents
+Documents/e
+Documents/code.html
+Documents/UX/
+Documents/prototype/
+
+# Temporary example files
+Untitled.pgml
