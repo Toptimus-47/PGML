@@ -14,6 +14,7 @@ secrets.json
 *.crash
 *.dmp
 .vscode/
+.local_data
 
 # Build and dependencies
 target/
@@ -38,7 +39,7 @@ trouble_shooting
 .agents/
 
 # Development documents
-Documents/e
+Documents
 Documents/code.html
 Documents/UX/
 Documents/prototype/
