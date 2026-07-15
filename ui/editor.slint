@@ -25,6 +25,10 @@ export struct LineData {
     is-code-start:   bool,
     is-code-content: bool,
     is-hr:           bool,
+    is-unordered-list: bool,
+    is-ordered-list: bool,
+    ordered-list-index: int,
+    is-blockquote: bool,
     table-title:     string,
     table-rows:      [TableRow],
     code-content:    string,
@@ -60,14 +64,74 @@ component PGMLRichLine inherits HorizontalLayout {
     spacing: 0;
     alignment: start;
 
-    for span in spans : Text {
-        text: span.text;
-        font-size: header-level == 1 ? Theme.font-size-h1 :
-                   header-level == 2 ? Theme.font-size-h2 :
-                   header-level == 3 ? Theme.font-size-h3 : Theme.font-size-body;
-        font-weight: span.bold || header-level > 0 ? 700 : 400;
-        font-italic: span.italic;
-        color: span.has-color ? span.color : Theme.on-surface;
+    for span in spans : Rectangle {
+        preferred-width: span-text.preferred-width;
+        preferred-height: span-text.preferred-height;
+        clip: false;
+
+        span-text := Text {
+            text: span.text;
+            font-size: header-level == 1 ? Theme.font-size-h1 :
+                       header-level == 2 ? Theme.font-size-h2 :
+                       header-level == 3 ? Theme.font-size-h3 : Theme.font-size-body;
+            font-weight: span.bold || header-level > 0 ? 700 : 400;
+            font-italic: span.italic;
+            color: span.has-color ? span.color : Theme.on-surface;
+        }
+
+        if span.underline : Rectangle {
+            y: span-text.preferred-height - 2px;
+            width: span-text.preferred-width;
+            height: 1px;
+            background: span.has-color ? span.color : Theme.on-surface;
+        }
+
+        if span.strikethrough : Rectangle {
+            y: span-text.preferred-height / 2;
+            width: span-text.preferred-width;
+            height: 1px;
+            background: span.has-color ? span.color : Theme.on-surface;
+        }
+    }
+}
+
+// Preview wrapper for list markers and blockquote emphasis around rich spans.
+component PGMLBlockQuote inherits Rectangle {
+    in property <[SpanData]> spans;
+    in property <int> header-level;
+
+    background: Theme.primary.with-alpha(0.04);
+    border-radius: Theme.radius-sm;
+    preferred-height: content.preferred-height;
+    HorizontalLayout {
+        spacing: Theme.space-sm;
+        Rectangle { width: 4px; background: Theme.primary; border-radius: 2px; }
+        content := PGMLRichLine { spans: root.spans; header-level: root.header-level; horizontal-stretch: 1; }
+    }
+}
+
+// Keep list markers at a predictable distance from their preview content.
+component PGMLListLine inherits Rectangle {
+    in property <string> marker;
+    in property <[SpanData]> spans;
+    in property <int> header-level;
+
+    preferred-height: content.preferred-height;
+
+    marker-text := Text {
+        x: 0px;
+        width: 14px;
+        text: root.marker;
+        font-size: Theme.font-size-body;
+        color: Theme.primary;
+        horizontal-alignment: right;
+    }
+
+    content := PGMLRichLine {
+        x: 18px;
+        width: parent.width - 18px;
+        spans: root.spans;
+        header-level: root.header-level;
     }
 }
 
@@ -284,8 +348,12 @@ component NavItem inherits Rectangle {
 // ─── 사이드바 ─────────────────────────────────────────────────────────────────
 component Sidebar inherits Rectangle {
     in-out property <int> active-item: 1; // 0=Explorer,1=Recent,2=Guide,3=Settings,4=Cloud
+    in property <bool> is-open: true;
+    callback close-requested;
+    callback settings-opened;
 
-    width: Theme.sidebar-width;
+    width: root.is-open ? Theme.sidebar-width : 0px;
+    visible: root.is-open;
     background: Theme.glass-surface;
     border-color: Theme.outline-variant.with-alpha(0.3);
     border-width: 1px;
@@ -308,7 +376,7 @@ component Sidebar inherits Rectangle {
                 color: Theme.on-surface-variant;
                 vertical-alignment: center;
             }
-            IconButton { icon: "✕"; width: 28px; height: 28px; }
+            IconButton { icon: "✕"; width: 28px; height: 28px; clicked => { root.close-requested(); } }
         }
 
         HorizontalLayout {
@@ -341,7 +409,7 @@ component Sidebar inherits Rectangle {
             padding-right: Theme.space-sm;
             spacing: Theme.space-xs;
 
-            NavItem { icon: "⚙"; label: "Settings";   active: root.active-item == 3; clicked => { root.active-item = 3; } }
+            NavItem { icon: "⚙"; label: "Settings";   active: root.active-item == 3; clicked => { root.active-item = 3; root.settings-opened(); } }
             NavItem { icon: "☁"; label: "Cloud Sync"; active: root.active-item == 4; clicked => { root.active-item = 4; } }
         }
     }
@@ -359,6 +427,7 @@ component EditorCanvas inherits Rectangle {
     callback split-line(int, int);
     callback merge-line(int);
     callback insert-tab(int, int);
+    callback line-navigation-requested(int, int);
     callback table-cell-edited(int, int, int, string);
     callback table-delete-requested(int);
     callback table-title-edited(int, string);
@@ -410,10 +479,10 @@ component EditorCanvas inherits Rectangle {
                                          && (estimated-y < -flickable.viewport-y / 1px + flickable.height / 1px + 300);
 
                 width: 100%;
-                height: ((line.is-table-content || line.is-code-content) && (idx + 1) != root.current-line)
+                height: (((line.is-table-content && root.table-edit-mode != 2) || line.is-code-content) && (idx + 1) != root.current-line)
                     ? 0px
                     : max(28px, text-container.preferred-height);
-                visible: !((line.is-table-content || line.is-code-content) && (idx + 1) != root.current-line);
+                visible: !(((line.is-table-content && root.table-edit-mode != 2) || line.is-code-content) && (idx + 1) != root.current-line);
                 background: (idx + 1) == root.current-line
                     ? Theme.primary-container.with-alpha(0.08)
                     : transparent;
@@ -476,13 +545,11 @@ component EditorCanvas inherits Rectangle {
                                     return accept;
                                 }
                                 if (event.text == Key.UpArrow) {
-                                    root.current-line = max(1, root.current-line - 1);
-                                    root.line-focused(root.current-line - 1);
+                                    root.line-navigation-requested(root.current-line, -1);
                                     return accept;
                                 }
                                 if (event.text == Key.DownArrow) {
-                                    root.current-line = min(root.lines.length, root.current-line + 1);
-                                    root.line-focused(root.current-line - 1);
+                                    root.line-navigation-requested(root.current-line, 1);
                                     return accept;
                                 }
                                 if (event.text == Key.Return) {
@@ -502,7 +569,7 @@ component EditorCanvas inherits Rectangle {
                             height: layout_tbl.preferred-height;
                             layout_tbl := VerticalLayout {
                                 if !is-visible : Rectangle { height: 28px; }
-                                if !root.is-fast-scrolling && root.table-edit-mode != 2 && (is-visible || (idx+1) == root.current-line) : PGMLTable {
+                                if root.table-edit-mode != 2 : PGMLTable {
                                     title: line.table-title;
                                     rows: line.table-rows;
                                     table-edit-mode: root.table-edit-mode;
@@ -573,7 +640,12 @@ component EditorCanvas inherits Rectangle {
                             height: layout5.preferred-height;
                             layout5 := VerticalLayout {
                                 if !is-visible : Rectangle { height: 28px; }
-                                if is-visible : PGMLRichLine {
+                                if is-visible && line.is-blockquote : PGMLBlockQuote {
+                                    spans: line.spans;
+                                    header-level: 0;
+                                }
+                                if is-visible && !line.is-blockquote : PGMLListLine {
+                                    marker: line.is-unordered-list ? "•" : line.is-ordered-list ? line.ordered-list-index + "." : "";
                                     spans: line.spans;
                                     header-level: 0;
                                 }
@@ -601,7 +673,7 @@ component EditorCanvas inherits Rectangle {
                 }
                 
                 // 비활성 라인 클릭 시 포커스 강제 전환 (전체 행 클릭 영역)
-                if (idx + 1) != root.current-line : TouchArea {
+                if (idx + 1) != root.current-line && (!line.is-table-content || root.table-edit-mode == 2) : TouchArea {
                     clicked => {
                         root.current-line = idx + 1;
                         root.line-focused(idx);
@@ -735,9 +807,11 @@ export component MainWindow inherits Window {
     callback table-title-edited(int, string); // line_idx, text
     callback table-row-added(int, int, int); // line_idx, row_idx, num_cols
     callback table-col-added(int, int); // line_idx, col_idx
+    callback line-navigation-requested(int, int);
 
     in-out property <string> file-name: "Untitled.pgml";
     in-out property <bool>   show-menu: false;
+    in-out property <bool>   show-sidebar: true;
     in-out property <int>    table-edit-mode: 0; // 0: Wysiwyg, 1: Hybrid, 2: Text
 
     callback table-edit-mode-changed(int);
@@ -770,12 +844,19 @@ export component MainWindow inherits Window {
     in-out property <int> restore-cursor-pos: -1;
 
     // 오버레이 컨테이너
-    Rectangle {
+    root-focus := FocusScope {
+        key-pressed(event) => {
+            if sidebar.active-item == 3 && (event.text == Key.Escape || event.text == Key.Backspace) {
+                sidebar.active-item = 1;
+                return accept;
+            }
+            return reject;
+        }
         VerticalLayout {
             // 상단 툴바
             TopBar {
                 file-name: root.file-name;
-                menu-clicked => { root.show-menu = !root.show-menu; }
+                menu-clicked => { root.show-menu = !root.show-menu; root.show-sidebar = true; }
                 save-clicked  => { root.save-requested(); }
                 bold-clicked  => { root.bold-requested(); }
                 italic-clicked => { root.italic-requested(); }
@@ -792,7 +873,11 @@ export component MainWindow inherits Window {
                 spacing: Theme.space-sm;
 
                 // 사이드바
-                sidebar := Sidebar {}
+                sidebar := Sidebar {
+                    is-open: root.show-sidebar;
+                    close-requested => { root.show-sidebar = false; }
+                    settings-opened => { root-focus.focus(); }
+                }
 
                 // 통합형 하이브리드 라인 에디터
                 if sidebar.active-item != 3 : EditorCanvas {
@@ -831,6 +916,9 @@ export component MainWindow inherits Window {
                     table-col-added(idx, c) => {
                         root.table-col-added(idx, c);
                     }
+                    line-navigation-requested(current_line, direction) => {
+                        root.line-navigation-requested(current_line, direction);
+                    }
                     restore-cursor-idx <=> root.restore-cursor-idx;
                     restore-cursor-pos <=> root.restore-cursor-pos;
                 }
@@ -847,7 +935,18 @@ export component MainWindow inherits Window {
                         spacing: Theme.space-lg;
                         alignment: start;
                         
-                        Text { text: "Settings"; font-size: 24px; font-weight: 700; color: Theme.on-surface; }
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text { text: "Settings"; font-size: 24px; font-weight: 700; color: Theme.on-surface; }
+                            IconButton {
+                                icon: "✕";
+                                tooltip-text: "Back to recent documents";
+                                width: 32px;
+                                height: 32px;
+                                opacity: 0.35;
+                                clicked => { sidebar.active-item = 1; }
+                            }
+                        }
                         
                         Rectangle { height: 1px; background: Theme.outline-variant; }
                         
