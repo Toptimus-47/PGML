@@ -1,6 +1,6 @@
 # PGML Editor
 
-PGML (Plain & Gentle Markup Language) 명세를 기반으로 작성된 문서를 실시간으로 편집하고 렌더링하는 전용 데스크톱 에디터입니다. 웹뷰(WebView)에 의존하지 않고 Rust와 Slint 네이티브 UI를 활용하여 가볍고 빠르며, 하이브리드 WYSIWYG 편집 경험을 제공합니다.
+PGML (PilGi Markup Language) 명세를 기반으로 작성된 문서를 실시간으로 편집하고 렌더링하는 전용 데스크톱 에디터입니다. 웹뷰(WebView)에 의존하지 않고 Rust와 Slint 네이티브 UI를 활용하여 가볍고 빠르며, 하이브리드 WYSIWYG 편집 경험을 제공합니다.
 
 ---
 
