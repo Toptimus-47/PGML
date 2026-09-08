@@ -1,0 +1,393 @@
+import { Theme } from "../theme.slint";
+import { SpanData, SlintCell, TableRow } from "../types.slint";
+
+export component PGMLTable inherits Rectangle {
+    in property <string> title;
+    in property <[TableRow]> rows;
+    in property <bool> is-active: false;
+    in property <int> entry-direction: 1;
+    in property <bool> show-buttons: true;
+    in-out property <int> focused-row: -1;
+    in-out property <int> focused-col: 0;
+    
+    in property <int> table-edit-mode: 0;
+    in property <int> table-start-line-idx: 0;
+    in property <int> editor-current-line: 0;
+
+    callback cell-edited(int, int, string);
+    callback cell-edit-confirmed(int, int); // row, col — triggers full re-render
+    callback cell-tab-inserted(int, int, int); // row, col, cursor-byte-offset
+    callback title-edited(string);
+    callback escape-table(int);
+    callback delete-requested();
+    callback row-added(int, int);
+    callback col-added(int);
+    callback focused();
+    callback cursor-changed(int, int);
+
+    changed focused-row => { root.cursor-changed(root.focused-row, root.focused-col); }
+    changed focused-col => { root.cursor-changed(root.focused-row, root.focused-col); }
+
+    background: Theme.surface-container-lowest;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.glass-border;
+
+    preferred-height: layout.preferred-height;
+
+    changed is-active => {
+        if (is-active) {
+            if (entry-direction == -1) {
+                if (rows.length > 0) {
+                    focused-row = rows.length - 1;
+                    focused-col = rows[rows.length - 1].cells.length - 1;
+                } else {
+                    focused-row = -1;
+                    focused-col = 0;
+                }
+            } else {
+                focused-row = -1;
+                focused-col = 0;
+            }
+        }
+    }
+
+    layout := VerticalLayout {
+        padding: Theme.space-md;
+        spacing: Theme.space-sm;
+        
+        // ── FocusScope: intercept Tab/Backtab before default focus navigation ──
+        table-scope := FocusScope {
+            key-pressed(event) => {
+                // Tab (no modifiers) → pass through to TextInput for \t insertion
+                if (event.text == Key.Tab && !event.modifiers.control && !event.modifiers.shift) {
+                    return reject;
+                }
+                // Shift+Tab (Backtab) → next cell (consume to block default focus nav)
+                if (event.text == Key.Backtab && !event.modifiers.control) {
+                    if (root.focused-row == -1) {
+                        root.escape-table(-1);
+                    } else if (root.focused-col < root.rows[root.focused-row].cells.length - 1) {
+                        root.focused-col += 1;
+                    } else if (root.focused-row < root.rows.length - 1) {
+                        root.focused-row += 1;
+                        root.focused-col = 0;
+                    } else {
+                        root.escape-table(1);
+                    }
+                    return accept;
+                }
+                // Ctrl+Shift+Tab (Ctrl+Backtab) → previous cell
+                if (event.text == Key.Backtab && event.modifiers.control) {
+                    if (root.focused-row == -1) {
+                        root.escape-table(-1);
+                    } else if (root.focused-col > 0) {
+                        root.focused-col -= 1;
+                    } else if (root.focused-row > 0) {
+                        root.focused-row -= 1;
+                        root.focused-col = root.rows[root.focused-row - 1].cells.length - 1;
+                    } else {
+                        root.focused-row = -1;
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+        
+        inner-layout := VerticalLayout {
+            spacing: 0;
+        
+        HorizontalLayout {
+            spacing: Theme.space-sm;
+            if (title != "") : Rectangle {
+                horizontal-stretch: 1;
+                property <bool> is-title-focused: root.is-active && root.focused-row == -1;
+                changed is-title-focused => {
+                    if (self.is-title-focused) { title-input.focus(); }
+                }
+                title-input := TextInput {
+                x: -5px;
+                y: -7px;
+                width: 100%;
+                text: title;
+                font-size: Theme.font-size-body;
+                font-weight: 700;
+                color: Theme.primary;
+                horizontal-alignment: left;
+                
+                changed has-focus => {
+                    if (self.has-focus) {
+                        root.focused-row = -1;
+                        root.focused();
+                    }
+                }
+
+                edited => {
+                    root.title-edited(self.text);
+                }
+                
+                key-pressed(event) => {
+                    if (event.text == Key.UpArrow || event.text == Key.Backtab) {
+                        root.escape-table(-1);
+                        return accept;
+                    }
+                    if (event.text == Key.DownArrow || event.text == Key.Tab || event.text == Key.Return) {
+                        if (root.rows.length > 0) {
+                            root.focused-row = 0;
+                            root.focused-col = 0;
+                        } else {
+                            root.escape-table(1);
+                        }
+                        return accept;
+                    }
+                    if (event.text == Key.Backspace && self.text == "") {
+                        root.delete-requested();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            }
+            if root.is-active && root.show-buttons : Rectangle {
+                width: 24px;
+                background: add-col-touch.has-hover ? Theme.primary.with-alpha(0.2) : transparent;
+                border-radius: Theme.radius-sm;
+                Text { 
+                    text: "+"; 
+                    color: Theme.primary.with-alpha(0.35); 
+                    font-size: Theme.font-size-body * 1.2;
+                    horizontal-alignment: center; 
+                    vertical-alignment: center; 
+                }
+                add-col-touch := TouchArea {
+                    clicked => { 
+                        if (root.rows.length > 0) {
+                            root.col-added(root.rows[0].cells.length); 
+                        }
+                    }
+                }
+            }
+            if root.is-active : Rectangle {
+                width: 24px;
+                background: delete-touch.has-hover ? Theme.error.with-alpha(0.2) : transparent;
+                border-radius: Theme.radius-sm;
+                Text { text: "✕"; color: Theme.error; horizontal-alignment: center; vertical-alignment: center; }
+                delete-touch := TouchArea {
+                    clicked => { root.delete-requested(); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 1px;
+            for row_data[row_idx] in root.rows : Rectangle {
+                background: row_idx == 0 
+                    ? Theme.primary.with-alpha(0.08)
+                    : Math.mod(row_idx, 2) == 0 ? Theme.surface-container-low : transparent;
+                height: 32px;
+                border-radius: row_idx == 0 ? Theme.radius-sm : 0px;
+
+                HorizontalLayout {
+                    spacing: Theme.space-md;
+                    padding-left: Theme.space-md;
+                    padding-right: Theme.space-md;
+                    
+                    for cell_data[col_idx] in row_data.cells : Rectangle {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        preferred-width: 0px;
+
+                        property <bool> is-cell-focused: root.is-active && root.focused-row == row_idx && root.focused-col == col_idx;
+                        changed is-cell-focused => {
+                            if (self.is-cell-focused) { cell-input.focus(); }
+                        }
+
+                        // ── 비포커스: spans 기반 인라인 스타일 렌더링 ──
+                        if !self.is-cell-focused : Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            HorizontalLayout {
+                                spacing: 0;
+                                alignment: start;
+                                for span in cell_data.spans : Rectangle {
+                                    preferred-width: span-text.preferred-width;
+                                    preferred-height: span-text.preferred-height;
+                                    clip: false;
+                                    span-text := Text {
+                                        text: span.text;
+                                        font-family: Theme.font-family-body;
+                                        font-size: Theme.font-size-body;
+                                        font-weight: row_idx == 0 ? 700 : (span.bold ? 700 : 400);
+                                        font-italic: span.italic;
+                                        color: span.has-color ? span.color : Theme.on-surface;
+                                        horizontal-alignment: left;
+                                    }
+                                    if span.underline : Rectangle {
+                                        y: span-text.preferred-height - 2px;
+                                        width: span-text.preferred-width;
+                                        height: 1px;
+                                        background: span.has-color ? span.color : Theme.on-surface;
+                                    }
+                                    if span.strikethrough : Rectangle {
+                                        y: span-text.preferred-height / 2;
+                                        width: span-text.preferred-width;
+                                        height: 1px;
+                                        background: span.has-color ? span.color : Theme.on-surface;
+                                    }
+                                }
+                            }
+                            TouchArea {
+                                clicked => {
+                                    root.focused-row = row_idx;
+                                    root.focused-col = col_idx;
+                                    root.focused();
+                                }
+                            }
+                        }
+
+                        // ── TextInput (is-cell-focused일 때만 표시) ──
+                        input-wrapper := Rectangle {
+                            visible: self.is-cell-focused;
+                            width: 100%;
+                            height: 100%;
+
+                            property <bool> is-cell-focused: root.is-active && root.focused-row == row_idx && root.focused-col == col_idx;
+
+                            cell-input := TextInput {
+                                width: 100%;
+                                height: 100%;
+                                text: (root.table-edit-mode == 1 && root.table-start-line-idx + row_idx + 2 == root.editor-current-line) ? "" : cell_data.text;
+                                font-size: Theme.font-size-body;
+                                font-weight: row_idx == 0 ? 700 : 400;
+                                color: Theme.on-surface;
+                                vertical-alignment: center;
+                                horizontal-alignment: left;
+
+                                changed has-focus => {
+                                    if (self.has-focus) {
+                                        root.focused-row = row_idx;
+                                        root.focused-col = col_idx;
+                                        root.focused();
+                                    }
+                                }
+
+                                edited => {
+                                    root.cell-edited(row_idx, col_idx, self.text);
+                                }
+
+                                key-pressed(event) => {
+                                    // ── Up: previous row (or title) ──
+                                    if (event.text == Key.UpArrow) {
+                                        if (row_idx > 0) {
+                                            root.focused-row = row_idx - 1;
+                                        } else {
+                                            root.focused-row = -1;
+                                        }
+                                        return accept;
+                                    }
+                                    // ── Down / Enter: next row, last row exits table ──
+                                    if (event.text == Key.DownArrow || event.text == Key.Return) {
+                                        if (event.text == Key.Return && event.modifiers.control) {
+                                            root.row-added(row_idx, row_data.cells.length);
+                                            root.focused-row = row_idx + 1;
+                                            return accept;
+                                        }
+                                        if (row_idx < root.rows.length - 1) {
+                                            root.focused-row = row_idx + 1;
+                                        } else {
+                                            // Last row: exit table to next line
+                                            root.escape-table(1);
+                                        }
+                                        return accept;
+                                    }
+                                    // ── Tab: insert tab character into cell content ──
+                                    if (event.text == Key.Tab && !event.modifiers.control && !event.modifiers.shift) {
+                                        root.cell-tab-inserted(row_idx, col_idx, self.cursor-position-byte-offset);
+                                        return accept;
+                                    }
+                                    // ── Ctrl+Tab: add column ──
+                                    if (event.text == Key.Tab && event.modifiers.control) {
+                                        root.col-added(col_idx + 1);
+                                        root.focused-col = col_idx + 1;
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                            }
+                        }
+                        
+                        if (col_idx < row_data.cells.length - 1) : Rectangle {
+                            x: parent.width - 1px;
+                            y: 0px;
+                            width: 1px;
+                            height: 100%;
+                            background: Theme.on-surface.with-alpha(0.35);
+                        }
+                    }
+                }
+            }
+        }
+        
+        if root.is-active && root.show-buttons : Rectangle {
+            height: 24px;
+            background: add-row-touch.has-hover || (root.focused-row == root.rows.length) ? Theme.primary.with-alpha(0.2) : transparent;
+            border-radius: Theme.radius-sm;
+            
+            property <bool> is-plus-focused: root.focused-row == root.rows.length;
+            changed is-plus-focused => {
+                if (self.is-plus-focused) { plus-input.focus(); }
+            }
+            
+            plus-input := TextInput {
+                text: "";
+                width: 0px;
+                height: 0px;
+                visible: false;
+                key-pressed(event) => {
+                    if (event.text == Key.UpArrow) {
+                        if (root.rows.length > 0) {
+                            root.focused-row = root.rows.length - 1;
+                            root.focused-col = root.rows[root.rows.length - 1].cells.length - 1;
+                        } else {
+                            root.focused-row = -1;
+                        }
+                        return accept;
+                    }
+                    if (event.text == Key.DownArrow) {
+                        root.escape-table(1);
+                        return accept;
+                    }
+                    if (event.text == Key.Space || event.text == Key.Return) {
+                        let cols = root.rows.length > 0 ? root.rows[0].cells.length : 1;
+                        let after_row = root.rows.length > 0 ? root.rows.length - 1 : 0;
+                        root.row-added(after_row, cols);
+                        root.focused-row = after_row + 1;
+                        root.focused-col = 0;
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            
+            Text { 
+                text: "+"; 
+                color: Theme.primary.with-alpha(0.35); 
+                font-size: Theme.font-size-body * 1.2;
+                horizontal-alignment: center; 
+                vertical-alignment: center; 
+            }
+            add-row-touch := TouchArea {
+                clicked => { 
+                    let cols = root.rows.length > 0 ? root.rows[0].cells.length : 1;
+                    let after_row = root.rows.length > 0 ? root.rows.length - 1 : 0;
+                    root.row-added(after_row, cols);
+                    root.focused-row = after_row + 1;
+                    root.focused-col = 0;
+                }
+            }
+        }
+        }
+        // ── End FocusScope ──
+    }
+}
+}

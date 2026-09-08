@@ -1,0 +1,285 @@
+//! 블록 파싱 — [`Parser`](super::Parser)의 개별 블록 타입별 파싱 메서드.
+
+use crate::error::ParseError;
+use crate::ast::{Block, BlockType, InlineSpan, ListItem, SourceSpan, TableCell, TableRow};
+use crate::lexer::Token;
+use super::inline::{ActiveAttrs, StopReason};
+use super::Parser;
+
+impl<'a> Parser<'a> {
+    /// 다음 블록 하나를 파싱한다. 빈 줄이나 주석은 `None`을 반환한다.
+    pub(crate) fn parse_block(&mut self) -> Result<Option<Block>, ParseError> {
+        match self.peek() {
+            None => Ok(None),
+            Some(Token::Newline) => {
+                self.bump();
+                Ok(None)
+            }
+            Some(Token::Comment(_)) => {
+                self.bump();
+                self.consume_optional_newline();
+                Ok(None)
+            }
+            Some(Token::HeaderOpen(level)) => {
+                let level = *level;
+                let start_line = self.line_no;
+                self.bump();
+                let inline = self.parse_inline_line()?;
+                Ok(Some(Block::new(BlockType::Heading { level, inline }).with_span(self.span_from(start_line))))
+            }
+            Some(Token::HorizontalRule) => {
+                let start_line = self.line_no;
+                self.bump();
+                self.consume_optional_newline();
+                Ok(Some(Block::new(BlockType::HorizontalRule).with_span(self.span_from(start_line))))
+            }
+            Some(Token::CodeBlockOpen(_)) => self.parse_code_block(),
+            Some(Token::TableOpen(_)) => self.parse_table(),
+            Some(Token::UnorderedList) => self.parse_list(false),
+            Some(Token::OrderedList) => self.parse_list(true),
+            Some(Token::BlockQuote) => self.parse_blockquote(),
+            _ => self.parse_paragraph(),
+        }
+    }
+
+    /// `[CD]` ~ `[/CD]` 코드 블록.
+    fn parse_code_block(&mut self) -> Result<Option<Block>, ParseError> {
+        let start_line = self.line_no;
+        let language = match self.bump() {
+            Some(Token::CodeBlockOpen(lang)) => lang,
+            _ => unreachable!("parse_code_block은 CodeBlockOpen에서만 호출된다"),
+        };
+
+        let mut buf = String::new();
+        loop {
+            match self.peek() {
+                None => return Err(ParseError::UnclosedTag { tag: "CD".to_string(), start_line }),
+                Some(Token::CodeBlockClose) => {
+                    self.bump();
+                    break;
+                }
+                Some(Token::Newline) => {
+                    buf.push('\n');
+                    self.bump();
+                }
+                Some(Token::Text(_)) => {
+                    if let Some(Token::Text(s)) = self.bump() {
+                        buf.push_str(&s);
+                    }
+                }
+                Some(_) => {
+                    self.bump();
+                }
+            }
+        }
+
+        if let Some(stripped) = buf.strip_prefix('\n') {
+            buf = stripped.to_string();
+        }
+        if let Some(stripped) = buf.strip_suffix('\n') {
+            buf = stripped.to_string();
+        }
+
+        self.consume_optional_newline();
+        Ok(Some(Block::new(BlockType::CodeBlock { language, code: buf }).with_span(self.span_from(start_line))))
+    }
+
+    /// `[TL]`/`[TB]`/`[TBL]` ~ `[/TL]` 등 표.
+    fn parse_table(&mut self) -> Result<Option<Block>, ParseError> {
+        let start_line = self.line_no;
+        let name = match self.bump() {
+            Some(Token::TableOpen(n)) => n,
+            _ => unreachable!("parse_table은 TableOpen에서만 호출된다"),
+        };
+
+        let mut rows: Vec<TableRow> = Vec::new();
+        let mut current_row_cells: Vec<Vec<InlineSpan>> = Vec::new();
+        let mut current_cell_inlines: Vec<InlineSpan> = Vec::new();
+        let mut current_text: String = String::new();
+        let mut active = ActiveAttrs::default();
+
+        let flush_text = |current_text: &mut String, active: &ActiveAttrs, inlines: &mut Vec<InlineSpan>, line_no: u32| {
+            if !current_text.is_empty() {
+                let text = std::mem::take(current_text);
+                let span = InlineSpan::new(text)
+                    .with_attrs(active.to_vec())
+                    .with_span(SourceSpan { start_line: line_no, start_col: 0, end_line: line_no, end_col: 0 });
+                inlines.push(span);
+            }
+        };
+
+        let finish_cell = |current_text: &mut String,
+                           active: &ActiveAttrs,
+                           current_cell_inlines: &mut Vec<InlineSpan>,
+                           current_row_cells: &mut Vec<Vec<InlineSpan>>,
+                           line_no: u32| {
+            flush_text(current_text, active, current_cell_inlines, line_no);
+            if !current_cell_inlines.is_empty() {
+                current_row_cells.push(std::mem::take(current_cell_inlines));
+            }
+        };
+
+        loop {
+            match self.peek() {
+                None => return Err(ParseError::UnclosedTag { tag: "TL/TB/TBL".to_string(), start_line }),
+                Some(Token::TableClose) => {
+                    self.bump();
+                    finish_cell(&mut current_text, &active, &mut current_cell_inlines, &mut current_row_cells, self.line_no);
+                    if !current_row_cells.is_empty() {
+                        rows.push(Self::build_table_row_from_spans(&current_row_cells));
+                        current_row_cells.clear();
+                    }
+                    break;
+                }
+                Some(Token::Newline) => {
+                    finish_cell(&mut current_text, &active, &mut current_cell_inlines, &mut current_row_cells, self.line_no);
+                    if !current_row_cells.is_empty() {
+                        rows.push(Self::build_table_row_from_spans(&current_row_cells));
+                        current_row_cells.clear();
+                    }
+                    active = ActiveAttrs::default();
+                    self.bump();
+                }
+                Some(Token::Text(_)) => {
+                    if let Some(Token::Text(s)) = self.bump() {
+                        let sep = if s.contains('\t') { "\t" } else { "    " };
+                        let parts: Vec<&str> = s.split(sep).collect();
+                        for (i, part) in parts.iter().enumerate() {
+                            let trimmed = part.trim();
+                            if i > 0 {
+                                flush_text(&mut current_text, &active, &mut current_cell_inlines, self.line_no);
+                                if !current_cell_inlines.is_empty() {
+                                    current_row_cells.push(std::mem::take(&mut current_cell_inlines));
+                                }
+                            }
+                            if !trimmed.is_empty() {
+                                current_text.push_str(trimmed);
+                            }
+                        }
+                    }
+                }
+                Some(Token::SpanOpen(attrs)) => {
+                    flush_text(&mut current_text, &active, &mut current_cell_inlines, self.line_no);
+                    active.apply_open(attrs);
+                    self.bump();
+                }
+                Some(Token::SpanClose(tag)) => {
+                    flush_text(&mut current_text, &active, &mut current_cell_inlines, self.line_no);
+                    active.apply_close(tag.as_deref());
+                    self.bump();
+                }
+                Some(Token::Escaped(c)) => {
+                    current_text.push_str(c);
+                    self.bump();
+                }
+                Some(Token::SoftLineBreak) => {
+                    current_text.push(' ');
+                    self.bump();
+                }
+                _ => {
+                    self.bump();
+                }
+            }
+        }
+
+        // Normalize: pad all rows to the max cell count across the table
+        Self::normalize_table_rows(&mut rows);
+
+        self.consume_optional_newline();
+        Ok(Some(Block::new(BlockType::Table { name, rows }).with_span(self.span_from(start_line))))
+    }
+
+    /// Pad all rows to the maximum number of cells found in the table.
+    /// Rows with fewer cells get empty `TableCell` entries appended.
+    fn normalize_table_rows(rows: &mut Vec<TableRow>) {
+        let max_cells = rows.iter().map(|r| r.cells.len()).max().unwrap_or(0);
+        for row in rows.iter_mut() {
+            while row.cells.len() < max_cells {
+                row.cells.push(TableCell::new(Vec::new()));
+            }
+        }
+    }
+
+    fn build_table_row_from_spans(cells: &[Vec<InlineSpan>]) -> TableRow {
+        let table_cells = cells
+            .iter()
+            .map(|spans| TableCell::new(spans.clone()))
+            .collect();
+        TableRow::new(table_cells)
+    }
+
+    /// `- `/`#. ` 목록.
+    fn parse_list(&mut self, ordered: bool) -> Result<Option<Block>, ParseError> {
+        let start_line = self.line_no;
+        let mut items = Vec::new();
+
+        loop {
+            self.bump();
+            let item_start_line = self.line_no;
+            let inline = self.parse_inline_line()?;
+            let paragraph = Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(item_start_line));
+            items.push(ListItem::new(vec![paragraph]));
+
+            match self.peek() {
+                Some(Token::UnorderedList) if !ordered => continue,
+                Some(Token::OrderedList) if ordered => continue,
+                _ => break,
+            }
+        }
+
+        Ok(Some(Block::new(BlockType::List { ordered, items }).with_span(self.span_from(start_line))))
+    }
+
+    /// `> ` 인용문.
+    fn parse_blockquote(&mut self) -> Result<Option<Block>, ParseError> {
+        let start_line = self.line_no;
+        let mut children = Vec::new();
+
+        loop {
+            self.bump();
+            let line_start = self.line_no;
+            let inline = self.parse_inline_line()?;
+            children.push(Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(line_start)));
+
+            match self.peek() {
+                Some(Token::BlockQuote) => continue,
+                _ => break,
+            }
+        }
+
+        Ok(Some(Block::new(BlockType::BlockQuote { children }).with_span(self.span_from(start_line))))
+    }
+
+    /// 일반 단락.
+    fn parse_paragraph(&mut self) -> Result<Option<Block>, ParseError> {
+        let start_line = self.line_no;
+        let mut inline = Vec::new();
+
+        loop {
+            let stop = self.collect_inline_run(&mut inline, false)?;
+            match stop {
+                StopReason::Eof | StopReason::NextBlock => break,
+                StopReason::Newline => {
+                    if self.peek_is_blank_line() {
+                        self.bump();
+                        break;
+                    }
+                    if self.peek_starts_new_block() {
+                        break;
+                    }
+                    let ended_line = self.line_no.saturating_sub(1);
+                    let span = SourceSpan { start_line: ended_line, start_col: 0, end_line: ended_line, end_col: 0 };
+                    inline.push(InlineSpan::new(" ").with_span(span));
+                }
+                StopReason::FootnoteClose => {
+                    unreachable!("최상위 문단 파싱은 FootnoteClose로 멈추지 않는다")
+                }
+            }
+        }
+
+        if inline.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(start_line))))
+    }
+}

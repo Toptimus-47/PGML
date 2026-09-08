@@ -1,0 +1,22 @@
+// 공유 타입 정의 — SpanData, SlintCell, TableRow
+// editor.slint와 table.slint에서 공통으로 사용한다.
+
+export struct SpanData {
+    text:          string,
+    bold:          bool,
+    italic:        bool,
+    underline:     bool,
+    strikethrough: bool,
+    has-color:     bool,
+    color:         color,
+}
+
+/// 셀 하나의 텍스트와 인라인 스타일(spans) 정보
+export struct SlintCell {
+    text: string,
+    spans: [SpanData],
+}
+
+export struct TableRow {
+    cells: [SlintCell],
+}

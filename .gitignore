@@ -37,6 +37,7 @@ trouble_shooting
 # AI and agent files
 .ai/
 .agents/
+.serena/
 
 # Development documents
 Documents
