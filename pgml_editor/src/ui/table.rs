@@ -21,6 +21,7 @@ pub fn render_table_block(
     block: &Block,
     raw: &dyn Fn(usize) -> String,
     _count: usize,
+    depth: u8,
 ) -> Vec<ProcessedLine> {
     if let BlockType::Table { name, rows } = &block.kind {
         let table_rows: Vec<Vec<CellData>> = rows
@@ -45,6 +46,8 @@ pub fn render_table_block(
             is_code_content: false,
             is_hr: false,
             table_title: name.clone().unwrap_or_default(),
+            // Why: 중첩 컨텍스트의 표도 깊이를 표시에 반영한다 (ADR-S6F §3.1-3, F3).
+            indent_level: depth,
             table_rows: table_rows.clone(),
             code_content: String::new(),
             is_unordered_list: false,
@@ -69,6 +72,7 @@ pub fn render_table_block(
                 is_code_content: false,
                 is_hr: false,
                 table_title: String::new(),
+                indent_level: depth,
                 table_rows: Vec::new(),
                 code_content: String::new(),
                 is_unordered_list: false,
@@ -93,6 +97,7 @@ pub fn render_table_block(
             is_code_content: false,
             is_hr: false,
             table_title: String::new(),
+            indent_level: depth,
             table_rows: Vec::new(),
             code_content: String::new(),
             is_unordered_list: false,
@@ -104,85 +109,6 @@ pub fn render_table_block(
         result
     } else {
         Vec::new()
-    }
-}
-
-/// Table 블록을 `lines`에 추가 (AST-only).
-pub fn table_block_to_lines(block: &Block, lines: &mut Vec<ProcessedLine>) {
-    if let BlockType::Table { name, rows } = &block.kind {
-        let table_rows: Vec<Vec<CellData>> = rows
-            .iter()
-            .map(|r| r.cells.iter().map(collect_cell_spans).collect())
-            .collect();
-
-        lines.push(ProcessedLine {
-            rich_text: String::new(),
-            clean_text: String::new(),
-            spans: Vec::new(),
-            header_level: 0,
-            is_special: true,
-            is_comment: false,
-            is_table_content: false,
-            is_table_start: true,
-            is_code_block: false,
-            is_code_start: false,
-            is_code_content: false,
-            is_hr: false,
-            table_title: name.clone().unwrap_or_default(),
-            table_rows: table_rows.clone(),
-            code_content: String::new(),
-            is_unordered_list: false,
-            is_ordered_list: false,
-            ordered_list_index: 0,
-            is_blockquote: false,
-        });
-
-        for row in &table_rows {
-            let row_text: String = row.iter().map(|c| c.text.as_str()).collect::<Vec<_>>().join("\t");
-            lines.push(ProcessedLine {
-                rich_text: String::new(),
-                clean_text: row_text,
-                spans: Vec::new(),
-                header_level: 0,
-                is_special: true,
-                is_comment: false,
-                is_table_content: true,
-                is_table_start: false,
-                is_code_block: false,
-                is_code_start: false,
-                is_code_content: false,
-                is_hr: false,
-                table_title: String::new(),
-                table_rows: Vec::new(),
-                code_content: String::new(),
-                is_unordered_list: false,
-                is_ordered_list: false,
-                ordered_list_index: 0,
-                is_blockquote: false,
-            });
-        }
-
-        lines.push(ProcessedLine {
-            rich_text: String::new(),
-            clean_text: "[/TBL]".to_string(),
-            spans: Vec::new(),
-            header_level: 0,
-            is_special: true,
-            is_comment: false,
-            is_table_content: true,
-            is_table_start: false,
-            is_code_block: false,
-            is_code_start: false,
-            is_code_content: false,
-            is_hr: false,
-            table_title: String::new(),
-            table_rows: Vec::new(),
-            code_content: String::new(),
-            is_unordered_list: false,
-            is_ordered_list: false,
-            ordered_list_index: 0,
-            is_blockquote: false,
-        });
     }
 }
 

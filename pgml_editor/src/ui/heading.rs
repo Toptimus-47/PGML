@@ -39,6 +39,7 @@ pub fn render_heading_block(
     block: &Block,
     _raw: &dyn Fn(usize) -> String,
     _count: usize,
+    depth: u8,
 ) -> Vec<ProcessedLine> {
     if let BlockType::Heading { level, inline } = &block.kind {
         let spans = inline_spans_to_span_data(inline);
@@ -48,6 +49,7 @@ pub fn render_heading_block(
             clean_text,
             spans,
             header_level: *level as i32,
+            indent_level: depth,
             is_special: false,
             is_comment: false,
             is_table_content: false,
@@ -74,6 +76,7 @@ pub fn render_paragraph_block(
     block: &Block,
     _raw: &dyn Fn(usize) -> String,
     count: usize,
+    depth: u8,
 ) -> Vec<ProcessedLine> {
     if let BlockType::Paragraph { inline } = &block.kind {
         if inline.is_empty() {
@@ -96,6 +99,7 @@ pub fn render_paragraph_block(
                     clean_text,
                     spans: span_data,
                     header_level: 0,
+                    indent_level: depth,
                     is_special: false,
                     is_comment: false,
                     is_table_content: false,
@@ -126,66 +130,3 @@ pub fn render_paragraph_block(
     }
 }
 
-/// Heading 블록을 `lines`에 추가 (AST-only).
-pub fn heading_to_lines(block: &Block, lines: &mut Vec<ProcessedLine>) {
-    if let BlockType::Heading { level, inline } = &block.kind {
-        let spans = inline_spans_to_span_data(inline);
-        let clean_text: String = inline.iter().map(|s| s.text.as_str()).collect();
-        lines.push(ProcessedLine {
-            rich_text: String::new(),
-            clean_text,
-            spans,
-            header_level: *level as i32,
-            is_special: false,
-            is_comment: false,
-            is_table_content: false,
-            is_table_start: false,
-            is_code_block: false,
-            is_code_start: false,
-            is_code_content: false,
-            is_hr: false,
-            table_title: String::new(),
-            table_rows: Vec::new(),
-            code_content: String::new(),
-            is_unordered_list: false,
-            is_ordered_list: false,
-            ordered_list_index: 0,
-            is_blockquote: false,
-        });
-    }
-}
-
-/// Paragraph 블록을 `lines`에 추가 (AST-only).
-pub fn paragraph_to_lines(block: &Block, lines: &mut Vec<ProcessedLine>) {
-    if let BlockType::Paragraph { inline } = &block.kind {
-        let line_groups = split_inline_by_lines(inline);
-        for group in &line_groups {
-            let span_data = inline_spans_to_span_data(group);
-            let clean_text: String = group.iter().map(|s| s.text.as_str()).collect();
-            lines.push(ProcessedLine {
-                rich_text: String::new(),
-                clean_text,
-                spans: span_data,
-                header_level: 0,
-                is_special: false,
-                is_comment: false,
-                is_table_content: false,
-                is_table_start: false,
-                is_code_block: false,
-                is_code_start: false,
-                is_code_content: false,
-                is_hr: false,
-                table_title: String::new(),
-                table_rows: Vec::new(),
-                code_content: String::new(),
-                is_unordered_list: false,
-                is_ordered_list: false,
-                ordered_list_index: 0,
-                is_blockquote: false,
-            });
-        }
-        if line_groups.is_empty() {
-            lines.push(empty_processed_line(""));
-        }
-    }
-}

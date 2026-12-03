@@ -1,0 +1,7 @@
+<pgml>
+    <document>
+        <title>Error PGML Mockup
+        <paragraph>Missing closing tag for title.</paragraph>
+        <list type="unknown">
+            <item>Valid item</item>
+        <!-- missing closing tags -->

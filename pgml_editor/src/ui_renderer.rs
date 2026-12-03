@@ -1,7 +1,7 @@
 //! AST → UI(Vec<ProcessedLine>) 렌더러 (`pgml-renderer-ui-001`).
 //!
-//! [`crate::Renderer`] 트레이트를 구현하며, AST [`Document`](pgml::ast::Document)를
-//! Slint UI에서 사용하는 [`ProcessedLine`](crate::process_line::ProcessedLine) 목록으로 변환한다.
+//! AST [`Document`](pgml::ast::Document)를 Slint UI에서 사용하는
+//! [`ProcessedLine`](crate::process_line::ProcessedLine) 목록으로 변환한다.
 //!
 //! # 라인 매핑 전략
 //!
@@ -18,13 +18,18 @@
 //! - Table → [TL] 1 + 데이터 rows + [/TBL] 1 = 2 + rows.len()
 //! - HorizontalRule → 1라인
 //! - Footnote → 1라인
+//!
+//! # 단일 진입점 (S5-2)
+//!
+//! [`render_with_raw_lines()`](UIRenderer::render_with_raw_lines)가 **유일한 공개 렌더 경로**다.
+//! 과거의 AST-only 경로(`impl Renderer for UIRenderer` → `ui::block_to_lines` → 개별 `*_to_lines`)는
+//! 운영 코드에서 호출되지 않아 제거했다. 이유: 같은 블록을 두 규칙으로 렌더하면 계약 변경 시
+//! 수정면적이 배가 되고, 두 경로의 출력이 갈라질 위험이 있다.
 
-use pgml::error::RenderError;
 use pgml::ast::{Block, Document, InlineSpan};
 use pgml::lexer::{ColorVal, SpanAttr};
 use crate::process_line::ProcessedLine;
 use pgml::renderer::SpanData;
-use pgml::Renderer;
 
 /// AST → `Vec<ProcessedLine>` 변환기.
 pub struct UIRenderer;
@@ -66,11 +71,20 @@ impl UIRenderer {
         while line_no < raw_lines.len() {
             let current_1based = line_no + 1;
 
+            // WS3-b: 시작 라인이 현재 위치보다 과거인 블록은 소비하고 건너뛴다.
+            // Why: 블록 라인 수 계산이 실제와 어긋나 start_line이 과거가 되면, 정확 일치 비교로는
+            //      bi가 정체되어 이후 모든 블록이 렌더링되지 않는다. 과거 블록을 버려 파이프라인을
+            //      계속 진행하고, 해당 raw 라인은 아래 else 분기에서 빈 라인으로 보존된다.
+            while bi < positions.len() && positions[bi].start_line < current_1based {
+                bi += 1;
+            }
+
             // 현재 라인이 블록의 시작 라인인지 확인
             if bi < positions.len() && positions[bi].start_line == current_1based {
                 let count = positions[bi].count;
+                // Why: 최상위 블록의 깊이는 0 — 중첩 깊이는 렌더 재귀에서만 증가한다 (ADR-S6 §2.2-4).
                 let mut block_lines = block_to_lines_with_raw(
-                    &doc.blocks[bi], raw_lines, line_no, count,
+                    &doc.blocks[bi], raw_lines, line_no, count, 0,
                 );
 
                 // count보다 부족한 경우 빈 줄로 채움
@@ -97,18 +111,6 @@ impl UIRenderer {
     }
 }
 
-impl Renderer for UIRenderer {
-    type Output = Vec<ProcessedLine>;
-
-    fn render(&self, doc: &Document) -> Result<Self::Output, RenderError> {
-        let mut lines = Vec::new();
-        for block in &doc.blocks {
-            block_to_lines(block, &mut lines);
-        }
-        Ok(lines)
-    }
-}
-
 /// 블록이 raw_lines에서 차지하는 라인 수를 반환한다.
 fn block_raw_line_count(block: &Block) -> usize {
     crate::ui::block_raw_line_count(block)
@@ -120,11 +122,12 @@ fn block_to_lines_with_raw(
     raw_lines: &[String],
     raw_idx: usize,
     count: usize,
+    depth: u8,
 ) -> Vec<ProcessedLine> {
     let raw = |offset: usize| -> String {
         raw_lines.get(raw_idx + offset).cloned().unwrap_or_default()
     };
-    crate::ui::render_block_with_raw(block, &raw, count)
+    crate::ui::render_block_with_raw(block, &raw, count, depth)
 }
 
 /// 기본값으로 채워진 빈 ProcessedLine을 생성한다.
@@ -149,13 +152,8 @@ pub(crate) fn empty_processed_line(clean_text: &str) -> ProcessedLine {
         is_ordered_list: false,
         ordered_list_index: 0,
         is_blockquote: false,
+        indent_level: 0,
     }
-}
-
-/// 단일 블록을 1개 이상의 `ProcessedLine`으로 변환하여 `lines`에 추가한다.
-/// (AST 기반, raw_lines 비의존 — Renderer trait impl에서 사용)
-fn block_to_lines(block: &Block, lines: &mut Vec<ProcessedLine>) {
-    crate::ui::block_to_lines(block, lines)
 }
 
 /// InlineSpan 벡터를 SourceSpan.start_line 기준으로 여러 그룹으로 분할한다.
@@ -205,6 +203,9 @@ pub(crate) fn inline_spans_to_span_data(inline: &[InlineSpan]) -> Vec<SpanData> 
         let mut strikethrough = false;
         let mut has_color = false;
         let mut color = String::new();
+        // Why: Sprint 5 이전에는 Highlight/FootnoteRef 를 버려 UI에 표현되지 않았다 (ADR-S5 D1=A).
+        let mut highlight = false;
+        let mut footnote: Option<u32> = None;
 
         for attr in &s.attrs {
             match attr {
@@ -216,10 +217,9 @@ pub(crate) fn inline_spans_to_span_data(inline: &[InlineSpan]) -> Vec<SpanData> 
                     has_color = true;
                     color = color_val_to_string(cv);
                 }
-                SpanAttr::Highlight
-                | SpanAttr::FootnoteRef(_)
-                | SpanAttr::Link(_)
-                | SpanAttr::Image { .. } => {}
+                SpanAttr::Highlight => highlight = true,
+                SpanAttr::FootnoteRef(idx) => footnote = Some(*idx),
+                SpanAttr::Link(_) | SpanAttr::Image { .. } => {}
             }
         }
 
@@ -231,6 +231,8 @@ pub(crate) fn inline_spans_to_span_data(inline: &[InlineSpan]) -> Vec<SpanData> 
             strikethrough,
             has_color,
             color,
+            highlight,
+            footnote,
         }
     }).collect()
 }
@@ -259,8 +261,14 @@ mod tests {
         vec![InlineSpan::new(text.to_string())]
     }
 
+    /// 테스트 헬퍼 — 운영과 동일한 단일 진입점(`render_with_raw_lines`)을 사용한다 (S5-2).
+    ///
+    /// 프로그램적 AST는 `start_line = 0`이므로 렌더러가 블록을 순차 배치한다.
+    /// raw_lines 길이만 블록 점유 라인 수의 합으로 채워 주면 모든 블록이 렌더된다.
     fn render_ui(doc: &Document) -> Vec<ProcessedLine> {
-        UIRenderer.render(doc).expect("UI render should succeed")
+        let total: usize = doc.blocks.iter().map(block_raw_line_count).sum();
+        let raw = vec![String::new(); total.max(1)];
+        UIRenderer.render_with_raw_lines(doc, &raw)
     }
 
     #[test]
@@ -310,9 +318,12 @@ mod tests {
             }),
         ]);
         let lines = render_ui(&doc);
-        assert_eq!(lines.len(), 1);
+        // Why: 코드 블록은 여는 줄 + 본문 줄 + 닫는 줄을 점유한다 (ADR-S6F §3.4, F11).
+        assert_eq!(lines.len(), 3, "여는 줄 1 + 본문 1 + 닫는 줄 1");
         assert!(lines[0].is_code_start);
         assert!(lines[0].code_content.contains("fn main()"));
+        assert!(lines[1].is_code_content, "본문 줄은 is_code_content");
+        assert!(lines[2].is_code_content, "닫는 줄도 블록 소속");
     }
 
     #[test]
@@ -448,6 +459,24 @@ mod tests {
     }
 
     #[test]
+    fn test_highlight_and_footnote_propagated() {
+        // Why: Sprint 5 이전에는 Highlight/FootnoteRef 가 변환에서 폐기되어 UI 미표시였다 (S5-3).
+        let inline = vec![
+            InlineSpan::new("주의").with_attrs(vec![SpanAttr::Highlight]),
+            InlineSpan::new("본문").with_attrs(vec![SpanAttr::FootnoteRef(2)]),
+        ];
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
+        let lines = render_ui(&doc);
+        assert!(lines[0].spans[0].highlight, "Highlight 가 SpanData로 전달되어야 함");
+        assert_eq!(lines[0].spans[0].footnote, None);
+        assert_eq!(lines[0].spans[1].footnote, Some(2), "FootnoteRef 번호가 전달되어야 함");
+        assert!(!lines[0].spans[1].highlight);
+        // 원문 무변형 (ADR-004 G7)
+        assert_eq!(lines[0].spans[0].text, "주의");
+        assert_eq!(lines[0].spans[1].text, "본문");
+    }
+
+    #[test]
     fn test_footnote_rendered_as_special_line() {
         let doc = make_doc(vec![
             Block::new(BlockType::Footnote {
@@ -486,6 +515,39 @@ mod tests {
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].header_level, 1);
         assert_eq!(result[1].header_level, 0); // extra line은 기본값
+    }
+
+    #[test]
+    fn test_render_with_raw_lines_skips_stale_block_keeps_later() {
+        // Why: 앞 블록의 라인 수 계산이 과대해 다음 블록 start_line이 '과거'가 되어도
+        //      이후 블록은 여전히 렌더링되어야 한다 (WS3-b 전진 건너뛰기 방어).
+        let rows: Vec<pgml::ast::TableRow> = (0..5)
+            .map(|i| {
+                pgml::ast::TableRow::new(vec![pgml::ast::TableCell::new(make_inline(&format!(
+                    "r{}", i
+                )))])
+            })
+            .collect();
+        // 표: count = 2 + 5 = 7 → 1~7 라인 점유
+        let block0 = Block::new(BlockType::Table { name: None, rows })
+            .with_span(pgml::ast::SourceSpan { start_line: 1, start_col: 0, end_line: 1, end_col: 0 });
+        // stale: 표가 이미 지나간 라인(2)을 가리킴
+        let block1 = Block::new(BlockType::Heading { level: 2, inline: make_inline("Stale") })
+            .with_span(pgml::ast::SourceSpan { start_line: 2, start_col: 0, end_line: 2, end_col: 0 });
+        // 정상: 표 이후 라인(8)에서 렌더링되어야 함
+        let block2 = Block::new(BlockType::Heading { level: 3, inline: make_inline("Last") })
+            .with_span(pgml::ast::SourceSpan { start_line: 8, start_col: 0, end_line: 8, end_col: 0 });
+        let doc = make_doc(vec![block0, block1, block2]);
+
+        let raw: Vec<String> = (0..10).map(|i| format!("line{}", i)).collect();
+        let result = UIRenderer.render_with_raw_lines(&doc, &raw);
+
+        assert!(
+            result
+                .iter()
+                .any(|l| l.header_level == 3 && l.clean_text.contains("Last")),
+            "stale 블록을 건너뛴 뒤 이후 블록이 렌더링되어야 함"
+        );
     }
 
     #[test]

@@ -16,20 +16,24 @@ use crate::process_line::ProcessedLine;
 
 /// BlockType에 따라 적절한 블록 렌더러로 dispatch한다.
 /// (raw_lines-aware variant — render_with_raw_lines()에서 사용)
+///
+/// `depth` 는 이 블록의 트리 깊이(최상위 = 0)이며, 생성되는 `ProcessedLine.indent_level` 의 근거다.
+/// Why: AST 에 깊이 필드를 두지 않고(SSOT 이원화 방지) 렌더 시 중첩 구조에서 파생시킨다 (ADR-S6 §2.2-4).
 pub fn render_block_with_raw(
     block: &Block,
     raw: &dyn Fn(usize) -> String,
     count: usize,
+    depth: u8,
 ) -> Vec<ProcessedLine> {
     match &block.kind {
-        BlockType::Heading { .. } => heading::render_heading_block(block, raw, count),
-        BlockType::Paragraph { .. } => heading::render_paragraph_block(block, raw, count),
-        BlockType::CodeBlock { .. } => code::render_code_block(block, raw, count),
-        BlockType::BlockQuote { .. } => quote::render_quote_block(block, raw, count),
-        BlockType::List { .. } => list::render_list_block(block, raw, count),
-        BlockType::Table { .. } => table::render_table_block(block, raw, count),
-        BlockType::HorizontalRule => misc::render_hr_block(block, raw, count),
-        BlockType::Footnote { .. } => misc::render_footnote_block(block, raw, count),
+        BlockType::Heading { .. } => heading::render_heading_block(block, raw, count, depth),
+        BlockType::Paragraph { .. } => heading::render_paragraph_block(block, raw, count, depth),
+        BlockType::CodeBlock { .. } => code::render_code_block(block, raw, count, depth),
+        BlockType::BlockQuote { .. } => quote::render_quote_block(block, raw, count, depth),
+        BlockType::List { .. } => list::render_list_block(block, raw, count, depth),
+        BlockType::Table { .. } => table::render_table_block(block, raw, count, depth),
+        BlockType::HorizontalRule => misc::render_hr_block(block, raw, count, depth),
+        BlockType::Footnote { .. } => misc::render_footnote_block(block, raw, count, depth),
     }
 }
 
@@ -44,20 +48,5 @@ pub fn block_raw_line_count(block: &Block) -> usize {
         BlockType::Table { .. } => table::table_raw_line_count(block),
         BlockType::HorizontalRule => misc::hr_raw_line_count(block),
         BlockType::Footnote { .. } => misc::footnote_raw_line_count(block),
-    }
-}
-
-/// BlockType에 따라 AST-only 블록 → ProcessedLine 변환을 dispatch한다.
-/// (Renderer trait impl의 block_to_lines()에서 사용)
-pub fn block_to_lines(block: &Block, lines: &mut Vec<ProcessedLine>) {
-    match &block.kind {
-        BlockType::Heading { .. } => heading::heading_to_lines(block, lines),
-        BlockType::Paragraph { .. } => heading::paragraph_to_lines(block, lines),
-        BlockType::CodeBlock { .. } => code::code_block_to_lines(block, lines),
-        BlockType::BlockQuote { .. } => quote::quote_block_to_lines(block, lines),
-        BlockType::List { .. } => list::list_block_to_lines(block, lines),
-        BlockType::Table { .. } => table::table_block_to_lines(block, lines),
-        BlockType::HorizontalRule => misc::hr_block_to_lines(block, lines),
-        BlockType::Footnote { .. } => misc::footnote_block_to_lines(block, lines),
     }
 }

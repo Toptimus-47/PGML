@@ -29,4 +29,7 @@ pub struct ProcessedLine {
     pub is_ordered_list: bool,
     pub ordered_list_index: i32,
     pub is_blockquote: bool,
+    /// 중첩 깊이(0 = 최상위). **표시 전용 파생값**이며 `clean_text` 에는 들여쓰기를 주입하지 않는다.
+    /// Why: raw 1:1 매핑(ADR-S5 §2.2-6)을 유지한 채 시각 들여쓰기만 전달하기 위한 채널 (ADR-S6 §2.2-4).
+    pub indent_level: u8,
 }
