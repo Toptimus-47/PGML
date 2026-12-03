@@ -10,6 +10,7 @@
 use crate::lexer::SpanAttr;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// 문서의 최상위 구조.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -28,14 +29,30 @@ pub struct DocumentMetadata {
 }
 
 /// 고유 노드 ID. 애플리케이션 생애 주기 내에서 자동 증가하는 전역 카운터로 발급한다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
+///
+/// 역직렬화 시에도 카운터를 로드된 최대값 이후로 전진시켜 신규 ID 충돌을 방지한다
+/// (`Deserialize` 수동 구현 참조 — Sprint 1 T3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, PartialOrd, Ord)]
 pub struct NodeId(u64);
+
+/// NodeId 전역 카운터 — 값 발급(`new`)과 역직렬화(max 동기화)가 공유한다.
+static NODE_ID_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 impl NodeId {
     pub fn new() -> Self {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        NodeId(COUNTER.fetch_add(1, Ordering::SeqCst))
+        NodeId(NODE_ID_COUNTER.fetch_add(1, Ordering::SeqCst))
+    }
+}
+
+impl<'de> Deserialize<'de> for NodeId {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = u64::deserialize(deserializer)?;
+        // 로드된 최대 ID 이후로 카운터를 전진 — Why: 역직렬화된 AST와 신규 노드의 ID 충돌 방지
+        NODE_ID_COUNTER.fetch_max(value.saturating_add(1), Ordering::SeqCst);
+        Ok(NodeId(value))
     }
 }
 
@@ -202,6 +219,19 @@ mod tests {
         let id1 = NodeId::new();
         let id2 = NodeId::new();
         assert_ne!(id1, id2);
+    }
+
+    #[test]
+    fn test_node_id_deserialization_advances_counter() {
+        // Why: 역직렬화된 큰 ID 이후로 전역 카운터가 전진해야 신규 발급이 충돌하지 않는다.
+        let loaded: NodeId = serde_json::from_str("1000000000").expect("deserialize NodeId");
+        assert_eq!(loaded.0, 1000000000);
+        let next = NodeId::new();
+        assert!(
+            next.0 > 1000000000,
+            "카운터가 역직렬화 값 이후로 전진해야 함: next={}",
+            next.0
+        );
     }
 
     #[test]

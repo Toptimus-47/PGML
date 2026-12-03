@@ -35,9 +35,19 @@ impl<'a> Parser<'a> {
             }
             Some(Token::CodeBlockOpen(_)) => self.parse_code_block(),
             Some(Token::TableOpen(_)) => self.parse_table(),
-            Some(Token::UnorderedList) => self.parse_list(false),
-            Some(Token::OrderedList) => self.parse_list(true),
-            Some(Token::BlockQuote) => self.parse_blockquote(),
+            Some(Token::UnorderedList { indent }) => {
+                let indent = *indent;
+                self.parse_list(false, indent)
+            }
+            Some(Token::OrderedList { indent }) => {
+                let indent = *indent;
+                self.parse_list(true, indent)
+            }
+            Some(Token::BlockQuote { indent }) => {
+                let indent = *indent;
+                self.parse_blockquote(indent)
+            }
+            Some(Token::Error(e)) => Err(e.clone()),
             _ => self.parse_paragraph(),
         }
     }
@@ -114,7 +124,9 @@ impl<'a> Parser<'a> {
                            current_row_cells: &mut Vec<Vec<InlineSpan>>,
                            line_no: u32| {
             flush_text(current_text, active, current_cell_inlines, line_no);
-            if !current_cell_inlines.is_empty() {
+            // Why: 셀 경계가 이미 있었거나(=current_row_cells 비어있지 않음) 내용이 있으면
+            //      말미 빈 셀도 보존한다. 완전히 빈 줄(경계·내용 모두 없음)은 셀을 만들지 않는다 (G3, WS2-b).
+            if !current_cell_inlines.is_empty() || !current_row_cells.is_empty() {
                 current_row_cells.push(std::mem::take(current_cell_inlines));
             }
         };
@@ -148,9 +160,9 @@ impl<'a> Parser<'a> {
                             let trimmed = part.trim();
                             if i > 0 {
                                 flush_text(&mut current_text, &active, &mut current_cell_inlines, self.line_no);
-                                if !current_cell_inlines.is_empty() {
-                                    current_row_cells.push(std::mem::take(&mut current_cell_inlines));
-                                }
+                                // Why: 구분자를 만날 때마다 빈 셀도 push해 열 위치를 보존한다 (G3, WS2-b).
+                                //      기존 `!is_empty()` 가드는 연속 구분자 사이의 빈 셀을 소실시켰다.
+                                current_row_cells.push(std::mem::take(&mut current_cell_inlines));
                             }
                             if !trimmed.is_empty() {
                                 current_text.push_str(trimmed);
@@ -164,8 +176,15 @@ impl<'a> Parser<'a> {
                     self.bump();
                 }
                 Some(Token::SpanClose(tag)) => {
-                    flush_text(&mut current_text, &active, &mut current_cell_inlines, self.line_no);
-                    active.apply_close(tag.as_deref());
+                    let ln = self.line_no;
+                    flush_text(&mut current_text, &active, &mut current_cell_inlines, ln);
+                    if let Err(m) = active.apply_close(tag.as_deref()) {
+                        return Err(ParseError::MismatchedCloseTag {
+                            expected: m.expected,
+                            found: m.found,
+                            line: ln,
+                        });
+                    }
                     self.bump();
                 }
                 Some(Token::Escaped(c)) => {
@@ -176,6 +195,7 @@ impl<'a> Parser<'a> {
                     current_text.push(' ');
                     self.bump();
                 }
+                Some(Token::Error(e)) => return Err(e.clone()),
                 _ => {
                     self.bump();
                 }
@@ -191,7 +211,7 @@ impl<'a> Parser<'a> {
 
     /// Pad all rows to the maximum number of cells found in the table.
     /// Rows with fewer cells get empty `TableCell` entries appended.
-    fn normalize_table_rows(rows: &mut Vec<TableRow>) {
+    fn normalize_table_rows(rows: &mut [TableRow]) {
         let max_cells = rows.iter().map(|r| r.cells.len()).max().unwrap_or(0);
         for row in rows.iter_mut() {
             while row.cells.len() < max_cells {
@@ -208,8 +228,8 @@ impl<'a> Parser<'a> {
         TableRow::new(table_cells)
     }
 
-    /// `- `/`#. ` 목록.
-    fn parse_list(&mut self, ordered: bool) -> Result<Option<Block>, ParseError> {
+    /// `- `/`#. ` 목록. `indent` 는 이 목록의 들여쓰기 깊이(0-based)다.
+    fn parse_list(&mut self, ordered: bool, indent: u8) -> Result<Option<Block>, ParseError> {
         let start_line = self.line_no;
         let mut items = Vec::new();
 
@@ -218,11 +238,18 @@ impl<'a> Parser<'a> {
             let item_start_line = self.line_no;
             let inline = self.parse_inline_line()?;
             let paragraph = Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(item_start_line));
-            items.push(ListItem::new(vec![paragraph]));
 
-            match self.peek() {
-                Some(Token::UnorderedList) if !ordered => continue,
-                Some(Token::OrderedList) if ordered => continue,
+            // Why: 중첩 블록은 항목 본문(children[0] = Paragraph) 뒤에 등장 순서대로 붙는다 (ADR-S6 §2.1-2).
+            //      같은 깊이 = 다음 항목, 더 깊음 = 자식, 그 외 = 상위로 제어 반환.
+            let mut children = vec![paragraph];
+            while let Some(child) = self.parse_nested_child(indent)? {
+                children.push(child);
+            }
+            items.push(ListItem::new(children));
+
+            match self.peek().cloned() {
+                Some(Token::UnorderedList { indent: i }) if !ordered && i == indent => continue,
+                Some(Token::OrderedList { indent: i }) if ordered && i == indent => continue,
                 _ => break,
             }
         }
@@ -230,8 +257,8 @@ impl<'a> Parser<'a> {
         Ok(Some(Block::new(BlockType::List { ordered, items }).with_span(self.span_from(start_line))))
     }
 
-    /// `> ` 인용문.
-    fn parse_blockquote(&mut self) -> Result<Option<Block>, ParseError> {
+    /// `> ` 인용문. `indent` 는 이 인용문의 들여쓰기 깊이(0-based)다.
+    fn parse_blockquote(&mut self, indent: u8) -> Result<Option<Block>, ParseError> {
         let start_line = self.line_no;
         let mut children = Vec::new();
 
@@ -241,13 +268,37 @@ impl<'a> Parser<'a> {
             let inline = self.parse_inline_line()?;
             children.push(Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(line_start)));
 
-            match self.peek() {
-                Some(Token::BlockQuote) => continue,
+            while let Some(child) = self.parse_nested_child(indent)? {
+                children.push(child);
+            }
+
+            match self.peek().cloned() {
+                Some(Token::BlockQuote { indent: i }) if i == indent => continue,
                 _ => break,
             }
         }
 
         Ok(Some(Block::new(BlockType::BlockQuote { children }).with_span(self.span_from(start_line))))
+    }
+
+    /// `parent_indent` 보다 깊은 표식이 있으면 자식 블록으로 파싱한다.
+    ///
+    /// Why: 깊이 비교 판정은 parser 단일 책임이다 — lexer 는 수치만 전달한다(ADR-S6 §2.1).
+    ///      같은 깊이의 다른 종류 표식은 §1.5.4 "혼합 시 새 목록" 규칙에 따라 자식이 아니라 형제다.
+    ///      `peek()` 불변 차용과 `&mut self` 충돌을 피하려고 `cloned()` 로 값을 먼저 확정한다.
+    fn parse_nested_child(&mut self, parent_indent: u8) -> Result<Option<Block>, ParseError> {
+        match self.peek().cloned() {
+            Some(Token::UnorderedList { indent }) if indent > parent_indent => {
+                self.parse_list(false, indent)
+            }
+            Some(Token::OrderedList { indent }) if indent > parent_indent => {
+                self.parse_list(true, indent)
+            }
+            Some(Token::BlockQuote { indent }) if indent > parent_indent => {
+                self.parse_blockquote(indent)
+            }
+            _ => Ok(None),
+        }
     }
 
     /// 일반 단락.
@@ -260,6 +311,12 @@ impl<'a> Parser<'a> {
             match stop {
                 StopReason::Eof | StopReason::NextBlock => break,
                 StopReason::Newline => {
+                    // Why: 주석 라인은 문서 구조(AST)에 포함되지 않는다(§3). 주석을 먼저 소비하지 않으면
+                    //      주석 자리마다 이어붙임 구분 공백이 span 으로 누적된다 (L2-7).
+                    self.skip_comment_lines();
+                    if self.peek().is_none() {
+                        break;
+                    }
                     if self.peek_is_blank_line() {
                         self.bump();
                         break;

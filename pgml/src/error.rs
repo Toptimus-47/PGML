@@ -29,17 +29,9 @@ pub enum ParseError {
     #[error("{line}번째 줄: 색상 값 '{value}'을(를) 해석할 수 없습니다.")]
     InvalidColorValue { value: String, line: u32 },
 
-    /// 표(`[TL]`/`[TB]`/`[TBL]`) 구조가 올바르지 않은 경우 (예: 행마다 열 개수 불일치).
-    #[error("{line}번째 줄: 표 구조에 문제가 있습니다 — {reason}")]
-    MalformedTable { reason: String, line: u32 },
-
     /// 예상한 토큰과 실제로 발견된 토큰이 다른 경우 (일반적인 파싱 오류).
     #[error("{line}번째 줄: '{expected}'가 필요하지만 '{found}'을(를) 발견했습니다.")]
     UnexpectedToken { expected: String, found: String, line: u32 },
-
-    /// 문서가 예기치 않게 끝난 경우 (예: 닫히지 않은 블록이 있는 상태에서 EOF 도달).
-    #[error("문서가 예기치 않게 끝났습니다: {context}")]
-    UnexpectedEof { context: String },
 }
 
 impl ParseError {
@@ -51,9 +43,7 @@ impl ParseError {
             ParseError::MismatchedCloseTag { line, .. } => *line,
             ParseError::InvalidHeaderLevel { line, .. } => *line,
             ParseError::InvalidColorValue { line, .. } => *line,
-            ParseError::MalformedTable { line, .. } => *line,
             ParseError::UnexpectedToken { line, .. } => *line,
-            ParseError::UnexpectedEof { .. } => 0,
         };
         SourceSpan { start_line: line, start_col: 0, end_line: line, end_col: 0 }
     }
@@ -124,12 +114,6 @@ mod tests {
         let span = err.span();
         assert_eq!(span.start_line, 7);
         assert_eq!(span.end_line, 7);
-    }
-
-    #[test]
-    fn test_unexpected_eof_span_defaults_to_zero() {
-        let err = ParseError::UnexpectedEof { context: "표가 닫히지 않음".to_string() };
-        assert_eq!(err.span().start_line, 0);
     }
 
     #[test]

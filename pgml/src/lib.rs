@@ -14,6 +14,8 @@
 //! - [`span`] — 공유 데이터 구조체 (`SpanData`, `CellData`)
 //! - [`error`] — 에러 타입 (`ParseError`, `RenderError`)
 //! - [`renderer`] — 렌더러 공개 API re-export 허브
+//! - [`serialize`] — AST → PGML 정본 표기 직렬화 (ADR-S7 §2.1)
+//! - [`format`] — 원문 라인 포맷 정규화, 표기 보존 (ADR-S7 §2.4)
 
 pub mod ast;
 pub mod lexer;
@@ -21,6 +23,8 @@ pub mod parser;
 pub mod span;
 pub mod error;
 pub mod renderer;
+pub mod serialize;
+pub mod format;
 
 use crate::ast::Document;
 use crate::lexer::Lexer;
@@ -34,8 +38,11 @@ use crate::error::{ParseError, RenderError};
 ///
 /// 파싱 중 오류가 발생하면 [`ParseError`]를 반환한다.
 pub fn parse_pgml(source: &str) -> Result<Document, ParseError> {
-    let title = extract_title(source);
-    parse_pgml_with_title(source, &title)
+    // Why: 제목도 문법과 동일한 규칙(대소문자 무시·선행 공백 허용)으로 판정해야 한다.
+    //      종전 문자열 추출기는 대문자 `[H1]` 만 검사해 `[h1]` 문서의 제목을 잃었다 (L2-5).
+    let mut doc = parse_pgml_with_title(source, "")?;
+    doc.metadata.title = first_heading_title(&doc);
+    Ok(doc)
 }
 
 /// PGML 소스 문자열을 지정된 제목과 함께 AST [`Document`]로 파싱한다.
@@ -50,15 +57,26 @@ pub fn parse_pgml_with_title(source: &str, title: &str) -> Result<Document, Pars
     crate::parser::parse(tokens, title)
 }
 
-/// 소스 첫 줄의 `[H1]` 헤더에서 제목을 추출한다.
-fn extract_title(source: &str) -> String {
-    for line in source.lines() {
-        let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("[H1]") {
-            return rest.trim().to_string();
-        }
-    }
-    String::new()
+/// 파싱 결과의 첫 `Heading { level: 1 }` 블록 텍스트를 문서 제목으로 사용한다.
+///
+/// Why: 렉서가 대소문자·선행 공백을 이미 정규화하므로, 제목 추출이 파서 결과를 재사용하면
+///      문법과 자동으로 일치한다(문자열 규칙 이중 구현 제거). 라인 중간의 `[H1]` 은
+///      리터럴 텍스트이므로 후보가 될 수 없다 (§1.1 G1, L2-5).
+fn first_heading_title(doc: &Document) -> String {
+    doc.blocks
+        .iter()
+        .find_map(|block| match &block.kind {
+            crate::ast::BlockType::Heading { level: 1, inline } => Some(
+                inline
+                    .iter()
+                    .map(|span| span.text.as_str())
+                    .collect::<String>()
+                    .trim()
+                    .to_string(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
 
 /// AST(`Document`)를 출력 포맷으로 변환하는 공통 렌더러 트레이트.
@@ -107,10 +125,26 @@ mod tests {
 
     #[test]
     fn test_extract_title_from_h1() {
-        assert_eq!(extract_title("[H1] My Title"), "My Title");
-        assert_eq!(extract_title("[H1]My Title"), "My Title");
-        assert_eq!(extract_title("[H1]  "), "");
-        assert_eq!(extract_title("No header here"), "");
+        // 제목 추출은 파서 결과(AST)를 재사용한다 — 문법과 동일 규칙 (L2-5).
+        assert_eq!(parse_pgml("[H1] My Title").unwrap().metadata.title, "My Title");
+        assert_eq!(parse_pgml("[H1]My Title").unwrap().metadata.title, "My Title");
+        assert_eq!(parse_pgml("[H1]  ").unwrap().metadata.title, "");
+        assert_eq!(parse_pgml("No header here").unwrap().metadata.title, "");
+    }
+
+    #[test]
+    fn l2_5_title_from_lowercase_h1_block() {
+        // Why: §1.1 은 태그 이름의 ASCII 대소문자를 구분하지 않고, API.md 는 첫 [H1] 헤더에서
+        //      제목을 추출한다고 규정한다. 종전 추출기는 대문자 [H1] 문자열만 검사해 제목을 잃었다.
+        let doc = parse_pgml("[h1] 소문자 헤더\n\n본문").expect("parse should succeed");
+        assert_eq!(doc.metadata.title, "소문자 헤더");
+    }
+
+    #[test]
+    fn l2_5_title_ignores_inline_h1_text() {
+        // 라인 중간 [H1] 은 리터럴 텍스트이므로 제목 근거가 되지 않는다 (§1.1 G1).
+        let doc = parse_pgml("본문 [H1] 은 리터럴").expect("parse should succeed");
+        assert_eq!(doc.metadata.title, "");
     }
 
     #[test]
