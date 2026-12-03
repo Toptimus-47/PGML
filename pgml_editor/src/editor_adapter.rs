@@ -16,11 +16,12 @@
 //! ```
 
 use crate::process_line::ProcessedLine;
+use crate::wrap;
 use slint::{Color, ModelRc, SharedVector, VecModel};
 use std::rc::Rc;
 
 // Slint-generated types from ui/editor.slint (available via slint::include_modules! in main.rs)
-use crate::{LineData, SlintCell, SpanData, TableRow};
+use crate::{LineData, RecentItem, SlintCell, SpanData, TableRow, WrappedRow};
 
 /// `ProcessedLine` 벡터를 Slint `VecModel<LineData>`로 변환한다.
 ///
@@ -48,33 +49,28 @@ pub fn document_to_line_model(
 
 /// 단일 `ProcessedLine` (Option)을 Slint `LineData`로 변환한다.
 fn processed_line_to_line_data(raw: &str, info: Option<&ProcessedLine>) -> LineData {
-    // Span 변환
-    let mut slint_spans: SharedVector<SpanData> = Default::default();
-    if let Some(r_info) = info {
-        for span in &r_info.spans {
-            let slint_color = if span.has_color {
-                parse_color_to_slint(&span.color)
-            } else {
-                Color::default()
-            };
-            let display_text = if span.italic {
-                to_unicode_italic(&span.text)
-            } else {
-                span.text.clone()
-            };
-            slint_spans.push(SpanData {
-                text: display_text.into(),
-                bold: span.bold,
-                italic: span.italic,
-                underline: span.underline,
-                strikethrough: span.strikethrough,
-                has_color: span.has_color,
-                color: slint_color,
-            });
-        }
-    }
-    let slint_spans_model: ModelRc<SpanData> =
-        Rc::new(VecModel::from(slint_spans.to_vec())).into();
+    // 논리 라인 원본 spans — 줄 번호/캐럿 매핑과 빈-항목 판정의 기준으로 유지한다 (ADR-S5 §2.2-6).
+    let slint_spans: Vec<SpanData> = info
+        .map(|r_info| r_info.spans.iter().map(span_to_slint).collect())
+        .unwrap_or_default();
+    let slint_spans_model: ModelRc<SpanData> = Rc::new(VecModel::from(slint_spans)).into();
+
+    // 사전 계산 래핑(ADR-S5 D2=A): 시각 행만 파생시키고 원본은 건드리지 않는다.
+    // Bredcrumb: 예산은 표시 깊이를 반영한다 — 깊이 0 은 종전과 같은 80 (ADR-S6F §3.2, F4).
+    let wrapped_rows: Vec<WrappedRow> = match info {
+        Some(r_info) => wrap::wrap_spans(&r_info.spans, wrap::wrap_budget_for(r_info.indent_level))
+            .into_iter()
+            .map(|row| WrappedRow {
+                spans: Rc::new(VecModel::from(
+                    row.spans.iter().map(span_to_slint).collect::<Vec<SpanData>>(),
+                ))
+                .into(),
+            })
+            .collect(),
+        // 처리 정보가 없는 라인은 행을 만들지 않는다 — 기존 렌더 경로(빈 라인)를 그대로 둔다.
+        None => Vec::new(),
+    };
+    let slint_wrapped_rows: ModelRc<WrappedRow> = Rc::new(VecModel::from(wrapped_rows)).into();
 
     // Table rows 변환 (SlintCell with text + spans)
     let mut slint_table_rows: SharedVector<TableRow> = Default::default();
@@ -83,26 +79,9 @@ fn processed_line_to_line_data(raw: &str, info: Option<&ProcessedLine>) -> LineD
             let mut slint_cells: SharedVector<SlintCell> = Default::default();
             for cell_data in r {
                 let mut cell_spans: SharedVector<SpanData> = Default::default();
+                // 표 셀도 본문과 동일 규칙(F4) — 래핑은 적용하지 않는다(결정 기록 R4).
                 for span in &cell_data.spans {
-                    let slint_color = if span.has_color {
-                        parse_color_to_slint(&span.color)
-                    } else {
-                        Color::default()
-                    };
-                    let display_text = if span.italic {
-                        to_unicode_italic(&span.text)
-                    } else {
-                        span.text.clone()
-                    };
-                    cell_spans.push(SpanData {
-                        text: display_text.into(),
-                        bold: span.bold,
-                        italic: span.italic,
-                        underline: span.underline,
-                        strikethrough: span.strikethrough,
-                        has_color: span.has_color,
-                        color: slint_color,
-                    });
+                    cell_spans.push(span_to_slint(span));
                 }
                 slint_cells.push(SlintCell {
                     text: cell_data.text.clone().into(),
@@ -122,6 +101,7 @@ fn processed_line_to_line_data(raw: &str, info: Option<&ProcessedLine>) -> LineD
         clean_text: info.map(|x| x.clean_text.as_str()).unwrap_or("").into(),
         rich_text: info.map(|x| x.rich_text.as_str()).unwrap_or("").into(),
         spans: slint_spans_model,
+        wrapped_rows: slint_wrapped_rows,
         header_level: info.map(|x| x.header_level).unwrap_or(0),
         is_special: info.map(|x| x.is_special).unwrap_or(false),
         is_comment: info.map(|x| x.is_comment).unwrap_or(false),
@@ -134,6 +114,8 @@ fn processed_line_to_line_data(raw: &str, info: Option<&ProcessedLine>) -> LineD
         is_ordered_list: info.map(|x| x.is_ordered_list).unwrap_or(false),
         ordered_list_index: info.map(|x| x.ordered_list_index).unwrap_or(0),
         is_blockquote: info.map(|x| x.is_blockquote).unwrap_or(false),
+        // Why: 0 = 최상위 센티널. Slint 에 optional int 가 없어 0 을 그대로 사용한다 (ADR-S6 §2.2-4).
+        indent_level: info.map(|x| x.indent_level as i32).unwrap_or(0),
         table_title: info
             .map(|x| x.table_title.clone())
             .unwrap_or_default()
@@ -146,20 +128,28 @@ fn processed_line_to_line_data(raw: &str, info: Option<&ProcessedLine>) -> LineD
     }
 }
 
-/// ASCII 텍스트를 유니코드 수학 이탤릭 글자로 변환한다.
+/// 코어 [`pgml::span::SpanData`] 를 Slint `SpanData` 로 변환한다.
 ///
-/// italic span을 Slint 폰트 스타일 없이 시각적으로 구분하기 위한 표시용 변환이다.
-/// 영문자만 변환하고 나머지 문자(공백, 숫자, 한글, 기호)는 그대로 둔다.
-fn to_unicode_italic(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        out.push(match c {
-            'a'..='z' => char::from_u32(0x1D44E + (c as u32 - 'a' as u32)).unwrap_or(c),
-            'A'..='Z' => char::from_u32(0x1D434 + (c as u32 - 'A' as u32)).unwrap_or(c),
-            _ => c,
-        });
+/// 본문 spans·래핑 행 spans·표 셀 spans 가 모두 이 함수를 경유하므로 필드 누락이 불가능하다 (D1 전파).
+fn span_to_slint(span: &pgml::span::SpanData) -> SpanData {
+    let slint_color = if span.has_color {
+        parse_color_to_slint(&span.color)
+    } else {
+        Color::default()
+    };
+    SpanData {
+        // Why: 원문 무변형 — 이탤릭은 Slint font-italic 에 위임한다 (S4-2 / ADR-004 G7).
+        text: span.text.clone().into(),
+        bold: span.bold,
+        italic: span.italic,
+        underline: span.underline,
+        strikethrough: span.strikethrough,
+        has_color: span.has_color,
+        color: slint_color,
+        highlight: span.highlight,
+        // Why: Slint SpanData 에는 optional int 가 없다 → 0 = 각주 참조 없음 (ADR-S5 §2.1).
+        footnote: span.footnote.unwrap_or(0) as i32,
     }
-    out
 }
 
 /// 색상 문자열을 Slint `Color`로 파싱한다.
@@ -195,4 +185,56 @@ fn parse_color_to_slint(c: &str) -> Color {
         }
     }
     Color::from_argb_u8(255, 0, 0, 0)
+}
+
+/// 최근 문서 엔트리를 Slint `VecModel<RecentItem>` 로 변환한다 (S8-1 / ADR-S8 §2.1).
+///
+/// Why 표시명을 여기서 파생하는가: 저장 데이터는 경로·시각뿐이고(ADR-S8 §2.1), basename 추출은
+/// 플랫폼 구분자 규칙(`Path`)이 필요하다. Slint 문자열 연산으로 쪼개면 Windows 경로에서 어긋난다.
+pub fn recent_entries_to_model(entries: &[crate::recent::RecentEntry]) -> ModelRc<RecentItem> {
+    let items: Vec<RecentItem> = entries
+        .iter()
+        .map(|entry| {
+            let path = std::path::Path::new(&entry.path);
+            // Why 폴백이 전체 경로인가: basename 이 없는 경로(루트 등)도 클릭 가능해야 한다.
+            let file_name = path
+                .file_name()
+                .and_then(|f| f.to_str())
+                .unwrap_or(entry.path.as_str());
+            RecentItem {
+                path: entry.path.clone().into(),
+                file_name: file_name.into(),
+            }
+        })
+        .collect();
+    Rc::new(VecModel::from(items)).into()
+}
+
+#[cfg(test)]
+mod recent_adapter_tests {
+    use super::recent_entries_to_model;
+    use crate::recent::RecentEntry;
+    use slint::Model;
+
+    fn entry(path: &str) -> RecentEntry {
+        RecentEntry {
+            path: path.to_string(),
+            opened_at_ms: 1,
+        }
+    }
+
+    #[test]
+    fn derives_display_name_from_path() {
+        let model = recent_entries_to_model(&[entry("/docs/report.pgml")]);
+        assert_eq!(model.row_count(), 1);
+        let item = model.row_data(0).expect("row 0");
+        assert_eq!(item.file_name, "report.pgml");
+        assert_eq!(item.path, "/docs/report.pgml", "전체 경로는 툴팁/식별용으로 보존");
+    }
+
+    #[test]
+    fn empty_input_produces_empty_model() {
+        let model = recent_entries_to_model(&[]);
+        assert_eq!(model.row_count(), 0, "빈 목록은 빈 모델(빈 상태 문구 분기 근거)");
+    }
 }
