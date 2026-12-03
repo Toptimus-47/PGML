@@ -50,8 +50,9 @@ impl Renderer for HtmlRenderer {
         html.push_str("mark { background: #ffeb3b; padding: 0 2px; }\n");
         html.push_str("</style>\n</head>\n<body>\n");
 
+        let mut footnote_counter: u32 = 0;
         for block in &doc.blocks {
-            render_block_to_html(block, &mut html)?;
+            render_block_to_html(block, &mut html, &mut footnote_counter)?;
         }
 
         html.push_str("\n</body>\n</html>\n");
@@ -59,7 +60,11 @@ impl Renderer for HtmlRenderer {
     }
 }
 
-fn render_block_to_html(block: &Block, out: &mut String) -> Result<(), RenderError> {
+fn render_block_to_html(
+    block: &Block,
+    out: &mut String,
+    footnote_counter: &mut u32,
+) -> Result<(), RenderError> {
     match &block.kind {
         BlockType::Heading { level, inline } => {
             let tag = level.min(&6);
@@ -85,7 +90,7 @@ fn render_block_to_html(block: &Block, out: &mut String) -> Result<(), RenderErr
         BlockType::BlockQuote { children } => {
             out.push_str("<blockquote>\n");
             for child in children {
-                render_block_to_html(child, out)?;
+                render_block_to_html(child, out, footnote_counter)?;
             }
             out.push_str("</blockquote>\n");
         }
@@ -95,18 +100,19 @@ fn render_block_to_html(block: &Block, out: &mut String) -> Result<(), RenderErr
             for item in items {
                 out.push_str("<li>");
                 for child in &item.children {
-                    render_block_to_html(child, out)?;
+                    render_block_to_html(child, out, footnote_counter)?;
                 }
                 out.push_str("</li>\n");
             }
             writeln!(out, "</{}>", tag).unwrap();
         }
         BlockType::Table { name, rows } => {
+            out.push_str("<table>\n");
+            // Why: <caption>은 <table>의 첫 자식이어야 W3C 표준상 유효 (Sprint 1 T5)
             if let Some(title) = name
                 && !title.is_empty() {
                     writeln!(out, "<caption>{}</caption>", escape_html(title, false)).unwrap();
                 }
-            out.push_str("<table>\n");
             for row in rows {
                 out.push_str("<tr>");
                 for cell in &row.cells {
@@ -122,16 +128,19 @@ fn render_block_to_html(block: &Block, out: &mut String) -> Result<(), RenderErr
             out.push_str("<hr>\n");
         }
         BlockType::Footnote { label, children } => {
+            // Why: 본문 참조 `href="#fnN"`와 매칭되는 앵커 id를 문서 순서(1-based)로 부여 (Sprint 1 T6)
+            *footnote_counter += 1;
+            let ordinal = *footnote_counter;
             let label_text = label
                 .as_ref()
                 .map(|l| format!("[{}]", escape_html(l, false)))
                 .unwrap_or_default();
-            write!(out, "<div class=\"footnote\">").unwrap();
+            write!(out, "<div class=\"footnote\" id=\"fn{}\">", ordinal).unwrap();
             if !label_text.is_empty() {
                 write!(out, "<strong>{}</strong> ", label_text).unwrap();
             }
             for child in children {
-                render_block_to_html(child, out)?;
+                render_block_to_html(child, out, footnote_counter)?;
             }
             out.push_str("</div>\n");
         }
@@ -181,7 +190,8 @@ fn render_inline_to_html(inline: &[InlineSpan], out: &mut String) -> Result<(), 
     Ok(())
 }
 
-fn color_val_to_css(cv: &ColorVal) -> String {
+/// `ColorVal` → CSS 색상 문자열. Markdown 인라인 HTML 출력과 공유한다 (ADR-S5 F3-3).
+pub(crate) fn color_val_to_css(cv: &ColorVal) -> String {
     match cv {
         ColorVal::Named(name) => name.clone(),
         ColorVal::Hex(hex) => format!("#{}", hex),
@@ -269,5 +279,41 @@ mod tests {
         let html = HtmlRenderer.render(&doc).unwrap();
         assert!(html.contains("<table>"));
         assert!(html.contains("<td>A1</td>"));
+    }
+
+    #[test]
+    fn test_html_table_caption_inside_table() {
+        let rows = vec![pgml::ast::TableRow::new(vec![pgml::ast::TableCell::new(
+            make_inline("A1"),
+        )])];
+        let doc = make_doc(vec![Block::new(BlockType::Table {
+            name: Some("My Table".to_string()),
+            rows,
+        })]);
+        let html = HtmlRenderer.render(&doc).unwrap();
+        // Why: caption은 table의 첫 자식이어야 유효 (T5)
+        assert!(
+            html.contains("<table>\n<caption>My Table</caption>"),
+            "caption must be the first child of <table>: {html}"
+        );
+    }
+
+    #[test]
+    fn test_html_footnote_anchor_matches_reference() {
+        use pgml::lexer::SpanAttr;
+        let body = Block::new(BlockType::Paragraph {
+            inline: vec![InlineSpan::new("note").with_attrs(vec![SpanAttr::FootnoteRef(1)])],
+        });
+        let footnote = Block::new(BlockType::Footnote {
+            label: None,
+            children: vec![Block::new(BlockType::Paragraph {
+                inline: make_inline("the note"),
+            })],
+        });
+        let doc = make_doc(vec![body, footnote]);
+        let html = HtmlRenderer.render(&doc).unwrap();
+        // Why: 참조 앵커와 각주 앵커 id가 일치해야 클릭 시 이동 가능 (T6)
+        assert!(html.contains("href=\"#fn1\""), "reference anchor missing: {html}");
+        assert!(html.contains("id=\"fn1\""), "footnote anchor id missing: {html}");
     }
 }

@@ -11,15 +11,18 @@
 //! - List → `- ` (unordered) / `1. ` (ordered)
 //! - Table → GFM pipe table
 //! - HorizontalRule → `---`
-//! - Footnote → `[^label]`
+//! - Footnote → `[^n]: …` (문서 순번 n — 본문 참조와 1:1)
 //!
 //! 인라인 매핑:
 //! - Bold → `**text**`
 //! - Italic → `*text*`
 //! - Underline → `<u>text</u>` (HTML fallback)
 //! - Strikethrough → `~~text~~`
-//! - Color → 보존 불가 (preserve_unsupported=false면 주석 처리)
-//! - Highlight → 보존 불가 (preserve_unsupported=false면 주석 처리)
+//! - Color → `<span style="color: …">text</span>` (인라인 HTML)
+//! - Highlight → `<mark>text</mark>` (인라인 HTML)
+//!
+//! 이스케이프(최소 규칙, ADR-S5 F3-2): `*` `_` `` ` `` `[` `]` `<` `>` 는 항상,
+//! `#` 는 행두에서만, `|` 는 표 셀에서만 백슬래시로 이스케이프한다.
 
 use pgml::error::RenderError;
 use pgml::ast::{Block, BlockType, Document, InlineSpan};
@@ -29,25 +32,19 @@ use std::fmt::Write;
 
 /// AST → Markdown 문자열 변환기.
 ///
-/// # 플래그
-/// - `preserve_unsupported`: true면 Color/Highlight를 HTML fallback으로 유지,
-///   false면 `<!-- unsupported -->` 주석으로 대체한다.
-#[derive(Default)]
-pub struct MarkdownRenderer {
-    pub preserve_unsupported: bool,
-}
-
+/// Why: Color/Highlight 를 인라인 HTML 로 출력하므로 "미지원 속성" 플래그가 사라졌다 (ADR-S5 F3-3).
+#[derive(Default, Debug, Clone, Copy)]
+pub struct MarkdownRenderer;
 
 impl Renderer for MarkdownRenderer {
     type Output = String;
 
     fn render(&self, doc: &Document) -> Result<Self::Output, RenderError> {
         let mut md = String::new();
-        let mut block_idx = 0usize;
-        while block_idx < doc.blocks.len() {
-            let block = &doc.blocks[block_idx];
-            self.render_block_to_md(block, &mut md, &mut block_idx, &doc.blocks)?;
-            block_idx += 1;
+        // Why: 각주 정의 라벨을 문서 순번(1..n)으로 부여해 본문 `[^n]` 참조와 1:1 로 맞춘다 (F3-1).
+        let mut footnote_index: u32 = 0;
+        for block in &doc.blocks {
+            self.render_block_to_md(block, &mut md, &mut footnote_index)?;
         }
         Ok(md)
     }
@@ -58,8 +55,7 @@ impl MarkdownRenderer {
         &self,
         block: &Block,
         out: &mut String,
-        _idx: &mut usize,
-        _all_blocks: &[Block],
+        footnote_index: &mut u32,
     ) -> Result<(), RenderError> {
         match &block.kind {
             BlockType::Heading { level, inline } => {
@@ -85,7 +81,7 @@ impl MarkdownRenderer {
             BlockType::BlockQuote { children } => {
                 for child in children {
                     let mut child_md = String::new();
-                    self.render_block_to_md(child, &mut child_md, &mut 0, &[])?;
+                    self.render_block_to_md(child, &mut child_md, footnote_index)?;
                     for line in child_md.lines() {
                         writeln!(out, "> {}", line).unwrap();
                     }
@@ -119,10 +115,11 @@ impl MarkdownRenderer {
                 }
                 // GFM pipe table: 헤더 행 + 구분 행 + 데이터 행
                 // 첫 행을 헤더로 간주
+                // Why: 셀 안의 `|` 는 표 구조를 깨므로 셀 전용 이스케이프를 쓴다 (F3-2).
                 let header_cells: Vec<String> = rows[0]
                     .cells
                     .iter()
-                    .map(|c| self.render_inline_to_md(&c.inline).unwrap_or_default())
+                    .map(|c| self.render_inline_to_cell(&c.inline).unwrap_or_default())
                     .collect();
                 writeln!(out, "| {} |", header_cells.join(" | ")).unwrap();
                 writeln!(out, "|{}|", header_cells.iter().map(|_| " --- ").collect::<Vec<_>>().join("|")).unwrap();
@@ -131,7 +128,7 @@ impl MarkdownRenderer {
                     let cells: Vec<String> = row
                         .cells
                         .iter()
-                        .map(|c| self.render_inline_to_md(&c.inline).unwrap_or_default())
+                        .map(|c| self.render_inline_to_cell(&c.inline).unwrap_or_default())
                         .collect();
                     writeln!(out, "| {} |", cells.join(" | ")).unwrap();
                 }
@@ -140,9 +137,10 @@ impl MarkdownRenderer {
             BlockType::HorizontalRule => {
                 writeln!(out, "---\n").unwrap();
             }
-            BlockType::Footnote { label, children } => {
-                let label_text = label.as_deref().unwrap_or("note");
-                write!(out, "[^{}]: ", label_text).unwrap();
+            BlockType::Footnote { label: _, children } => {
+                // Why: 정의 라벨을 본문 참조와 같은 문서 순번으로 통일한다 (F3-1).
+                *footnote_index += 1;
+                write!(out, "[^{}]: ", footnote_index).unwrap();
                 for child in children {
                     if let BlockType::Paragraph { inline } = &child.kind {
                         write!(out, "{}", self.render_inline_to_md(inline)?).unwrap();
@@ -155,18 +153,31 @@ impl MarkdownRenderer {
     }
 
     fn render_inline_to_md(&self, inline: &[InlineSpan]) -> Result<String, RenderError> {
+        self.render_inline_ctx(inline, false)
+    }
+
+    /// 표 셀 전용 — 셀 안의 `|` 를 이스케이프해 GFM 파이프 표 구조를 보존한다 (F3-2).
+    fn render_inline_to_cell(&self, inline: &[InlineSpan]) -> Result<String, RenderError> {
+        self.render_inline_ctx(inline, true)
+    }
+
+    fn render_inline_ctx(
+        &self,
+        inline: &[InlineSpan],
+        in_table: bool,
+    ) -> Result<String, RenderError> {
         let mut out = String::new();
         for span in inline {
-            let text = &span.text;
+            // Why: 행두 `#` 만 헤더로 오인되므로 "라인 시작 여부"를 함께 판정한다 (F3-2).
+            let escaped = escape_markdown(&span.text, out.is_empty(), in_table);
             if span.attrs.is_empty() {
-                out.push_str(text);
+                out.push_str(&escaped);
                 continue;
             }
 
             // 단일 SpanAttr 기준으로 처리 (여러 attr이면 순차 적용)
             let mut pre = String::new();
             let mut post = String::new();
-            let mut has_unsupported = false;
 
             for attr in &span.attrs {
                 match attr {
@@ -177,11 +188,16 @@ impl MarkdownRenderer {
                         post.insert_str(0, "</u>");
                     }
                     SpanAttr::Strikethrough => { pre.push_str("~~"); post.insert_str(0, "~~"); }
+                    // Why: 존재하지 않는 Markdown 문법 대신 인라인 HTML 로 보존한다 (F3-3).
                     SpanAttr::Highlight => {
-                        has_unsupported = true;
+                        pre.push_str("<mark>");
+                        post.insert_str(0, "</mark>");
                     }
-                    SpanAttr::Color(_) => {
-                        has_unsupported = true;
+                    SpanAttr::Color(v) => {
+                        pre.push_str("<span style=\"color: ");
+                        pre.push_str(&crate::html_renderer::color_val_to_css(v));
+                        pre.push_str(";\">");
+                        post.insert_str(0, "</span>");
                     }
                     SpanAttr::FootnoteRef(idx) => {
                         write!(out, "[^{}]", idx).unwrap();
@@ -190,14 +206,33 @@ impl MarkdownRenderer {
                 }
             }
 
-            if has_unsupported && !self.preserve_unsupported {
-                write!(out, "{}<!-- unsupported: {} -->{}", pre, text, post).unwrap();
-            } else {
-                write!(out, "{}{}{}", pre, text, post).unwrap();
-            }
+            out.push_str(&pre);
+            out.push_str(&escaped);
+            out.push_str(&post);
         }
         Ok(out)
     }
+}
+
+/// Markdown 최소 이스케이프 규칙 (ADR-S5 F3-2).
+///
+/// `*` `_` `` ` `` `[` `]` `<` `>` 는 항상, `#` 는 행두에서만, `|` 는 표 셀에서만
+/// 백슬래시를 붙인다. 과잉 이스케이프로 가독성을 해치지 않도록 목록을 최소로 고정한다(R5).
+fn escape_markdown(text: &str, at_line_start: bool, in_table: bool) -> String {
+    let mut out = String::with_capacity(text.len());
+    for (idx, c) in text.chars().enumerate() {
+        let needs_escape = match c {
+            '*' | '_' | '`' | '[' | ']' | '<' | '>' => true,
+            '#' => at_line_start && idx == 0,
+            '|' => in_table,
+            _ => false,
+        };
+        if needs_escape {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -215,8 +250,7 @@ mod tests {
     }
 
     fn render_md(doc: &Document) -> String {
-        let renderer = MarkdownRenderer::default();
-        renderer.render(doc).expect("MD render should succeed")
+        MarkdownRenderer.render(doc).expect("MD render should succeed")
     }
 
     #[test]
@@ -274,7 +308,8 @@ mod tests {
     }
 
     #[test]
-    fn test_md_color_unsupported() {
+    fn test_md_color_renders_inline_html() {
+        // Why: F3-3 — 미지원 주석을 제거하고 인라인 HTML 로 보존한다.
         let inline = vec![
             InlineSpan::new("Red").with_attrs(vec![SpanAttr::Color(
                 pgml::lexer::ColorVal::Named("red".to_string()),
@@ -282,9 +317,91 @@ mod tests {
         ];
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let md = render_md(&doc);
-        // 기본값 preserve_unsupported=false → 주석 처리
-        assert!(md.contains("<!-- unsupported:"));
-        assert!(md.contains("Red"));
+        assert!(
+            md.contains("<span style=\"color: red;\">Red</span>"),
+            "Color 는 span style 로 출력되어야 한다: {md}"
+        );
+        assert!(
+            !md.contains("<!-- unsupported"),
+            "미지원 주석은 제거되어야 한다: {md}"
+        );
+    }
+
+    #[test]
+    fn test_md_highlight_renders_mark() {
+        let inline = vec![InlineSpan::new("HL").with_attrs(vec![SpanAttr::Highlight])];
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
+        let md = render_md(&doc);
+        assert!(md.contains("<mark>HL</mark>"), "Highlight 는 mark 로 출력: {md}");
+    }
+
+    #[test]
+    fn test_md_footnote_definition_matches_reference_label() {
+        // Why: F3-1 — 정의 라벨과 본문 참조가 같은 순번(1..n)이어야 한다.
+        let body = vec![
+            InlineSpan::new("본문"),
+            InlineSpan::new("각주").with_attrs(vec![SpanAttr::FootnoteRef(1)]),
+        ];
+        let doc = make_doc(vec![
+            Block::new(BlockType::Paragraph { inline: body }),
+            Block::new(BlockType::Footnote {
+                label: Some("custom-label".to_string()),
+                children: vec![Block::new(BlockType::Paragraph {
+                    inline: make_inline("각주 내용"),
+                })],
+            }),
+        ]);
+        let md = render_md(&doc);
+        assert!(md.contains("[^1]"), "본문 참조 라벨 누락: {md}");
+        assert!(
+            md.contains("[^1]: 각주 내용"),
+            "정의 라벨이 순번으로 통일되어야 한다: {md}"
+        );
+        assert!(
+            !md.contains("custom-label"),
+            "원본 label 을 그대로 쓰면 참조와 불일치한다: {md}"
+        );
+    }
+
+    #[test]
+    fn test_md_table_pipe_in_cell_is_escaped() {
+        let rows = vec![
+            pgml::ast::TableRow::new(vec![
+                pgml::ast::TableCell::new(make_inline("a|b")),
+                pgml::ast::TableCell::new(make_inline("c")),
+            ]),
+            pgml::ast::TableRow::new(vec![
+                pgml::ast::TableCell::new(make_inline("1")),
+                pgml::ast::TableCell::new(make_inline("2")),
+            ]),
+        ];
+        let doc = make_doc(vec![Block::new(BlockType::Table { name: None, rows })]);
+        let md = render_md(&doc);
+        assert!(
+            md.contains("a\\|b"),
+            "표 셀 파이프는 이스케이프되어야 한다: {md}"
+        );
+    }
+
+    #[test]
+    fn test_md_inline_special_characters_are_escaped() {
+        // Why: F3-2 최소 규칙 — `*` `_` `[` `]` `<` `>` 및 행두 `#`.
+        let inline = vec![InlineSpan::new("*not bold* _x_ [y] <t>"), InlineSpan::new("# tail")];
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
+        let md = render_md(&doc);
+        assert!(md.contains("\\*not bold\\*"), "`*` 이스케이프 누락: {md}");
+        assert!(md.contains("\\_x\\_"), "`_` 이스케이프 누락: {md}");
+        assert!(md.contains("\\[y\\]"), "`[]` 이스케이프 누락: {md}");
+        assert!(md.contains("\\<t\\>"), "`<>` 이스케이프 누락: {md}");
+    }
+
+    #[test]
+    fn test_md_leading_hash_is_escaped_only_at_line_start() {
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph {
+            inline: vec![InlineSpan::new("#제목 아님")],
+        })]);
+        let md = render_md(&doc);
+        assert!(md.contains("\\#제목 아님"), "행두 # 은 이스케이프: {md}");
     }
 
     #[test]
