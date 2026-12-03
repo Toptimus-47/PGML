@@ -1,8 +1,66 @@
-#[derive(Debug, Clone, Default)]
+use pgml::serialize::{serialize_table, DelimiterKind, SerializeError, TableNotation, TableTag};
+
+/// 코어 직렬화 오류 → 사용자향 한국어 문구.
+/// Why: 오류 타입은 코어가, 표시 문구는 표면이 책임진다 (ADR-S7 §2.1 오류 계약).
+fn serialize_error_message(err: SerializeError) -> String {
+    match err {
+        SerializeError::CellContainsDelimiter { row, col, kind } => match kind {
+            DelimiterKind::Tab => format!(
+                "표 {}행 {}열 셀에 탭(열 구분자)이 포함되어 저장할 수 없습니다.",
+                row + 1,
+                col + 1
+            ),
+            DelimiterKind::FourSpaces => format!(
+                "표 {}행 {}열 셀에 연속 공백 4개(열 구분자)가 포함되어 저장할 수 없습니다.",
+                row + 1,
+                col + 1
+            ),
+        },
+    }
+}
+
+/// 표 종료 태그 별칭(`[/TBL]`, `[/TL]`, `[/TB]`)을 인식한다.
+/// Why: 별칭 판정이 multiple 위치에 중복되면 규칙이 어긋난다 → 단일 술어로 통일 (WS2-a, G4).
+pub fn is_table_close_tag(line: &str) -> bool {
+    let t = line.trim().to_uppercase();
+    t.starts_with("[/TBL]") || t.starts_with("[/TL]") || t.starts_with("[/TB]")
+}
+
+/// `start`부터 스캔해 표 종료 태그 라인의 인덱스를 반환한다. 못 찾으면 `None`.
+/// Why: 삭제/직렬화가 동일한 경계 판정을 공유하도록 단일 함수로 추출 (WS2-a).
+pub fn find_table_end(raw_lines: &[String], start: usize) -> Option<usize> {
+    if start >= raw_lines.len() {
+        return None;
+    }
+    raw_lines
+        .iter()
+        .enumerate()
+        .skip(start)
+        .find(|(_, line)| is_table_close_tag(line))
+        .map(|(i, _)| i)
+}
+
+#[derive(Debug, Clone)]
 pub struct TableEditViewModel {
     pub line_idx: usize,
     pub title: String,
     pub rows: Vec<Vec<String>>,
+    /// 원본 여는 태그 별칭(`TBL`/`TL`/`TB`). 직렬화 시 사용자 표기를 보존한다 (D1, G4).
+    pub tag: String,
+    /// 제목 구분자(`(` / `:` / `;`). 제목이 없으면 `None`.
+    pub title_delim: Option<char>,
+}
+
+impl Default for TableEditViewModel {
+    fn default() -> Self {
+        Self {
+            line_idx: 0,
+            title: String::new(),
+            rows: Vec::new(),
+            tag: "TBL".to_string(),
+            title_delim: None,
+        }
+    }
 }
 
 impl TableEditViewModel {
@@ -14,27 +72,30 @@ impl TableEditViewModel {
 
         let start_line = &raw_lines[line_idx];
         let upper_start = start_line.trim().to_uppercase();
-        if !upper_start.starts_with("[TBL") && !upper_start.starts_with("[TL") && !upper_start.starts_with("[TB") {
-            return None;
-        }
+        // Why: 별칭 판정 규칙은 코어와 단일 구현을 공유한다 (ADR-S7 §2.2 — 규칙 이원화 금지).
+        let tag = TableTag::from_open_tag(start_line)?.as_str().to_string();
 
         // 타이틀 추출: [TBL(Title)], [TL(Title)], [TB(Title)] 등
         // 또는 [TBL:Title], [TBL;Title] 형식
         let mut title = String::new();
+        let mut title_delim: Option<char> = None;
         // 1) () 괄호 형식 (최우선)
         if upper_start.contains('(') && upper_start.contains(')')
             && let Some(start_pos) = start_line.find('(')
                 && let Some(end_pos) = start_line.find(')')
                     && start_pos < end_pos {
                         title = start_line[start_pos + 1..end_pos].to_string();
+                        title_delim = Some('(');
                     }
         // 2) : 콜론 형식
         else if let Some(col_idx) = start_line.find(':') {
             title = start_line[col_idx + 1..].trim_end_matches(']').trim().to_string();
+            title_delim = Some(':');
         }
         // 3) ; 세미콜론 형식
         else if let Some(semi_idx) = start_line.find(';') {
             title = start_line[semi_idx + 1..].trim_end_matches(']').trim().to_string();
+            title_delim = Some(';');
         }
 
         let mut rows = Vec::new();
@@ -42,8 +103,7 @@ impl TableEditViewModel {
 
         while current_idx < raw_lines.len() {
             let line = &raw_lines[current_idx];
-            let trimmed_upper = line.trim().to_uppercase();
-            if trimmed_upper.starts_with("[/TBL]") || trimmed_upper.starts_with("[/TL]") || trimmed_upper.starts_with("[/TB]") {
+            if is_table_close_tag(line) {
                 break;
             }
 
@@ -72,58 +132,50 @@ impl TableEditViewModel {
             line_idx,
             title,
             rows,
+            tag,
+            title_delim,
         })
     }
 
-    /// 현재 뷰모델의 상태를 PGML 마크업 줄 목록으로 직렬화합니다.
-    pub fn to_pgml_markup(&self) -> Vec<String> {
-        let mut markup = Vec::new();
-        if self.title.trim().is_empty() {
-            markup.push("[TBL]".to_string());
-        } else {
-            markup.push(format!("[TBL({})]", self.title));
-        }
+    /// 표기 보존 정보를 코어 타입으로 변환한다.
+    /// Why: 뷰모델의 `tag` 는 화면·테스트 편의를 위한 문자열이며, 직렬화 계약은 코어 타입이 정본이다.
+    fn notation(&self) -> TableNotation {
+        let tag = match self.tag.trim().to_uppercase().as_str() {
+            "TL" => TableTag::Tl,
+            "TB" => TableTag::Tb,
+            _ => TableTag::Tbl,
+        };
+        TableNotation::new(tag, self.title_delim)
+    }
 
-        for row in &self.rows {
-            // Escape tab characters inside cell content to prevent PGML structure corruption.
-            // Each cell's internal \t is replaced with 4 spaces before joining with \t separators.
-            let escaped: Vec<String> = row.iter().map(|c| c.replace('\t', "    ")).collect();
-            let joined = escaped.join("\t");
-            if joined.is_empty() {
-                // 빈 문자열이면 행이 유실됨. 공백으로 대체하여 유지
-                markup.push(" ".to_string());
-            } else {
-                markup.push(joined);
-            }
-        }
-
-        markup.push("[/TBL]".to_string());
-        markup
+    /// 뷰모델을 PGML 마크업 줄 목록으로 직렬화한다.
+    ///
+    /// 규칙 본체(별칭·구분자·이스케이프·탭 조인·구분자 오류)는 코어
+    /// [`pgml::serialize::table::serialize_table`] 이 정본이며, 여기서는 **문구 변환만** 한다
+    /// (ADR-S7 §2.2-2 — 규칙 중복 구현 금지).
+    pub fn try_to_pgml_markup(&self) -> Result<Vec<String>, String> {
+        serialize_table(&self.notation(), &self.title, &self.rows)
+            .map_err(serialize_error_message)
     }
 
     /// raw_lines 원본 텍스트에 현재 뷰모델의 수정 내역을 적용합니다.
-    pub fn apply_to_raw_lines(&self, raw_lines: &mut Vec<String>) -> usize {
+    /// 직렬화가 실패하면 raw_lines를 변경하지 않고 오류를 반환한다(원본 보존).
+    pub fn apply_to_raw_lines(&self, raw_lines: &mut Vec<String>) -> Result<usize, String> {
         if self.line_idx >= raw_lines.len() {
-            return 0;
+            return Ok(0);
         }
 
-        // 기존 표의 끝 위치 [/TBL], [/TL], [/TB] 찾기
-        let mut end_idx = self.line_idx;
-        for i in self.line_idx..raw_lines.len() {
-            let trimmed_upper = raw_lines[i].trim().to_uppercase();
-            if trimmed_upper.starts_with("[/TBL]") || trimmed_upper.starts_with("[/TL]") || trimmed_upper.starts_with("[/TB]") {
-                end_idx = i;
-                break;
-            }
-        }
+        // 기존 표의 끝 위치를 공용 판정 함수로 찾는다 ([/TBL]/[/TL]/[/TB]).
+        let end_idx = find_table_end(raw_lines, self.line_idx).unwrap_or(self.line_idx);
 
-        let new_markup = self.to_pgml_markup();
+        // Why: 검증 실패 시 splice 이전에 반환 → 원본 표를 손상시키지 않는다 (D5).
+        let new_markup = self.try_to_pgml_markup()?;
         let new_len = new_markup.len();
-        
+
         // 기존 표 라인 범위를 새 마크업으로 교체
         raw_lines.splice(self.line_idx..=end_idx, new_markup);
-        
-        new_len
+
+        Ok(new_len)
     }
 
     /// 셀을 편집합니다.
@@ -178,5 +230,143 @@ impl TableEditViewModel {
                 row.remove(col_idx);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_is_table_close_tag_aliases() {
+        // 세 별칭 모두 인식 (G4).
+        assert!(is_table_close_tag("[/TBL]"));
+        assert!(is_table_close_tag("[/TL]"));
+        assert!(is_table_close_tag("[/TB]"));
+        assert!(is_table_close_tag("  [/tl]  "));
+        // 일반 텍스트/여는 태그는 아님.
+        assert!(!is_table_close_tag("[TBL]"));
+        assert!(!is_table_close_tag("[/TC]"));
+        assert!(!is_table_close_tag("plain"));
+    }
+
+    #[test]
+    fn test_find_table_end_three_aliases() {
+        // Why: 별칭 표를 삭제할 때 올바른 종료 라인을 찾아야 1줄만 지우는 버그가 사라진다 (WS2-a).
+        for close in ["[/TBL]", "[/TL]", "[/TB]"] {
+            let lines = vec![
+                "before".to_string(),
+                "[TL(T)]".to_string(),
+                "A\tB".to_string(),
+                close.to_string(),
+                "after".to_string(),
+            ];
+            assert_eq!(find_table_end(&lines, 1), Some(3), "close={}", close);
+        }
+    }
+
+    #[test]
+    fn test_find_table_end_not_found_returns_none() {
+        // 닫는 태그가 없으면 None → 호출부가 삭제를 중단한다.
+        let lines = vec!["[TBL]".to_string(), "A\tB".to_string()];
+        assert_eq!(find_table_end(&lines, 0), None);
+    }
+
+    #[test]
+    fn test_from_raw_lines_colon_semicolon() {
+        // ':' 구분자 형식
+        let colon = vec![
+            "[TL:표제목]".to_string(),
+            "A\tB".to_string(),
+            "[/TL]".to_string(),
+        ];
+        let model = TableEditViewModel::from_raw_lines(&colon, 0).expect("colon form should parse");
+        assert_eq!(model.title, "표제목");
+        assert_eq!(model.rows.len(), 1);
+
+        // ';' 구분자 형식
+        let semicolon = vec![
+            "[TBL;세미제목]".to_string(),
+            "X\tY".to_string(),
+            "[/TBL]".to_string(),
+        ];
+        let model2 =
+            TableEditViewModel::from_raw_lines(&semicolon, 0).expect("semicolon form should parse");
+        assert_eq!(model2.title, "세미제목");
+        assert_eq!(model2.rows.len(), 1);
+    }
+
+    #[test]
+    fn test_serialize_preserves_alias_and_delimiter() {
+        // Why: 표를 편집만 해도 [TL]이 [TBL]로 재작성되면 사용자 자산이 무단 변형된다 (D1).
+        let lines = vec![
+            "[TL(표 제목)]".to_string(),
+            "A\tB".to_string(),
+            "[/TL]".to_string(),
+        ];
+        let model = TableEditViewModel::from_raw_lines(&lines, 0).unwrap();
+        assert_eq!(model.tag, "TL");
+        let out = model.try_to_pgml_markup().unwrap();
+        assert_eq!(out[0], "[TL(표 제목)]");
+        assert_eq!(out[1], "A\tB");
+        assert_eq!(out[2], "[/TL]");
+
+        // ':' 구분자도 보존
+        let colon = vec!["[TB:제목]".to_string(), "X\tY".to_string(), "[/TB]".to_string()];
+        let m2 = TableEditViewModel::from_raw_lines(&colon, 0).unwrap();
+        let out2 = m2.try_to_pgml_markup().unwrap();
+        assert_eq!(out2[0], "[TB:제목]");
+        assert_eq!(out2[2], "[/TB]");
+    }
+
+    #[test]
+    fn test_serialize_escapes_bracket_and_backtick() {
+        // 대괄호는 백틱 이스케이프로 보호, 백틱은 이중 백틱 (G10).
+        let model = TableEditViewModel {
+            line_idx: 0,
+            title: String::new(),
+            rows: vec![vec!["a[b".to_string(), "c`d".to_string()]],
+            tag: "TBL".to_string(),
+            title_delim: None,
+        };
+        let out = model.try_to_pgml_markup().unwrap();
+        assert_eq!(out[1], "a`[b\tc``d");
+    }
+
+    #[test]
+    fn test_serialize_rejects_separator_in_cell() {
+        // Why: 셀 안의 탭은 열 구분자와 충돌 → 무음 변형 대신 오류로 표면화 (D5).
+        let tab_model = TableEditViewModel {
+            rows: vec![vec!["a\tb".to_string()]],
+            tag: "TBL".to_string(),
+            ..Default::default()
+        };
+        assert!(tab_model.try_to_pgml_markup().is_err());
+
+        let space_model = TableEditViewModel {
+            rows: vec![vec!["a    b".to_string()]],
+            tag: "TBL".to_string(),
+            ..Default::default()
+        };
+        assert!(space_model.try_to_pgml_markup().is_err());
+    }
+
+    #[test]
+    fn test_apply_to_raw_lines_preserves_original_on_error() {
+        // 직렬화 실패 시 raw_lines는 그대로여야 한다(원본 보존).
+        let mut lines = vec![
+            "[TBL]".to_string(),
+            "A\tB".to_string(),
+            "[/TBL]".to_string(),
+        ];
+        let before = lines.clone();
+        let model = TableEditViewModel {
+            line_idx: 0,
+            rows: vec![vec!["x\ty".to_string()]],
+            tag: "TBL".to_string(),
+            ..Default::default()
+        };
+        assert!(model.apply_to_raw_lines(&mut lines).is_err());
+        assert_eq!(lines, before);
     }
 }
