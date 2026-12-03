@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { TextEdit } from "std-widgets.slint";
-import { SpanData, TableRow } from "types.slint";
+import { RecentItem, SpanData, Strings, TableRow, WrappedRow } from "types.slint";
 import { PGMLTable } from "components/table.slint";
 
 export struct LineData {
@@ -8,6 +8,8 @@ export struct LineData {
     clean-text:      string,
     rich-text:       string,
     spans:           [SpanData],
+    // Why: 사전 계산 래핑 결과(시각 행 배열) — ADR-S5 D2=A. spans 는 논리 라인 원본으로 유지한다.
+    wrapped-rows:    [WrappedRow],
     header-level:    int,
     is-special:      bool,
     is-comment:      bool,
@@ -20,6 +22,8 @@ export struct LineData {
     is-ordered-list: bool,
     ordered-list-index: int,
     is-blockquote: bool,
+    // 중첩 깊이(0 = 최상위 센티널). 좌측 오프셋 = indent-level × INDENT_STEP (ADR-S6 §2.2-4).
+    indent-level:    int,
     table-title:     string,
     table-rows:      [TableRow],
     code-content:    string,
@@ -49,41 +53,83 @@ component PGMLCodeBlock inherits Rectangle {
     }
 }
 
-// ─── 리치 텍스트 라인 컴포넌트 ────────────────────────────────────────────────
-component PGMLRichLine inherits HorizontalLayout {
-    in property <[SpanData]> spans;
+// ─── 단일 span 렌더 ──────────────────────────────────────────────────────────
+// Why: 하이라이트 뒤판·각주 상단첨자·밑줄/취소선을 요소 단위로 그려야 하므로 span 을 독립
+//      컴포넌트로 분리한다. 본문/목록/인용문/헤더가 같은 규칙을 공유한다 (F4).
+component PGMLSpanRun inherits Rectangle {
+    in property <SpanData> run;
     in property <int> header-level;
+
+    // Why: 각주 마커 폭을 레이아웃 폭에 포함해야 다음 span 과 겹치지 않는다 (S5-5).
+    preferred-width: span-text.preferred-width + (run.footnote > 0 ? 16px : 0px);
+    preferred-height: span-text.preferred-height;
+    clip: false;
+
+    // Why: [HL] 강조는 텍스트 배경이므로 span 폭·높이에 맞춘 뒤판을 먼저 그린다 (S5-4).
+    if run.highlight : Rectangle {
+        width: span-text.preferred-width;
+        height: span-text.preferred-height;
+        background: Theme.highlight-surface;
+        border-radius: 2px;
+    }
+
+    span-text := Text {
+        text: run.text;
+        font-family: Theme.font-family-body;
+        font-size: header-level == 1 ? Theme.font-size-h1 :
+                   header-level == 2 ? Theme.font-size-h2 :
+                   header-level == 3 ? Theme.font-size-h3 : Theme.font-size-body;
+        font-weight: run.bold || header-level > 0 ? 700 : 400;
+        font-italic: run.italic;
+        color: run.has-color ? run.color : Theme.on-surface;
+    }
+
+    // Why: Slint 에 상단첨자 속성이 없어 작은 폰트 + 음수 y 오프셋으로 근사한다 (S5-5).
+    if run.footnote > 0 : Text {
+        x: span-text.preferred-width;
+        y: -2px;
+        text: "[" + run.footnote + "]";
+        font-family: Theme.font-family-body;
+        font-size: Theme.font-size-footnote;
+        color: Theme.primary;
+        vertical-alignment: top;
+    }
+
+    if run.underline : Rectangle {
+        y: span-text.preferred-height - 2px;
+        width: span-text.preferred-width;
+        height: 1px;
+        background: run.has-color ? run.color : Theme.on-surface;
+    }
+
+    if run.strikethrough : Rectangle {
+        y: span-text.preferred-height / 2;
+        width: span-text.preferred-width;
+        height: 1px;
+        background: run.has-color ? run.color : Theme.on-surface;
+    }
+}
+
+// ─── 리치 텍스트 라인 (사전 계산 래핑) ───────────────────────────────────────
+// Why: HorizontalLayout 에 wrap 을 걸면 컴파일 오류가 나고, 단일 Text 로 병합하면 혼합 서식이
+//      유실된다. 따라서 행 분할은 Rust(wrap.rs)가 계산하고 Slint 는 행마다 배치만 한다 (ADR-S5 D2=A).
+component PGMLWrappedRichLine inherits VerticalLayout {
+    in property <[WrappedRow]> rows;
+    in property <int> header-level;
+    // Why: 중첩 문단·헤더도 깊이만큼 좌측을 비워야 목록/인용과 시각 기준선이 맞는다 (ADR-S6F §3.1-3).
+    in property <int> indent-level: 0;
     spacing: 0;
     alignment: start;
+    // 레이아웃 padding 은 내부 가용 폭을 자동으로 줄여 래핑 폭과 일치한다.
+    padding-left: root.indent-level * Theme.indent-step;
 
-    for span in spans : Rectangle {
-        preferred-width: span-text.preferred-width;
-        preferred-height: span-text.preferred-height;
-        clip: false;
+    for row in rows : HorizontalLayout {
+        spacing: 0;
+        alignment: start;
 
-        span-text := Text {
-            text: span.text;
-            font-family: Theme.font-family-body;
-            font-size: header-level == 1 ? Theme.font-size-h1 :
-                       header-level == 2 ? Theme.font-size-h2 :
-                       header-level == 3 ? Theme.font-size-h3 : Theme.font-size-body;
-            font-weight: span.bold || header-level > 0 ? 700 : 400;
-            font-italic: span.italic;
-            color: span.has-color ? span.color : Theme.on-surface;
-        }
-
-        if span.underline : Rectangle {
-            y: span-text.preferred-height - 2px;
-            width: span-text.preferred-width;
-            height: 1px;
-            background: span.has-color ? span.color : Theme.on-surface;
-        }
-
-        if span.strikethrough : Rectangle {
-            y: span-text.preferred-height / 2;
-            width: span-text.preferred-width;
-            height: 1px;
-            background: span.has-color ? span.color : Theme.on-surface;
+        for span in row.spans : PGMLSpanRun {
+            run: span;
+            header-level: root.header-level;
         }
     }
 }
@@ -91,15 +137,19 @@ component PGMLRichLine inherits HorizontalLayout {
 // Preview wrapper for list markers and blockquote emphasis around rich spans.
 component PGMLBlockQuote inherits Rectangle {
     in property <[SpanData]> spans;
+    in property <[WrappedRow]> rows;
     in property <int> header-level;
+    in property <int> indent-level: 0;
 
     background: Theme.primary.with-alpha(0.04);
     border-radius: Theme.radius-sm;
     preferred-height: content.preferred-height;
     HorizontalLayout {
         spacing: Theme.space-sm;
+        // Why: 인용문 자식은 한 단계 깊게 렌더되므로 깊이만큼 좌측을 비운다 (ADR-S6 §2.2-4).
+        padding-left: root.indent-level * Theme.indent-step;
         Rectangle { width: 4px; background: Theme.primary; border-radius: 2px; }
-        content := PGMLRichLine { spans: root.spans; header-level: root.header-level; horizontal-stretch: 1; }
+        content := PGMLWrappedRichLine { rows: root.rows; header-level: root.header-level; horizontal-stretch: 1; }
     }
 }
 
@@ -107,13 +157,16 @@ component PGMLBlockQuote inherits Rectangle {
 component PGMLListLine inherits Rectangle {
     in property <string> marker;
     in property <[SpanData]> spans;
+    in property <[WrappedRow]> rows;
     in property <int> header-level;
     in property <string> clean-text;
+    in property <int> indent-level: 0;
 
     preferred-height: content-area.preferred-height;
 
+    // Why: 깊이 1단계당 INDENT_STEP 만큼 표식과 본문을 함께 민다(텍스트 자체는 무변형, ADR-004 G7).
     marker-text := Text {
-        x: 0px;
+        x: root.indent-level * Theme.indent-step;
         width: 14px;
         text: root.marker;
         font-family: Theme.font-family-body;
@@ -123,11 +176,12 @@ component PGMLListLine inherits Rectangle {
     }
 
     content-area := VerticalLayout {
-        x: 18px;
-        width: parent.width - 18px;
+        x: 18px + root.indent-level * Theme.indent-step;
+        width: parent.width - 18px - root.indent-level * Theme.indent-step;
 
-        if root.spans.length > 0 : PGMLRichLine {
-            spans: root.spans;
+        // Why: spans 길이를 빈-항목 판정 기준으로 유지한다(기존 동작 보존) — 실제 렌더는 rows 를 쓴다.
+        if root.spans.length > 0 : PGMLWrappedRichLine {
+            rows: root.rows;
             header-level: root.header-level;
         }
         if root.spans.length == 0 : Text {
@@ -149,10 +203,11 @@ component PGMLHRule inherits Rectangle {
     vertical-stretch: 0;
 }
 
-// Removed PGMLRichLine as it causes compilation errors with wrap in HorizontalLayout.
+// 래핑은 Rust 사전 계산(wrap.rs)이 담당한다 — HorizontalLayout 에 wrap 을 직접 걸면 컴파일 오류.
 // ─── Placeholder 컴포넌트 (고속 스크롤용) ──────────────────────────────────
 component PGMLPlaceholder inherits Rectangle {
-    in property <string> text-content: "Loading...";
+    // i18n:S8 — 기본 문구는 호출부가 로케일 문자열로 주입한다(하드코딩 금지).
+    in property <string> text-content: "";
     
     background: Theme.surface-container-low;
     border-radius: Theme.radius-md;
@@ -200,8 +255,95 @@ component IconButton inherits Rectangle {
     }
 }
 
+// ─── 검색 바 (Sprint 4 S4-6 / 결정 기록 D8=A, D9=A) ──────────────────────────
+// 검색 대상은 원문(raw_lines)이며, 강조는 1차적으로 선택 오프셋 이동만 수행한다(D9=A).
+component SearchBar inherits Rectangle {
+    // i18n:S8 — 툴팁은 표면 라벨 묶음에서 온다 (S8-4).
+    in property <Strings> strings;
+    in-out property <string> query-text: "";
+    in-out property <string> replace-text: "";
+
+    callback next-requested(string);
+    callback replace-requested(string, string);
+    callback replace-all-requested(string, string);
+    callback closed;
+
+    height: 40px;
+    background: Theme.surface-container-low;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+
+    HorizontalLayout {
+        padding-left: Theme.space-sm;
+        padding-right: Theme.space-sm;
+        spacing: Theme.space-sm;
+        alignment: center;
+
+        Rectangle {
+            horizontal-stretch: 2;
+            height: 28px;
+            background: Theme.surface;
+            border-radius: Theme.radius-sm;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+
+            TextInput {
+                x: 6px;
+                width: parent.width - 12px;
+                height: parent.height;
+                text <=> root.query-text;
+                font-size: Theme.font-size-body;
+                color: Theme.on-surface;
+                vertical-alignment: center;
+                accepted => { root.next-requested(root.query-text); }
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        root.closed();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 2;
+            height: 28px;
+            background: Theme.surface;
+            border-radius: Theme.radius-sm;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+
+            TextInput {
+                x: 6px;
+                width: parent.width - 12px;
+                height: parent.height;
+                text <=> root.replace-text;
+                font-size: Theme.font-size-body;
+                color: Theme.on-surface;
+                vertical-alignment: center;
+                accepted => { root.replace-requested(root.query-text, root.replace-text); }
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        root.closed();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+        }
+
+        IconButton { icon: "▶"; tooltip-text: root.strings.search-find-next; clicked => { root.next-requested(root.query-text); } }
+        IconButton { icon: "⤳"; tooltip-text: root.strings.search-replace; clicked => { root.replace-requested(root.query-text, root.replace-text); } }
+        IconButton { icon: "≫"; tooltip-text: root.strings.search-replace-all; clicked => { root.replace-all-requested(root.query-text, root.replace-text); } }
+        IconButton { icon: "✕"; tooltip-text: root.strings.search-close; clicked => { root.closed(); } }
+    }
+}
+
 // ─── 상단 툴바 ────────────────────────────────────────────────────────────────
 component TopBar inherits Rectangle {
+    // i18n:S8 — 툴팁·Save 라벨은 표면 라벨 묶음에서 온다 (S8-4).
+    in property <Strings> strings;
     in property <string> file-name: "document.pgml";
 
     callback menu-clicked;
@@ -209,7 +351,6 @@ component TopBar inherits Rectangle {
     callback bold-clicked;
     callback italic-clicked;
     callback underline-clicked;
-    callback link-clicked;
     callback array-clicked;
 
     height: Theme.toolbar-height;
@@ -279,11 +420,11 @@ component TopBar inherits Rectangle {
 
                 Rectangle { width: 1px; height: 24px; background: Theme.outline-variant; }
 
-                IconButton { icon: "𝐁"; tooltip-text: "Bold"; clicked => { root.bold-clicked(); } }
-                IconButton { icon: "𝘐"; tooltip-text: "Italic"; clicked => { root.italic-clicked(); } }
-                IconButton { icon: "Ｕ"; tooltip-text: "Underline"; clicked => { root.underline-clicked(); } }
-                IconButton { icon: "🔗"; tooltip-text: "Link"; clicked => { root.link-clicked(); } }
-                IconButton { icon: "[]"; tooltip-text: "Array"; clicked => { root.array-clicked(); } }
+                IconButton { icon: "𝐁"; tooltip-text: root.strings.toolbar-bold; clicked => { root.bold-clicked(); } }
+                IconButton { icon: "𝘐"; tooltip-text: root.strings.toolbar-italic; clicked => { root.italic-clicked(); } }
+                IconButton { icon: "Ｕ"; tooltip-text: root.strings.toolbar-underline; clicked => { root.underline-clicked(); } }
+                // 링크(Link) 버튼 제거 — PGML 명세에 링크 문법 없음 (Sprint 1 T7)
+                IconButton { icon: "[]"; tooltip-text: root.strings.toolbar-array; clicked => { root.array-clicked(); } }
 
                 // Save 버튼
                 Rectangle {
@@ -298,7 +439,7 @@ component TopBar inherits Rectangle {
                         spacing: Theme.space-xs;
                         Text { text: "☁"; font-size: 14px; color: save-touch.has-hover ? Theme.on-primary : Theme.on-primary-container; vertical-alignment: center; }
                         Text {
-                            text: "Save";
+                            text: root.strings.topbar-save;
                             font-size: Theme.font-size-label;
                             font-weight: 600;
                             color: save-touch.has-hover ? Theme.on-primary : Theme.on-primary-container;
@@ -352,12 +493,63 @@ component NavItem inherits Rectangle {
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
+// ─── 사이드바 최근 문서 행 (S8-1) ────────────────────────────────────────────
+component RecentRow inherits Rectangle {
+    in property <string> file-name;
+    in property <string> path;
+    callback clicked;
+
+    height: 40px;
+    border-radius: Theme.radius-sm;
+    background: touch.has-hover ? Theme.surface-container-highest.with-alpha(0.5) : transparent;
+
+    VerticalLayout {
+        padding-left: Theme.space-sm;
+        padding-right: Theme.space-sm;
+        alignment: center;
+        spacing: 0px;
+
+        Text {
+            text: root.file-name;
+            font-size: Theme.font-size-body;
+            color: Theme.on-surface;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        // Why 전체 경로를 둘째 줄에 둔다 — 같은 이름의 파일을 구분할 유일한 단서다.
+        Text {
+            text: root.path;
+            font-size: 11px;
+            color: Theme.on-surface-variant;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
 // ─── 사이드바 ─────────────────────────────────────────────────────────────────
 component Sidebar inherits Rectangle {
     in-out property <int> active-item: 1; // 0=Explorer,1=Recent,2=Guide,3=Settings,4=Cloud
     in property <bool> is-open: true;
+    // 표면 라벨 — Rust 가 로케일 카탈로그로 채운다 (S8-3, `D-S8-2=A`).
+    in property <Strings> strings;
+    // 최근 문서 목록 — Rust 파생 뷰 (S8-1).
+    in property <[RecentItem]> recent-items: [];
+    // Explorer 패널용 현재 문서 정보 — Rust 가 배포한다 (S8-2).
+    // Why 파일명도 받는가: 표시명의 정본은 Rust(`file-name`)이고 Sidebar 는 사본만 그린다.
+    in property <string> file-name: "";
+    in property <string> document-path-text: "";
+    in property <int>    document-line-count: 0;
+    in property <bool>   document-dirty: false;
     callback close-requested;
     callback settings-opened;
+    // Explorer 의 "다른 파일 열기" — 기존 open-requested 로 승격(S8-2). 콜백 신설 금지.
+    callback open-file-requested;
+    // Why 인덱스만 넘기는가: 목록 정본은 Rust(`RecentStore`)다 — UI 가 경로를 들고 있으면
+    // 목록이 갱신된 뒤 stale 경로로 열 수 있다 (S8-1).
+    callback recent-activated(int);
 
     width: root.is-open ? Theme.sidebar-width : 0px;
     visible: root.is-open;
@@ -377,7 +569,7 @@ component Sidebar inherits Rectangle {
             padding-bottom: Theme.space-md;
             alignment: space-between;
             Text {
-                text: "WORKSPACE";
+                text: root.strings.workspace;
                 font-size: Theme.font-size-label;
                 letter-spacing: 2px;
                 color: Theme.on-surface-variant;
@@ -398,9 +590,215 @@ component Sidebar inherits Rectangle {
             padding-right: Theme.space-sm;
             spacing: Theme.space-xs;
 
-            NavItem { icon: "📁"; label: "Explorer";         active: root.active-item == 0; clicked => { root.active-item = 0; } }
-            NavItem { icon: "🕐"; label: "Recent Documents"; active: root.active-item == 1; clicked => { root.active-item = 1; } }
-            NavItem { icon: "📖"; label: "PGML Guide";       active: root.active-item == 2; clicked => { root.active-item = 2; } }
+            NavItem { icon: "📁"; label: root.strings.explorer; active: root.active-item == 0; clicked => { root.active-item = 0; } }
+            NavItem { icon: "🕐"; label: root.strings.recent;   active: root.active-item == 1; clicked => { root.active-item = 1; } }
+            NavItem { icon: "📖"; label: root.strings.guide;    active: root.active-item == 2; clicked => { root.active-item = 2; } }
+        }
+
+        // 패널 본문 — 활성 항목의 실제 데이터 (S8-1 Recent · S8-2 Explorer/Guide/Cloud).
+        // Why 사이드바 안인가: 패널이 본문 영역을 덮으면 "목록을 보는 동안 편집 불가"가 된다.
+        // 편집기는 항상 보여야 하므로 패널은 사이드바의 남는 공간을 쓴다.
+
+        // Explorer — 현재 문서 정보. 파일 트리 탐색은 범위 외다(ADR-S8 §2.3).
+        if root.active-item == 0 : Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+
+            VerticalLayout {
+                padding-left: Theme.space-sm;
+                padding-right: Theme.space-sm;
+                spacing: Theme.space-xs;
+
+                Text {
+                    text: root.strings.explorer-title;
+                    font-size: 11px;
+                    letter-spacing: 1.5px;
+                    color: Theme.on-surface-variant;
+                    vertical-alignment: center;
+                }
+
+                // 현재 문서 카드 — 표시명 + 전체 경로.
+                Rectangle {
+                    height: 56px;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.surface-container-low;
+                    border-width: 1px;
+                    border-color: Theme.outline-variant.with-alpha(0.3);
+
+                    VerticalLayout {
+                        padding-left: Theme.space-sm;
+                        padding-right: Theme.space-sm;
+                        alignment: center;
+                        spacing: 0px;
+                        Text {
+                            text: root.file-name;
+                            font-size: Theme.font-size-body;
+                            font-weight: 600;
+                            color: Theme.on-surface;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                        // Why 전체 경로를 보여주는가: 표시명만으로는 동명 파일을 구분할 수 없다.
+                        Text {
+                            text: root.document-path-text;
+                            font-size: 11px;
+                            color: Theme.on-surface-variant;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: Theme.space-sm;
+                    spacing: Theme.space-sm;
+                    Text {
+                        text: root.document-line-count + root.strings.explorer-lines-suffix;
+                        font-size: 12px;
+                        color: Theme.on-surface-variant;
+                        vertical-alignment: center;
+                    }
+                    // Why 색·문구 병기: 수정 여부는 목록이 아니라 상태 표시다.
+                    Text {
+                        text: root.document-dirty ? root.strings.explorer-dirty : root.strings.explorer-clean;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: root.document-dirty ? Theme.primary : Theme.on-surface-variant;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // 다른 파일 열기 — 기존 open-requested 경로 재사용(중복 콜백 금지).
+                Rectangle {
+                    height: 36px;
+                    border-radius: Theme.radius-sm;
+                    background: explorer-open-touch.has-hover ? Theme.primary : Theme.surface-variant;
+                    border-width: 1px;
+                    border-color: Theme.outline-variant;
+
+                    Text {
+                        text: root.strings.explorer-open-other;
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: explorer-open-touch.has-hover ? Theme.on-primary : Theme.on-surface;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    explorer-open-touch := TouchArea { clicked => { root.open-file-requested(); } }
+                }
+            }
+        }
+
+        // Guide — PGML 문법 요약(정적 인라인 텍스트, 문서 링크 아님).
+        if root.active-item == 2 : Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+
+            VerticalLayout {
+                padding-left: Theme.space-sm;
+                padding-right: Theme.space-sm;
+                spacing: 4px;
+
+                Text {
+                    text: root.strings.guide-title;
+                    font-size: 11px;
+                    letter-spacing: 1.5px;
+                    color: Theme.on-surface-variant;
+                    vertical-alignment: center;
+                }
+                // Why 모노스페이스: 태그 표기는 본문 폰트에서 오독되기 쉽다.
+                Text { text: root.strings.guide-heading; font-family: Theme.font-family-mono; font-size: 12px; color: Theme.on-surface-variant; }
+                Text { text: root.strings.guide-list; font-family: Theme.font-family-mono; font-size: 12px; color: Theme.on-surface-variant; }
+                Text { text: root.strings.guide-quote; font-family: Theme.font-family-mono; font-size: 12px; color: Theme.on-surface-variant; }
+                Text { text: root.strings.guide-table; font-family: Theme.font-family-mono; font-size: 12px; color: Theme.on-surface-variant; }
+                Text { text: root.strings.guide-code; font-family: Theme.font-family-mono; font-size: 12px; color: Theme.on-surface-variant; }
+                Text { text: root.strings.guide-inline; font-family: Theme.font-family-mono; font-size: 12px; color: Theme.on-surface-variant; }
+                Text { text: root.strings.guide-highlight; font-family: Theme.font-family-mono; font-size: 12px; color: Theme.on-surface-variant; }
+                Text { text: root.strings.guide-footnote; font-family: Theme.font-family-mono; font-size: 12px; color: Theme.on-surface-variant; }
+            }
+        }
+
+        // Recent — 최근 문서 목록 (S8-1).
+        if root.active-item == 1 : Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+
+            VerticalLayout {
+                padding-left: Theme.space-sm;
+                padding-right: Theme.space-sm;
+                spacing: Theme.space-xs;
+
+                Text {
+                    text: root.strings.recent-title;
+                    font-size: 11px;
+                    letter-spacing: 1.5px;
+                    color: Theme.on-surface-variant;
+                    vertical-alignment: center;
+                }
+
+                // 빈 상태 문구 — 목록이 비었을 때만 보인다(빈 Placeholder 금지, ADR-S8 §2.3).
+                if root.recent-items.length == 0 : HorizontalLayout {
+                    padding-left: Theme.space-sm;
+                    padding-top: Theme.space-sm;
+                    Text {
+                        text: root.strings.recent-empty;
+                        font-size: 12px;
+                        color: Theme.on-surface-variant;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if root.recent-items.length > 0 : VerticalLayout {
+                    spacing: 2px;
+                    for item[i] in root.recent-items : RecentRow {
+                        file-name: item.file-name;
+                        path: item.path;
+                        clicked => { root.recent-activated(i); }
+                    }
+                }
+            }
+        }
+
+        // Cloud — 미구현을 미구현으로 표시한다(가짜 동기화 동작 금지, ADR-S8 §2.3·R5).
+        if root.active-item == 4 : Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+
+            VerticalLayout {
+                padding-left: Theme.space-sm;
+                padding-right: Theme.space-sm;
+                spacing: Theme.space-xs;
+
+                Text {
+                    text: root.strings.cloud-title;
+                    font-size: 11px;
+                    letter-spacing: 1.5px;
+                    color: Theme.on-surface-variant;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    height: 24px;
+                    width: 72px;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.surface-variant;
+                    opacity: 0.6;
+                    Text {
+                        text: root.strings.cloud-badge;
+                        font-size: 11px;
+                        color: Theme.on-surface-variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: root.strings.cloud-notice;
+                    font-size: 12px;
+                    color: Theme.on-surface-variant;
+                    wrap: word-wrap;
+                }
+            }
         }
 
         // 하단 구분
@@ -416,14 +814,16 @@ component Sidebar inherits Rectangle {
             padding-right: Theme.space-sm;
             spacing: Theme.space-xs;
 
-            NavItem { icon: "⚙"; label: "Settings";   active: root.active-item == 3; clicked => { root.active-item = 3; root.settings-opened(); } }
-            NavItem { icon: "☁"; label: "Cloud Sync"; active: root.active-item == 4; clicked => { root.active-item = 4; } }
+            NavItem { icon: "⚙"; label: root.strings.settings; active: root.active-item == 3; clicked => { root.active-item = 3; root.settings-opened(); } }
+            NavItem { icon: "☁"; label: root.strings.cloud;    active: root.active-item == 4; clicked => { root.active-item = 4; } }
         }
     }
 }
 
 // ─── 에디터 캔버스 (라인 번호 + 하이브리드 렌더링 영역) ─────────────────────
 component EditorCanvas inherits Rectangle {
+    // i18n:S8 — 코드 블록 자리표시자 라벨 (S8-4).
+    in property <Strings> strings;
     in property <[LineData]> lines;
     in-out property <int> current-line: 1;
     in-out property <int> active-cursor-position: 0;
@@ -435,6 +835,8 @@ component EditorCanvas inherits Rectangle {
     callback split-line(int, int);
     callback merge-line(int);
     callback insert-tab(int, int);
+    // Why: 깊이 감소(Shift+Tab)를 키보드로 표현할 수단 (ADR-S6F §3.3-4, F9).
+    callback outdent(int, int);
     callback line-navigation-requested(int, int);
     callback table-cell-edited(int, int, int, string);
     callback table-cell-edit-confirmed(int, int, int); // line_idx, row, col
@@ -449,6 +851,9 @@ component EditorCanvas inherits Rectangle {
     
     in-out property <int> restore-cursor-idx: -1;
     in-out property <int> restore-cursor-pos: -1;
+    // 검색 매치 선택 복원 (S4-6/D9=A) — -1 이면 캐럿 모드.
+    in-out property <int> restore-selection-start: -1;
+    in-out property <int> restore-selection-end: -1;
 
     // 가상화(Virtualization) 및 스로틀링(Throttling) 상태 추적
     property <length> last-viewport-y: 0px;
@@ -550,11 +955,22 @@ component EditorCanvas inherits Rectangle {
                             }
                             changed text => {
                                 if (root.restore-cursor-idx == idx) {
-                                    self.set-selection-offsets(root.restore-cursor-pos, root.restore-cursor-pos);
+                                    // Why: 검색 매치 선택 복원 (S4-6/D9=A) — 범위가 있으면 선택, 없으면 캐럿 이동.
+                                    if (root.restore-selection-start >= 0) {
+                                        self.set-selection-offsets(root.restore-selection-start, root.restore-selection-end);
+                                        root.restore-selection-start = -1;
+                                        root.restore-selection-end = -1;
+                                    } else {
+                                        self.set-selection-offsets(root.restore-cursor-pos, root.restore-cursor-pos);
+                                    }
                                     root.restore-cursor-idx = -1;
                                 }
                             }
                             key-pressed(event) => {
+                                if (event.text == Key.Tab && event.modifiers.shift) {
+                                    root.outdent(idx, self.cursor-position-byte-offset);
+                                    return accept;
+                                }
                                 if (event.text == Key.Tab) {
                                     root.insert-tab(idx, self.cursor-position-byte-offset);
                                     return accept;
@@ -584,6 +1000,8 @@ component EditorCanvas inherits Rectangle {
                             horizontal-stretch: 1;
                             height: layout_tbl.preferred-height;
                             layout_tbl := VerticalLayout {
+                                // Why: 중첩 표도 들여쓰기를 따라야 한다 — 표 내부 레이아웃은 무변경 (ADR-S6F §3.1-3).
+                                padding-left: line.indent-level * Theme.indent-step;
                                 if root.table-edit-mode != 2 : PGMLTable {
                                     title: line.table-title;
                                     rows: line.table-rows;
@@ -630,8 +1048,10 @@ component EditorCanvas inherits Rectangle {
                         if (idx + 1) != root.current-line && line.is-code-start : Rectangle {
                             height: layout2.preferred-height;
                             layout2 := VerticalLayout {
+                                // Why: 중첩 코드 블록의 들여쓰기 (ADR-S6F §3.1-3).
+                                padding-left: line.indent-level * Theme.indent-step;
                                 if root.is-fast-scrolling || !is-visible : PGMLPlaceholder {
-                                    text-content: "Code Block";
+                                    text-content: root.strings.editor-code-block;
                                 }
                                 if !root.is-fast-scrolling && is-visible : PGMLCodeBlock {
                                     content: line.code-content;
@@ -639,8 +1059,13 @@ component EditorCanvas inherits Rectangle {
                             }
                         }
 
-                        // 0C) 비활성 수평선 라인
-                        if (idx + 1) != root.current-line && line.is-hr : PGMLHRule {
+                        // 0C) 비활성 수평선 라인 — 깊이만큼 좌측을 비운다 (ADR-S6F §3.1-3).
+                        if (idx + 1) != root.current-line && line.is-hr : Rectangle {
+                            height: layout_hr.preferred-height;
+                            layout_hr := VerticalLayout {
+                                padding-left: line.indent-level * Theme.indent-step;
+                                PGMLHRule { }
+                            }
                         }
 
                         // 1) 비활성 일반 리치 텍스트 라인
@@ -648,9 +1073,10 @@ component EditorCanvas inherits Rectangle {
                             height: layout3.preferred-height;
                             layout3 := VerticalLayout {
                                 if !is-visible : Rectangle { height: 28px; } // Dummy
-                                if is-visible : PGMLRichLine {
-                                    spans: line.spans;
+                                if is-visible : PGMLWrappedRichLine {
+                                    rows: line.wrapped-rows;
                                     header-level: line.header-level;
+                                    indent-level: line.indent-level;
                                 }
                             }
                         }
@@ -660,9 +1086,10 @@ component EditorCanvas inherits Rectangle {
                             height: layout4.preferred-height;
                             layout4 := VerticalLayout {
                                 if !is-visible : Rectangle { height: 32px; } // Dummy
-                                if is-visible : PGMLRichLine {
-                                    spans: line.spans;
+                                if is-visible : PGMLWrappedRichLine {
+                                    rows: line.wrapped-rows;
                                     header-level: line.header-level;
+                                    indent-level: line.indent-level;
                                 }
                             }
                         }
@@ -672,15 +1099,29 @@ component EditorCanvas inherits Rectangle {
                             height: layout5.preferred-height;
                             layout5 := VerticalLayout {
                                 if !is-visible : Rectangle { height: 28px; }
-                                if is-visible && line.is-blockquote : PGMLBlockQuote {
+                                // Why: 분기 우선순위 = 목록 ≻ 인용. 인용 속 목록은 표식을 잃지 않는다 (ADR-S6F §3.1-1, F1).
+                                if is-visible && (line.is-unordered-list || line.is-ordered-list) : PGMLListLine {
+                                    marker: line.is-unordered-list ? "•" : line.ordered-list-index + ".";
                                     spans: line.spans;
-                                    header-level: 0;
-                                }
-                                if is-visible && !line.is-blockquote : PGMLListLine {
-                                    marker: line.is-unordered-list ? "•" : line.is-ordered-list ? line.ordered-list-index + "." : "";
-                                    spans: line.spans;
+                                    rows: line.wrapped-rows;
                                     clean-text: line.clean-text;
                                     header-level: 0;
+                                    indent-level: line.indent-level;
+                                }
+                                if is-visible && !line.is-unordered-list && !line.is-ordered-list && line.is-blockquote : PGMLBlockQuote {
+                                    spans: line.spans;
+                                    rows: line.wrapped-rows;
+                                    header-level: 0;
+                                    indent-level: line.indent-level;
+                                }
+                                // 인용도 목록도 아닌 특수 줄(각주 등) — 표식 없는 평문 (종전 동작 유지).
+                                if is-visible && !line.is-unordered-list && !line.is-ordered-list && !line.is-blockquote : PGMLListLine {
+                                    marker: "";
+                                    spans: line.spans;
+                                    rows: line.wrapped-rows;
+                                    clean-text: line.clean-text;
+                                    header-level: 0;
+                                    indent-level: line.indent-level;
                                 }
                             }
                         }
@@ -720,12 +1161,14 @@ component EditorCanvas inherits Rectangle {
 
 // ─── 상태바 ───────────────────────────────────────────────────────────────────
 component StatusBar inherits Rectangle {
+    // i18n:S8 — 위치 표기 접두어·토스트 기본값은 로케일에서 온다 (S8-4).
+    in property <Strings> strings;
     in property <int>    current-line: 12;
     in property <int>    total-lines: 342;
     in property <string> encoding: "UTF-8";
     in property <string> lang: "PGML";
-    in property <string> toast-message: "Formatting saved";
-    in property <bool>   show-toast: true;
+    in property <string> toast-message: "";
+    in property <bool>   show-toast: false;
     in property <bool>   table-cursor-active: false;
     in property <int>    table-line: 0;
     in property <int>    table-row: -1;
@@ -750,9 +1193,11 @@ component StatusBar inherits Rectangle {
                 spacing: Theme.space-xs;
                 Text { text: "📍"; font-size: 13px; vertical-alignment: center; }
                 Text {
+                    // Why 접두어만 로케일에서 오는가: 숫자·좌표는 언어 중립이고,
+                    // 구분자(",", 공백)는 표기 규칙이라 번역 대상이 아니다.
                     text: root.table-cursor-active
-                        ? "TBL:" + root.table-line + "(" + (root.table-col + 1) + "," + (root.table-row + 1) + ") Ln: " + root.current-line
-                        : "Ln " + root.current-line + ", Total " + root.total-lines;
+                        ? root.strings.status-table-prefix + root.table-line + "(" + (root.table-col + 1) + "," + (root.table-row + 1) + ") " + root.strings.status-line-prefix + root.current-line
+                        : root.strings.status-line-prefix + root.current-line + ", " + root.strings.status-total-prefix + root.total-lines;
                     font-size: Theme.font-size-label;
                     color: Theme.on-surface-variant;
                     vertical-alignment: center;
@@ -839,8 +1284,9 @@ export component MainWindow inherits Window {
     in-out property <int>    current-line: 1;
     in-out property <int>    total-lines: 30;
     in-out property <int>    table-entry-direction: 1;
-    in-out property <bool>   show-toast: true;
-    in-out property <string> toast-message: "Formatting saved";
+    // Why 기본 false 인가: 시작 직후 아무 알림도 없는데 가짜 토스트를 띄우지 않는다 (S8-4).
+    in-out property <bool>   show-toast: false;
+    in-out property <string> toast-message: "";
     in-out property <[LineData]> document-lines: [];
     in-out property <int>    active-table-line: 0;
     in-out property <int>    active-table-row: -1;
@@ -857,10 +1303,88 @@ export component MainWindow inherits Window {
 
     in-out property <string> file-name: "Untitled.pgml";
     in-out property <bool>   show-menu: false;
+    // 정보(About) 오버레이 — 내장 폰트 라이선스 고지 (S3-5 / R8).
+    in-out property <bool>   show-about: false;
     in-out property <bool>   show-sidebar: true;
     in-out property <int>    table-edit-mode: 0; // 0: Wysiwyg, 1: Hybrid, 2: Text
+    // 최근 문서 목록 — `recent::RecentStore` 파생 뷰 (S8-1).
+    in-out property <[RecentItem]> recent-items: [];
+    // Explorer 패널용 현재 문서 정보 — Rust 가 배포한다 (S8-2).
+    in-out property <string> document-path-text: "";
+    in-out property <bool>   document-dirty: false;
+    // 표면 라벨 — Rust 가 로케일 카탈로그로 채운다 (S8-3). 기본값은 내장 ko 와 같다.
+    // Why 기본값을 전부 적는가: Slint 구조체 속성은 완전 초기화가 필요하다 — 빈 라벨 방지.
+    in-out property <Strings> strings: {
+        workspace: "작업 공간",
+        explorer: "탐색기",
+        recent: "최근 문서",
+        guide: "PGML 안내",
+        settings: "설정",
+        cloud: "클라우드 동기화",
+        recent-title: "최근 문서",
+        recent-empty: "최근 문서가 없습니다",
+        explorer-title: "탐색기",
+        explorer-open-other: "다른 파일 열기",
+        explorer-untitled-path: "저장되지 않음",
+        explorer-dirty: "수정됨",
+        explorer-clean: "저장됨",
+        explorer-lines-suffix: "줄",
+        guide-title: "PGML 안내",
+        cloud-title: "클라우드 동기화",
+        cloud-badge: "미구현",
+        cloud-notice: "클라우드 동기화는 아직 구현되지 않았습니다. 이 패널은 비활성이며 어떤 동기화도 수행하지 않습니다.",
+        settings-title: "설정",
+        settings-table-edit-mode: "표 편집 모드",
+        common-loading: "불러오는 중...",
+        topbar-save: "저장",
+        toolbar-bold: "굵게",
+        toolbar-italic: "기울임",
+        toolbar-underline: "밑줄",
+        toolbar-array: "배열",
+        search-find-next: "다음 찾기",
+        search-replace: "바꾸기",
+        search-replace-all: "모두 바꾸기",
+        search-close: "검색 닫기",
+        guide-heading: "[H1]~[H6]  제목",
+        guide-list: "- / 1.  목록(들여쓰기 중첩)",
+        guide-quote: "> 인용문",
+        guide-table: "[TL(제목)] .. [/TL]  표",
+        guide-code: "[CD] .. [/CD]  코드 블록",
+        guide-inline: "[B]..[/B]  [I]..[/I]  [U]..[/U]",
+        guide-highlight: "[HL]..[/HL]  강조",
+        guide-footnote: "[fn]..[/fn]  각주",
+        editor-code-block: "코드 블록",
+        status-table-prefix: "TBL:",
+        status-line-prefix: "줄 ",
+        status-total-prefix: "전체 ",
+        menu-new-document: "새 문서",
+        menu-open-file: "파일 열기...",
+        menu-save-document: "문서 저장",
+        menu-save-as: "다른 이름으로 저장...",
+        menu-export-pdf: "PDF로 내보내기...",
+        menu-export-html: "HTML로 내보내기...",
+        menu-format-document: "문서 포맷",
+        menu-export-markdown: "Markdown으로 내보내기...",
+        dialog-open-title: "파일 열기",
+        dialog-open-placeholder: "열 파일 경로를 입력하세요...",
+        dialog-open-confirm: "열기",
+        settings-back-tooltip: "최근 문서로 돌아가기",
+        settings-table-edit-mode-desc: "편집기에서 표를 표시하고 편집하는 방식을 선택합니다.",
+        settings-mode-hybrid: "하이브리드",
+        settings-mode-text-only: "텍스트만",
+        toast-formatting-saved: "서식이 저장되었습니다",
+        menu-about: "정보 / 라이선스",
+        about-title: "PGML Editor 정보",
+        about-font-notice: "내장 폰트: 나눔고딕 Regular/Bold · Copyright (c) NAVER Corp. / NHN",
+        about-license-link: "SIL Open Font License 1.1 — 전문: https://openfontlicense.org",
+        about-close: "닫기",
+    };
 
     callback table-edit-mode-changed(int);
+    // Why: 설정 화면 진입을 Rust 가 알아야 한다 — 디스크 설정 재로드 지점 (S7-5a).
+    callback settings-opened();
+    // Why Rust 경유인가: 저장 정본 저장소를 읽어 인덱스→경로를 해석한다 (S8-1).
+    callback recent-activated(int);
     
     // Dialog properties added for the file menu
     in-out property <string> dialog-title: "";
@@ -875,23 +1399,59 @@ export component MainWindow inherits Window {
     callback bold-requested;
     callback italic-requested;
     callback underline-requested;
-    callback link-requested;
     callback array-requested;
 
     callback new-clicked();
     callback open-requested();
     callback save-as-requested();
     callback export-pdf-requested();
+    // Why: HTML/Markdown 내보내기 노출 (S5-7 / ADR-S5 F2).
+    callback export-html-requested();
+    callback export-markdown-requested();
+    // Why: 문서 보수적 정규화 명령 (S7-3b / ADR-S7 §2.4).
+    callback format-requested();
     callback split-line(int, int);
     callback merge-line(int);
     callback insert-tab(int, int);
-    
+    callback outdent(int, int);
+
+    // 편집 이력 (Sprint 4 S4-5)
+    callback undo-requested();
+    callback redo-requested();
+
+    // 찾기/치환 (Sprint 4 S4-6)
+    callback search-next-requested(string);
+    callback search-replace-requested(string, string);
+    callback search-replace-all-requested(string, string);
+
     in-out property <int> restore-cursor-idx: -1;
     in-out property <int> restore-cursor-pos: -1;
+    in-out property <int> restore-selection-start: -1;
+    in-out property <int> restore-selection-end: -1;
+    in-out property <bool> show-search: false;
 
     // 오버레이 컨테이너
     root-focus := FocusScope {
         key-pressed(event) => {
+            // Why: 편집 이력 단축키 (S4-5). Shift 유무로 undo/redo 를 구분하고
+            // TextInput 기본 undo 와 충돌하지 않도록 여기서 소비한다.
+            if (event.modifiers.control && event.text == Key.Z) {
+                if (event.modifiers.shift) {
+                    root.redo-requested();
+                } else {
+                    root.undo-requested();
+                }
+                return accept;
+            }
+            if (event.modifiers.control && event.text == Key.Y) {
+                root.redo-requested();
+                return accept;
+            }
+            // Why: 찾기 바 토글 (S4-6). 닫기는 Esc 또는 바의 닫기 버튼.
+            if (event.modifiers.control && event.text == Key.F) {
+                root.show-search = true;
+                return accept;
+            }
             if sidebar.active-item == 3 && (event.text == Key.Escape || event.text == Key.Backspace) {
                 sidebar.active-item = 1;
                 return accept;
@@ -901,14 +1461,23 @@ export component MainWindow inherits Window {
         VerticalLayout {
             // 상단 툴바
             TopBar {
+                strings: root.strings;
                 file-name: root.file-name;
                 menu-clicked => { root.show-menu = !root.show-menu; root.show-sidebar = true; }
                 save-clicked  => { root.save-requested(); }
                 bold-clicked  => { root.bold-requested(); }
                 italic-clicked => { root.italic-requested(); }
                 underline-clicked => { root.underline-requested(); }
-                link-clicked  => { root.link-requested(); }
                 array-clicked => { root.array-requested(); }
+            }
+
+            // 찾기/치환 바 (S4-6) — 조건부 렌더
+            if root.show-search : SearchBar {
+                strings: root.strings;
+                next-requested(q) => { root.search-next-requested(q); }
+                replace-requested(q, r) => { root.search-replace-requested(q, r); }
+                replace-all-requested(q, r) => { root.search-replace-all-requested(q, r); }
+                closed => { root.show-search = false; }
             }
 
             HorizontalLayout {
@@ -921,13 +1490,24 @@ export component MainWindow inherits Window {
                 // 사이드바
                 sidebar := Sidebar {
                     is-open: root.show-sidebar;
+                    recent-items: root.recent-items;
+                    strings: root.strings;
+                    file-name: root.file-name;
+                    document-path-text: root.document-path-text;
+                    document-line-count: root.total-lines;
+                    document-dirty: root.document-dirty;
                     close-requested => { root.show-sidebar = false; }
-                    settings-opened => { root-focus.focus(); }
+                    // Why: 포커스 이동(기존 동작)에 더해 Rust 에 진입 사실을 알린다 (S7-5a).
+                    settings-opened => { root-focus.focus(); root.settings-opened(); }
+                    recent-activated(idx) => { root.recent-activated(idx); }
+                    // Why 승격만 하는가: 열기 동작은 이미 1벌이다 — 복제하면 두 경로가 갈린다 (S8-2).
+                    open-file-requested => { root.open-requested(); }
                 }
 
                 // 통합형 하이브리드 라인 에디터
                 if sidebar.active-item != 3 : EditorCanvas {
                     horizontal-stretch: 1;
+                    strings: root.strings;
                     lines: root.document-lines;
                     current-line <=> root.current-line;
                     active-cursor-position <=> root.active-cursor-position;
@@ -947,6 +1527,9 @@ export component MainWindow inherits Window {
                     }
                     insert-tab(idx, offset) => {
                         root.insert-tab(idx, offset);
+                    }
+                    outdent(idx, offset) => {
+                        root.outdent(idx, offset);
                     }
                     table-cell-edited(idx, r, c, txt) => {
                         root.table-cell-edited(idx, r, c, txt);
@@ -986,6 +1569,8 @@ export component MainWindow inherits Window {
                     }
                     restore-cursor-idx <=> root.restore-cursor-idx;
                     restore-cursor-pos <=> root.restore-cursor-pos;
+                    restore-selection-start <=> root.restore-selection-start;
+                    restore-selection-end <=> root.restore-selection-end;
                 }
 
                 if sidebar.active-item == 3 : Rectangle {
@@ -1002,10 +1587,10 @@ export component MainWindow inherits Window {
                         
                         HorizontalLayout {
                             alignment: space-between;
-                            Text { text: "Settings"; font-size: 24px; font-weight: 700; color: Theme.on-surface; }
+                            Text { text: root.strings.settings-title; font-size: 24px; font-weight: 700; color: Theme.on-surface; }
                             IconButton {
                                 icon: "✕";
-                                tooltip-text: "Back to recent documents";
+                                tooltip-text: root.strings.settings-back-tooltip;
                                 width: 32px;
                                 height: 32px;
                                 opacity: 0.35;
@@ -1017,8 +1602,8 @@ export component MainWindow inherits Window {
                         
                         VerticalLayout {
                             spacing: Theme.space-sm;
-                            Text { text: "Table Edit Mode"; font-size: 16px; font-weight: 600; color: Theme.on-surface; }
-                            Text { text: "Choose how tables are displayed and edited in the editor."; font-size: 14px; color: Theme.on-surface-variant; }
+                            Text { text: root.strings.settings-table-edit-mode; font-size: 16px; font-weight: 600; color: Theme.on-surface; }
+                            Text { text: root.strings.settings-table-edit-mode-desc; font-size: 14px; color: Theme.on-surface-variant; }
                             
                             HorizontalLayout {
                                 spacing: Theme.space-md;
@@ -1041,7 +1626,7 @@ export component MainWindow inherits Window {
                                     border-radius: Theme.radius-sm;
                                     border-width: 1px;
                                     border-color: root.table-edit-mode == 1 ? Theme.primary : Theme.outline-variant;
-                                    Text { text: "Hybrid"; color: root.table-edit-mode == 1 ? Theme.on-primary : Theme.on-surface; vertical-alignment: center; horizontal-alignment: center; font-weight: 600; }
+                                    Text { text: root.strings.settings-mode-hybrid; color: root.table-edit-mode == 1 ? Theme.on-primary : Theme.on-surface; vertical-alignment: center; horizontal-alignment: center; font-weight: 600; }
                                     TouchArea { clicked => { root.table-edit-mode = 1; root.table-edit-mode-changed(1); } }
                                 }
                                 Rectangle {
@@ -1050,7 +1635,7 @@ export component MainWindow inherits Window {
                                     border-radius: Theme.radius-sm;
                                     border-width: 1px;
                                     border-color: root.table-edit-mode == 2 ? Theme.primary : Theme.outline-variant;
-                                    Text { text: "Text Only"; color: root.table-edit-mode == 2 ? Theme.on-primary : Theme.on-surface; vertical-alignment: center; horizontal-alignment: center; font-weight: 600; }
+                                    Text { text: root.strings.settings-mode-text-only; color: root.table-edit-mode == 2 ? Theme.on-primary : Theme.on-surface; vertical-alignment: center; horizontal-alignment: center; font-weight: 600; }
                                     TouchArea { clicked => { root.table-edit-mode = 2; root.table-edit-mode-changed(2); } }
                                 }
                             }
@@ -1061,6 +1646,7 @@ export component MainWindow inherits Window {
 
             // 하단 상태바
             StatusBar {
+                strings: root.strings;
                 current-line: root.current-line;
                 total-lines: root.total-lines;
                 table-cursor-active: root.active-table-line == root.current-line;
@@ -1077,7 +1663,9 @@ export component MainWindow inherits Window {
             x: 16px;
             y: Theme.toolbar-height + 4px;
             width: 220px;
-            height: 190px;
+            // Why: 항목 9개 = 32px*9 + 간격 2px*8 + 패딩 space-xs*2 = 312px.
+            //      정보(About) 항목 추가(S3-5)로 278px → 312px 상향(미상향 시 하단 항목이 잘린다).
+            height: 312px;
             background: Theme.glass-surface;
             border-radius: Theme.radius-lg; // 12px로 상향
             border-color: Theme.outline-variant.with-alpha(0.3);
@@ -1101,7 +1689,7 @@ export component MainWindow inherits Window {
                         alignment: start;
                         spacing: Theme.space-sm;
                         Text { text: "✨"; vertical-alignment: center; }
-                        Text { text: "New Document"; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                        Text { text: root.strings.menu-new-document; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
                     }
                     new-touch := TouchArea {
                         clicked => {
@@ -1121,14 +1709,14 @@ export component MainWindow inherits Window {
                         alignment: start;
                         spacing: Theme.space-sm;
                         Text { text: "📂"; vertical-alignment: center; }
-                        Text { text: "Open File..."; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                        Text { text: root.strings.menu-open-file; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
                     }
                     open-touch := TouchArea {
                         clicked => {
                             root.show-menu = false;
-                            root.dialog-title = "Open File";
-                            root.dialog-placeholder = "Enter file path to open...";
-                            root.dialog-confirm-text = "Open";
+                            root.dialog-title = root.strings.dialog-open-title;
+                            root.dialog-placeholder = root.strings.dialog-open-placeholder;
+                            root.dialog-confirm-text = root.strings.dialog-open-confirm;
                             root.dialog-input-path = "";
                             root.dialog-type = 0;
                             root.show-file-dialog = true;
@@ -1146,7 +1734,7 @@ export component MainWindow inherits Window {
                         alignment: start;
                         spacing: Theme.space-sm;
                         Text { text: "💾"; vertical-alignment: center; }
-                        Text { text: "Save Document"; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                        Text { text: root.strings.menu-save-document; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
                     }
                     save-menu-touch := TouchArea {
                         clicked => {
@@ -1166,7 +1754,7 @@ export component MainWindow inherits Window {
                         alignment: start;
                         spacing: Theme.space-sm;
                         Text { text: "📝"; vertical-alignment: center; }
-                        Text { text: "Save As..."; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                        Text { text: root.strings.menu-save-as; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
                     }
                     saveas-touch := TouchArea {
                         clicked => {
@@ -1186,12 +1774,92 @@ export component MainWindow inherits Window {
                         alignment: start;
                         spacing: Theme.space-sm;
                         Text { text: "📕"; vertical-alignment: center; }
-                        Text { text: "Export to PDF..."; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                        Text { text: root.strings.menu-export-pdf; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
                     }
                     pdf-touch := TouchArea {
                         clicked => {
                             root.show-menu = false;
                             root.export-pdf-requested();
+                        }
+                    }
+                }
+                // Export HTML (S5-7)
+                Rectangle {
+                    height: 32px;
+                    border-radius: Theme.radius-sm;
+                    background: html-touch.has-hover ? Theme.primary.with-alpha(0.08) : transparent;
+                    HorizontalLayout {
+                        padding-left: Theme.space-md;
+                        padding-right: Theme.space-md;
+                        alignment: start;
+                        spacing: Theme.space-sm;
+                        Text { text: "🌐"; vertical-alignment: center; }
+                        Text { text: root.strings.menu-export-html; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                    }
+                    html-touch := TouchArea {
+                        clicked => {
+                            root.show-menu = false;
+                            root.export-html-requested();
+                        }
+                    }
+                }
+                // Format Document (S7-3b) — i18n:S8 (ADR-S7 §2.6 예외 #1)
+                Rectangle {
+                    height: 32px;
+                    border-radius: Theme.radius-sm;
+                    background: format-touch.has-hover ? Theme.primary.with-alpha(0.08) : transparent;
+                    HorizontalLayout {
+                        padding-left: Theme.space-md;
+                        padding-right: Theme.space-md;
+                        alignment: start;
+                        spacing: Theme.space-sm;
+                        Text { text: "🧹"; vertical-alignment: center; }
+                        Text { text: root.strings.menu-format-document; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                    }
+                    format-touch := TouchArea {
+                        clicked => {
+                            root.show-menu = false;
+                            root.format-requested();
+                        }
+                    }
+                }
+                // Export Markdown (S5-7)
+                Rectangle {
+                    height: 32px;
+                    border-radius: Theme.radius-sm;
+                    background: md-touch.has-hover ? Theme.primary.with-alpha(0.08) : transparent;
+                    HorizontalLayout {
+                        padding-left: Theme.space-md;
+                        padding-right: Theme.space-md;
+                        alignment: start;
+                        spacing: Theme.space-sm;
+                        Text { text: "📄"; vertical-alignment: center; }
+                        Text { text: root.strings.menu-export-markdown; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                    }
+                    md-touch := TouchArea {
+                        clicked => {
+                            root.show-menu = false;
+                            root.export-markdown-requested();
+                        }
+                    }
+                }
+                // About / 라이선스 (S3-5 · R8) — 내장 폰트 OFL 고지 진입점
+                Rectangle {
+                    height: 32px;
+                    border-radius: Theme.radius-sm;
+                    background: about-menu-touch.has-hover ? Theme.primary.with-alpha(0.08) : transparent;
+                    HorizontalLayout {
+                        padding-left: Theme.space-md;
+                        padding-right: Theme.space-md;
+                        alignment: start;
+                        spacing: Theme.space-sm;
+                        Text { text: "📜"; vertical-alignment: center; }
+                        Text { text: root.strings.menu-about; font-size: Theme.font-size-label; color: Theme.on-surface; vertical-alignment: center; }
+                    }
+                    about-menu-touch := TouchArea {
+                        clicked => {
+                            root.show-menu = false;
+                            root.show-about = true;
                         }
                     }
                 }
@@ -1205,6 +1873,79 @@ export component MainWindow inherits Window {
                 height: 1600px;
                 z: -1;
                 clicked => { root.show-menu = false; }
+            }
+        }
+
+        // ── 2. 정보(About) 오버레이 — 내장 폰트 라이선스 고지 (S3-5 / R8) ─────────────
+        // Why 오버레이인가: About 전용 윈도우/콜백을 신설하면 Rust 배선이 늘고 표면 라벨
+        //   정본(i18n 카탈로그)이 두 곳으로 갈라진다. 상태 1개로 끝낸다.
+        if root.show-about : Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: #00000033;
+
+            // 바깥(및 카드 여백) 클릭 시 닫기.
+            TouchArea {
+                clicked => { root.show-about = false; }
+            }
+
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 560px;
+                height: 232px;
+                background: Theme.glass-surface;
+                border-radius: Theme.radius-lg;
+                border-color: Theme.outline-variant.with-alpha(0.3);
+                border-width: 1px;
+                drop-shadow-color: Theme.shadow-color;
+                drop-shadow-offset-y: 6px;
+                drop-shadow-blur: 12px;
+
+                VerticalLayout {
+                    padding: Theme.space-md;
+                    spacing: Theme.space-sm;
+                    alignment: start;
+
+                    Text {
+                        text: root.strings.about-title;
+                        font-size: Theme.font-size-body;
+                        color: Theme.on-surface;
+                    }
+                    Text {
+                        text: root.strings.about-font-notice;
+                        font-size: Theme.font-size-label;
+                        color: Theme.on-surface-variant;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.strings.about-license-link;
+                        font-size: Theme.font-size-label;
+                        color: Theme.primary;
+                        wrap: word-wrap;
+                    }
+                    Rectangle {
+                        height: 32px;
+                        width: 96px;
+                        border-radius: Theme.radius-sm;
+                        background: about-close-touch.has-hover ? Theme.primary.with-alpha(0.16) : Theme.primary.with-alpha(0.08);
+
+                        HorizontalLayout {
+                            alignment: center;
+                            Text {
+                                text: root.strings.about-close;
+                                font-size: Theme.font-size-label;
+                                color: Theme.on-surface;
+                                vertical-alignment: center;
+                            }
+                        }
+                        about-close-touch := TouchArea {
+                            clicked => { root.show-about = false; }
+                        }
+                    }
+                }
             }
         }
         }

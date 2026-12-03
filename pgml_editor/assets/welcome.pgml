@@ -1,0 +1,13 @@
+[H1] PGML Editor 시작 안내
+
+[H2] 안내
+
+규칙상 시작 문서(Documents/PGML_Specification.PGML)를 찾지 못해 기본 문서로 시작했습니다.
+Documents/ 디렉터리에 시작 문서를 두면 이 안내는 표시되지 않습니다.
+
+[B]굵게[/TC], [I]기울임[/TC], [U]밑줄[/TC] 서식을 지원합니다.
+
+[HR]
+
+- 목록 항목 하나
+- 목록 항목 둘

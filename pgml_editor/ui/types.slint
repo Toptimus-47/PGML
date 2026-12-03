@@ -9,6 +9,16 @@ export struct SpanData {
     strikethrough: bool,
     has-color:     bool,
     color:         color,
+    // [HL] 강조 — 배경 렌더에 사용한다 (S5-4).
+    highlight:     bool,
+    // 각주 참조 번호(1-based). 0 = 참조 없음(Slint 에 optional int 가 없어 센티널 사용, ADR-S5 §2.1).
+    footnote:      int,
+}
+
+/// 한 시각 행(래핑 단위). Rust `wrap::WrappedRow` 와 1:1 대응 (ADR-S5 D2=A).
+/// 중첩 배열([ [SpanData] ]) 대신 구조체 안에 배열을 두는 형태로 동결한다.
+export struct WrappedRow {
+    spans: [SpanData],
 }
 
 /// 셀 하나의 텍스트와 인라인 스타일(spans) 정보
@@ -19,4 +29,84 @@ export struct SlintCell {
 
 export struct TableRow {
     cells: [SlintCell],
+}
+
+/// 최근 문서 목록 항목 — Rust `recent::RecentEntry` 의 표시 뷰 (ADR-S8 §2.1).
+/// Why 표시명을 저장소에 넣지 않는가: 저장 데이터는 경로·시각만이고 파일명 표기는 UI 파생이다.
+export struct RecentItem {
+    path:      string,
+    file-name: string,
+}
+
+/// 표면 라벨 묶음 — Rust 가 로케일 카탈로그로 채운다 (ADR-S8 §2.2 `D-S8-2=A`).
+/// Why 단일 구조체인가: 개별 string 속성 다수 주입은 editor.slint 를 비대하게 만든다.
+/// 키 정본은 `src/i18n/catalog.rs` 의 `SLINT_KEYS` 이며 필드 수가 그 수와 1:1 이다.
+/// Rust 전용 동적 문자열(토스트·대화상자)은 여기 넣지 않는다 — 아무도 읽지 않는 죽은 필드가 된다.
+export struct Strings {
+    workspace:                 string,
+    explorer:                  string,
+    recent:                    string,
+    guide:                     string,
+    settings:                  string,
+    cloud:                     string,
+    recent-title:              string,
+    recent-empty:              string,
+    explorer-title:            string,
+    explorer-open-other:       string,
+    explorer-untitled-path:    string,
+    explorer-dirty:            string,
+    explorer-clean:            string,
+    explorer-lines-suffix:     string,
+    guide-title:               string,
+    cloud-title:               string,
+    cloud-badge:               string,
+    cloud-notice:              string,
+    settings-title:            string,
+    settings-table-edit-mode:  string,
+    // S8-4 sweep — 툴바·검색·안내·상태바
+    common-loading:            string,
+    topbar-save:               string,
+    toolbar-bold:              string,
+    toolbar-italic:            string,
+    toolbar-underline:         string,
+    toolbar-array:             string,
+    search-find-next:          string,
+    search-replace:            string,
+    search-replace-all:        string,
+    search-close:              string,
+    guide-heading:             string,
+    guide-list:                string,
+    guide-quote:               string,
+    guide-table:               string,
+    guide-code:                string,
+    guide-inline:              string,
+    guide-highlight:           string,
+    guide-footnote:            string,
+    editor-code-block:         string,
+    status-table-prefix:       string,
+    status-line-prefix:        string,
+    status-total-prefix:       string,
+    // S8-4 sweep — 메뉴·대화상자·설정 화면
+    menu-new-document:         string,
+    menu-open-file:            string,
+    menu-save-document:        string,
+    menu-save-as:              string,
+    menu-export-pdf:           string,
+    menu-export-html:          string,
+    menu-format-document:      string,
+    menu-export-markdown:      string,
+    dialog-open-title:         string,
+    dialog-open-placeholder:   string,
+    dialog-open-confirm:       string,
+    settings-back-tooltip:     string,
+    settings-table-edit-mode-desc: string,
+    settings-mode-hybrid:      string,
+    settings-mode-text-only:   string,
+    toast-formatting-saved:    string,
+    // S3-5 (`pgml-pdf-004`) — 정보(About)·내장 폰트 라이선스 고지
+    menu-about:                string,
+    about-title:               string,
+    about-font-notice:         string,
+    about-license-link:        string,
+    about-close:               string,
 }

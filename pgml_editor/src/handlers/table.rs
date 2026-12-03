@@ -3,25 +3,39 @@
 //! [`super::EditorHandlers`]에 메서드를 추가한다.
 
 use crate::handlers::EditorHandlers;
-use crate::table_editor::TableEditViewModel;
+use crate::table_editor::{TableEditViewModel, find_table_end};
 
 impl EditorHandlers {
     /// Apply a cell edit to raw_lines WITHOUT triggering a full re-render.
     /// This preserves raw PGML tags (e.g. [B]) during active editing.
     /// Call `handle_table_cell_confirm_edit` later to sync the document.
     fn apply_cell_edit(&self, line_idx: usize, row_idx: usize, col_idx: usize, new_text: &str) {
-        let mut lines = self.raw_lines.borrow_mut();
-        if let Some(mut model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
-            model.edit_cell(row_idx, col_idx, new_text.to_string());
-            model.apply_to_raw_lines(&mut lines);
-            drop(lines);
-            *self.is_dirty.borrow_mut() = true;
-            // Update document_text so file-save sees the latest content,
-            // but skip refresh_model() to avoid stripping PGML tags during editing.
-            if let Some(ui) = self.ui.upgrade() {
-                let full = self.raw_lines.borrow().join("\n");
-                ui.set_document_text(full.into());
+        let result = {
+            let mut lines = self.raw_lines.borrow_mut();
+            match TableEditViewModel::from_raw_lines(&lines, line_idx) {
+                Some(mut model) => {
+                    model.edit_cell(row_idx, col_idx, new_text.to_string());
+                    Some(model.apply_to_raw_lines(&mut lines))
+                }
+                None => None,
             }
+        };
+        match result {
+            Some(Ok(_)) => {
+                *self.is_dirty.borrow_mut() = true;
+                // Why: raw_lines 를 직접 변경했으므로 캐시 세대를 전진시킨다 (S4-4).
+                self.bump_version();
+                self.push_history(None); // S4-5: 셀 편집은 병합 금지(D2=A)
+                // Update document_text so file-save sees the latest content,
+                // but skip refresh_model() to avoid stripping PGML tags during editing.
+                if let Some(ui) = self.ui.upgrade() {
+                    let full = self.raw_lines.borrow().join("\n");
+                    ui.set_document_text(full.into());
+                }
+            }
+            // Why: 셀에 구분자가 섞여 직렬화 불가 → 원본 보존 후 오류 표시 (D5).
+            Some(Err(e)) => self.toast(e),
+            None => {}
         }
     }
 
@@ -36,11 +50,15 @@ impl EditorHandlers {
         let line_idx = line_idx as usize;
         // The raw_lines are already updated by handle_table_cell_edited.
         // Now trigger full document sync to compute formatted spans.
-        let mut lines = self.raw_lines.borrow_mut();
-        if let Some(model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
-            model.apply_to_raw_lines(&mut lines);
-            drop(lines);
-            self.sync_document();
+        let result = {
+            let mut lines = self.raw_lines.borrow_mut();
+            TableEditViewModel::from_raw_lines(&lines, line_idx)
+                .map(|model| model.apply_to_raw_lines(&mut lines))
+        };
+        match result {
+            Some(Ok(_)) => self.sync_document(),
+            Some(Err(e)) => self.toast(e),
+            None => {}
         }
     }
 
@@ -56,7 +74,7 @@ impl EditorHandlers {
         let pos = cursor_pos as usize;
 
         // Step 1: Insert tab into raw_lines and get the new cell text
-        let new_text = {
+        let (apply_result, new_text) = {
             let mut lines = self.raw_lines.borrow_mut();
             let mut model = match TableEditViewModel::from_raw_lines(&lines, line_idx) {
                 Some(m) => m,
@@ -72,11 +90,19 @@ impl EditorHandlers {
             let (left, right) = cell_text.split_at(pos);
             let new_text = format!("{}\t{}", left, right);
             model.edit_cell(row, col, new_text.clone());
-            model.apply_to_raw_lines(&mut lines);
-            new_text
+            // Why: 셀 안의 탭은 열 구분자와 충돌한다 → 저장 불가. 무음 변형 대신 오류로 알린다 (D5).
+            (model.apply_to_raw_lines(&mut lines), new_text)
         };
 
+        if let Err(e) = apply_result {
+            self.toast(e);
+            return; // apply_to_raw_lines 실패 시 raw_lines는 변경되지 않는다.
+        }
+
         *self.is_dirty.borrow_mut() = true;
+        // Why: 셀 내 탭 삽입도 raw_lines 변경 → 세대 전진으로 stale 캐시를 막는다 (S4-4).
+        self.bump_version();
+        self.push_history(None); // S4-5: 셀 단위 편집도 이력 대상
 
         // Step 2: Update document_text for file-save consistency
         if let Some(ui) = self.ui.upgrade() {
@@ -102,59 +128,94 @@ impl EditorHandlers {
 
     pub(crate) fn handle_table_title_edited(&self, line_idx: i32, new_title: &str) {
         let line_idx = line_idx as usize;
-        let mut lines = self.raw_lines.borrow_mut();
-        if let Some(mut model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
-            model.edit_title(new_title.to_string());
-            model.apply_to_raw_lines(&mut lines);
-            drop(lines);
-            *self.is_dirty.borrow_mut() = true;
-            self.sync_document();
+        let result = {
+            let mut lines = self.raw_lines.borrow_mut();
+            match TableEditViewModel::from_raw_lines(&lines, line_idx) {
+                Some(mut model) => {
+                    model.edit_title(new_title.to_string());
+                    Some(model.apply_to_raw_lines(&mut lines))
+                }
+                None => None,
+            }
+        };
+        match result {
+            Some(Ok(_)) => {
+                *self.is_dirty.borrow_mut() = true;
+                self.sync_document();
+            }
+            Some(Err(e)) => self.toast(e),
+            None => {}
         }
     }
 
     pub(crate) fn handle_table_row_added(&self, line_idx: i32, row_idx: i32, num_cols: i32) {
         let line_idx = line_idx as usize;
-        let mut lines = self.raw_lines.borrow_mut();
-        if let Some(mut model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
-            model.add_row(row_idx as usize, num_cols as usize);
-            model.apply_to_raw_lines(&mut lines);
-            drop(lines);
-            *self.is_dirty.borrow_mut() = true;
-            self.sync_document();
+        let result = {
+            let mut lines = self.raw_lines.borrow_mut();
+            match TableEditViewModel::from_raw_lines(&lines, line_idx) {
+                Some(mut model) => {
+                    model.add_row(row_idx as usize, num_cols as usize);
+                    Some(model.apply_to_raw_lines(&mut lines))
+                }
+                None => None,
+            }
+        };
+        match result {
+            Some(Ok(_)) => {
+                *self.is_dirty.borrow_mut() = true;
+                self.sync_document();
+            }
+            Some(Err(e)) => self.toast(e),
+            None => {}
         }
     }
 
     pub(crate) fn handle_table_col_added(&self, line_idx: i32, col_idx: i32) {
         let line_idx = line_idx as usize;
-        let mut lines = self.raw_lines.borrow_mut();
-        if let Some(mut model) = TableEditViewModel::from_raw_lines(&lines, line_idx) {
-            model.add_col(col_idx as usize);
-            model.apply_to_raw_lines(&mut lines);
-            drop(lines);
-            *self.is_dirty.borrow_mut() = true;
-            self.sync_document();
+        let result = {
+            let mut lines = self.raw_lines.borrow_mut();
+            match TableEditViewModel::from_raw_lines(&lines, line_idx) {
+                Some(mut model) => {
+                    model.add_col(col_idx as usize);
+                    Some(model.apply_to_raw_lines(&mut lines))
+                }
+                None => None,
+            }
+        };
+        match result {
+            Some(Ok(_)) => {
+                *self.is_dirty.borrow_mut() = true;
+                self.sync_document();
+            }
+            Some(Err(e)) => self.toast(e),
+            None => {}
         }
     }
 
     pub(crate) fn handle_table_delete(&self, line_idx: i32) {
         let line_idx = line_idx as usize;
         let mut lines = self.raw_lines.borrow_mut();
-        if line_idx < lines.len() {
-            let mut end_idx = line_idx;
-            for i in line_idx..lines.len() {
-                if lines[i].trim().to_uppercase().starts_with("[/TBL]") {
-                    end_idx = i;
-                    break;
-                }
-            }
-            lines.drain(line_idx..=end_idx);
-            if lines.is_empty() {
-                lines.push(String::new());
-            }
-            drop(lines);
-            *self.is_dirty.borrow_mut() = true;
-            self.sync_document();
+        if line_idx >= lines.len() {
+            return;
         }
+        // Why: 종료 태그 별칭([/TBL]/[/TL]/[/TB]) 3종을 모두 인식 (WS2-a, G4).
+        //      미발견 시 1줄만 지우면 본문·닫는 태그가 고아로 남으므로 삭제를 중단한다.
+        let Some(end_idx) = find_table_end(&lines, line_idx) else {
+            drop(lines);
+            if let Some(ui) = self.ui.upgrade() {
+                // i18n:S8 — 삭제 취소 사유 토스트 (S8-4)
+                ui.set_toast_message(self.tr("toast.table_tag_missing").into());
+                ui.set_show_toast(true);
+            }
+            return;
+        };
+        lines.drain(line_idx..=end_idx);
+        if lines.is_empty() {
+            lines.push(String::new());
+        }
+        drop(lines);
+        *self.is_dirty.borrow_mut() = true;
+        self.sync_document();
     }
 
     pub(crate) fn handle_insert_table(&self) {

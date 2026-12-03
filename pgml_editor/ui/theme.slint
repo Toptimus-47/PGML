@@ -57,6 +57,8 @@ export global Theme {
     out property <length> space-xs: 4px;
     out property <length> space-sm: 8px;
     out property <length> space-md: 16px;
+    // 중첩 1단계의 시각 들여쓰기 폭 (ADR-S6 §2.2-4) — 깊이→픽셀 변환의 단일 출처.
+    out property <length> indent-step: 16px;
     out property <length> space-lg: 24px;
     out property <length> space-xl: 32px;
 
@@ -75,4 +77,10 @@ export global Theme {
     out property <length> sidebar-width: 256px;
     out property <length> line-number-width: 48px;
     out property <length> status-bar-height: 40px;
+
+    // --- Sprint 5: 표현 완성 ---
+    // [HL] 강조 배경. 텍스트 색 대비를 유지하도록 반투명 노랑을 쓴다 (S5-4).
+    out property <color> highlight-surface: rgba(255, 236, 138, 0.72);
+    // 각주 참조 마커의 상단첨자 근사 크기 (S5-5).
+    out property <length> font-size-footnote: 10px;
 }
