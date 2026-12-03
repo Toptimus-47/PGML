@@ -8,11 +8,27 @@
 
 | ID | Task | 우선순위 | 수정 대상 파일 | 상태 |
 | :--- | :--- | :---: | :--- | :---: |
-| **pgml-hotfix-pdf-001** | PDF 내보내기 파이프라인 정합성 수정 (PdfRenderer 연동) | **최상** | [file.rs](file:///home/toptimus47/PGML_Editor/src/handlers/file.rs) | To-Do 📋 |
-| **pgml-hotfix-pdf-002** | PDF 렌더링 레이아웃(줄바꿈, 테이블 그리드) 및 CJK 폰트 최적화 | **상** | [pdf_renderer.rs](file:///home/toptimus47/PGML_Editor/src/pdf_renderer.rs) | To-Do 📋 |
-| **pgml-hotfix-ux-001** | Untitled.pgml 무제 문서 바로 저장 방지 (FileDialog 유도) | **중** | [file.rs](file:///home/toptimus47/PGML_Editor/src/handlers/file.rs) | To-Do 📋 |
-| **pgml-hotfix-ux-002** | Unicode Italic 우회 로직 제거 및 표준 Slint 이탤릭 복원 | **중** | [editor_adapter.rs](file:///home/toptimus47/PGML_Editor/src/editor_adapter.rs) | To-Do 📋 |
-| **pgml-hotfix-perf-001** | 대용량 문서 편집 시 타이핑 렉 방지 최적화 (디바운싱/Dirty Check) | **상** | [mod.rs](file:///home/toptimus47/PGML_Editor/src/handlers/mod.rs) | To-Do 📋 |
+| **pgml-hotfix-pdf-001** | PDF 내보내기 파이프라인 정합성 수정 (PdfRenderer 연동) | **최상** | [file.rs](../pgml_editor/src/handlers/file.rs) | ✅ 완료 (검증됨) |
+| **pgml-hotfix-pdf-002** | PDF 렌더링 레이아웃(줄바꿈, 테이블 그리드) 및 CJK 폰트 최적화 | **상** | [pdf_renderer.rs](../pgml_editor/src/pdf_renderer.rs) | 📋 To-Do → `hotfix-pdf-layout-001` |
+| **pgml-hotfix-ux-001** | Untitled.pgml 무제 문서 바로 저장 방지 (FileDialog 유도) | **중** | [file.rs](../pgml_editor/src/handlers/file.rs) | 🔀 통합 → `fs-save-path-001` |
+| **pgml-hotfix-ux-002** | Unicode Italic 우회 로직 제거 및 표준 Slint 이탤릭 복원 | **중** | [editor_adapter.rs](../pgml_editor/src/editor_adapter.rs) | 🔀 통합 → `WS6-2` |
+| **pgml-hotfix-perf-001** | 대용량 문서 편집 시 타이핑 렉 방지 최적화 (디바운싱/Dirty Check) | **상** | [handlers/mod.rs](../pgml_editor/src/handlers/mod.rs) | 📋 To-Do → `hotfix-perf-001` |
+
+> ## ⚠️ 보드 정리 기록 (ADR-004 확정 시점)
+>
+> 이 파일은 **2026-07-16 시점 리뷰를 근거로 작성되어 일부가 이미 낡았다.** 아래와 같이 정리한다.
+>
+> | 항목 | 판정 | 근거 |
+> |---|---|---|
+> | `pgml-hotfix-pdf-001` | **이미 완료** | [`file.rs:137`](../pgml_editor/src/handlers/file.rs:137)이 `PdfRenderer`를 사용하고 `pdf_exporter.rs`는 저장소에 존재하지 않는다 |
+> | `pgml-hotfix-ux-001` | **더 약한 중복** | Untitled만 막고 "다른 디렉터리 파일을 열고 저장하면 basename에 기록"되는 결함은 남는다. `fs-save-path-001`(WS1)이 상위 호환으로 대체한다 |
+> | `pgml-hotfix-ux-002` | **3중 중복** | 본 파일 · [`kanban.md`](kanban.md) Phase 6의 `pgml-formatflags-000` · `WS6-2`가 같은 작업이다. ADR-004 G7로 방향이 확정되어 `WS6-2`로 단일화 |
+> | `pgml-hotfix-pdf-002` | **유효** | PDF 줄바꿈·표 그리드·CJK는 별도 영역. 우선순위 P2로 [`kanban.md`](kanban.md) 백로그에 승계 |
+> | `pgml-hotfix-perf-001` | **유효** | 타이핑 디바운싱은 미착수. P2로 승계 |
+>
+> **경로 표기 정정:** 원본 표의 `file:///home/toptimus47/PGML_Editor/src/...` 경로는 `pgml_editor/src/...`가 빠진 낡은 표기였다. 상대 경로로 교체했다.
+>
+> **실행 보드 단일화:** root [`kanban.md`](kanban.md)를 유일한 실행 보드로 사용한다. 이 파일은 **이력·근거 기록 전용**이며, 신규 태스크는 `kanban.md`에만 등록한다.
 
 ---
 

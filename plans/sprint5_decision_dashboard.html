@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sprint 5 결정 대시보드 — 표현 완성</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #161a23;
+    --surface-2: #1d2330;
+    --line: #2a3242;
+    --text: #e6e9ef;
+    --muted: #9aa4b8;
+    --primary: #6ea8fe;
+    --ok: #3ddc97;
+    --warn: #ffb454;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 120px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    line-height: 1.62;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 40px 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 18px 0;
+  }
+  .question { color: var(--primary); font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .context { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .opt {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color .15s, transform .15s;
+  }
+  .opt:hover { border-color: var(--primary); transform: translateY(-1px); }
+  .opt.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+  .opt .tag { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+  .opt .name { font-size: 15px; font-weight: 700; margin: 4px 0 10px; }
+  .opt.reco .name::after {
+    content: "권장";
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--ok);
+    padding: 1px 7px;
+    border-radius: 999px;
+    vertical-align: middle;
+  }
+  ul.pros, ul.cons { margin: 4px 0 0 0; padding-left: 18px; font-size: 13px; }
+  ul.pros li::marker { color: var(--ok); }
+  ul.cons li::marker { color: var(--bad); }
+  .label { font-size: 11px; color: var(--muted); margin-top: 10px; text-transform: uppercase; letter-spacing: .07em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+  code {
+    background: #0b0e14;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 12.5px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  pre {
+    background: #0b0e14;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  pre code { background: none; border: none; padding: 0; }
+  .fixed { display: flex; gap: 10px; align-items: baseline; font-size: 13px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .fixed:last-child { border-bottom: none; }
+  .fixed .id {
+    color: var(--bg);
+    background: var(--primary);
+    font-weight: 700;
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    min-width: 46px;
+    text-align: center;
+  }
+  .warnbox {
+    border-left: 3px solid var(--warn);
+    background: rgba(255, 180, 84, .07);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-top: 14px;
+  }
+  .summary {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 16px;
+    width: min(1140px, calc(100% - 32px));
+    background: #0b0e14;
+    border: 1px solid var(--primary);
+    border-radius: 12px;
+    padding: 14px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 12px 32px rgba(0,0,0,.5);
+  }
+  .codes { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; }
+  .codes b { color: var(--ok); }
+  button {
+    background: var(--primary);
+    color: #08101f;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(1.08); }
+  .hint { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Sprint 5 결정 대시보드 — 표현 완성</h1>
+  <p class="lead">
+    대상: <code>plans/sprint_roadmap.md</code> Sprint 5 · 선행: Sprint 2·4 완료(<code>S4-8</code> GUI 검증은 미검증 승계) ·
+    WIP = 1 · 공통 검증 <code>cargo build/test/clippy --workspace --all-targets</code> (경고 0)
+  </p>
+
+  <!-- 0. 결정 범위 -->
+  <div class="card">
+    <div class="question">결정 범위</div>
+    <p class="context">
+      Sprint 5의 6개 작업 항목 중 <b>고위험 2건만</b> A/B 비교 대상입니다.
+      나머지 4건은 아래 <b>고정 A안</b>으로 확정하며 이 대시보드에서 재론하지 않습니다.
+    </p>
+    <div class="fixed"><span class="id">고정</span><span><b>UIRenderer 이중 경로 단일화</b> — <code>render_with_raw_lines()</code>를 유일 진입점으로 확정. AST-only 경로(<code>impl Renderer for UIRenderer</code> → <code>ui::block_to_lines</code> → 6개 <code>*_to_lines</code>)는 삭제하고 테스트를 <code>render_with_raw_lines</code>로 이관 (운영 코드는 이미 raw-aware 경로만 사용 중)</span></div>
+    <div class="fixed"><span class="id">고정</span><span><b>HTML/Markdown 내보내기 노출</b> — <code>handle_export_pdf()</code> 패턴 복제: rfd 저장 대화상자 + AST 파싱 실패 시 한글 토스트 + 성공 토스트, 메뉴 항목 2개 추가</span></div>
+    <div class="fixed"><span class="id">고정</span><span><b>Markdown 정확성</b> — 문서 단위 각주 라벨 맵(1..n)으로 정의/참조 통일(현행 정의는 <code>"note"</code>, 참조는 숫자 → 실결함), 표 셀 <code>|</code> 및 인라인 특수문자 이스케이프, Highlight/Color는 <code><mark></code>/<code><span style></code> 인라인 HTML로 출력(현행 "unsupported" 주석 제거)</span></div>
+    <div class="fixed"><span class="id">고정</span><span><b>표시 우선순위</b> — 하이라이트/각주는 미리보기 라인(<code>PGMLRichLine</code>)과 표 셀(<code>SlintCell</code>) 양쪽에 동일 규칙 적용</span></div>
+    <div class="warnbox">
+      <b>실측 근거</b> — <code>inline_spans_to_span_data()</code>(ui_renderer.rs:208)가
+      <code>SpanAttr::Highlight</code>와 <code>SpanAttr::FootnoteRef</code>를 버리고 있고(L227-230),
+      코어 <code>SpanData</code>(span.rs:7)에는 두 정보를 담을 필드가 없으며,
+      <code>PGMLRichLine</code>은 <code>HorizontalLayout</code> 상속이라(editor.slint:53)
+      소스 주석(L152)에 "wrap 사용 시 컴파일 오류로 제거" 기록이 남아 있습니다.
+    </div>
+  </div>
+
+  <!-- D1 -->
+  <h2>D1 — SpanData 계약 확장 방식</h2>
+  <div class="card">
+    <div class="question">Q. 하이라이트·각주 마커를 UI까지 전달할 때 코어 타입 계약을 어떻게 다룰까요?</div>
+    <p class="context">표시 모델의 단일 소유자를 <b>코어</b>로 둘지, <b>편집기</b>로 둘지의 문제입니다.</p>
+    <div class="grid">
+      <div class="opt reco" data-d="1" data-k="A" onclick="pick(this)">
+        <div class="tag">A안</div>
+        <div class="name">코어 SpanData 확장</div>
+        <pre><code>// pgml/src/span.rs
+pub struct SpanData {
+    pub text: String,
+    pub bold: bool,
+    // ...
+    pub color: String,
+    #[serde(default)]
+    pub highlight: bool,        // HL
+    #[serde(default)]
+    pub footnote: Option<u32>, // FootnoteRef(1..)
+}</code></pre>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>SSOT 유지 — 표시 모델이 한 곳에서 정의</li>
+          <li>InlineSpan → SpanData → Slint 변환이 1:1 유지, 누락 지점 소멸</li>
+          <li>표 셀(<code>CellData.spans</code>)과 본문이 자동으로 같은 규칙</li>
+          <li>Sprint 5 로드맵 원안("SpanData에 각주/하이라이트 필드 추가")과 일치</li>
+        </ul>
+        <div class="label">단점 / 리스크</div>
+        <ul class="cons">
+          <li>코어 공개 계약 변경 → 생성 지점 전수 갱신(ui_renderer:234, editor_adapter:62/91, 테스트 헬퍼)</li>
+          <li>serde 하위호환(<code>#[serde(default)]</code>) 및 API.md 동기화 필요</li>
+        </ul>
+      </div>
+      <div class="opt" data-d="1" data-k="B" onclick="pick(this)">
+        <div class="tag">B안</div>
+        <div class="name">편집기 전용 래퍼(UiSpan)</div>
+        <pre><code>// pgml_editor/src/process_line.rs
+pub struct UiSpan {
+    pub base: pgml::span::SpanData, // 코어 계약 동결
+    pub highlight: bool,
+    pub footnote: Option<u32>,
+}</code></pre>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>코어 크레이트 무변경 — <code>pgml</code> 라이브러리 외부 소비자 영향 0</li>
+          <li>Sprint 5 변경 범위가 편집기 크레이트로 국한</li>
+        </ul>
+        <div class="label">단점 / 리스크</div>
+        <ul class="cons">
+          <li><code>InlineSpan → SpanData → UiSpan</code> 3단 변환 — 필드 추가마다 3곳 수정</li>
+          <li>실사용 표시 모델이 <code>UiSpan</code>으로 이동 → SSOT 이원화</li>
+          <li>표 셀(<code>CellData</code>) 경로를 별도로 다시 뚫어야 함(중복 위험)</li>
+          <li><code>types.slint</code>의 <code>SpanData</code> 이름과 코어 <code>SpanData</code> 혼동</li>
+        </ul>
+      </div>
+    </div>
+    <p class="context" style="margin-top:14px">
+      <b>판정 기준:</b> 표시 모델의 단일 소유자. D2=A(행별 레이아웃 유지)를 택하면 표 셀까지 같은 규칙을 적용해야 하므로 A안이 유리합니다.
+    </p>
+  </div>
+
+  <!-- D2 -->
+  <h2>D2 — 미리보기 줄바꿈 전략</h2>
+  <div class="card">
+    <div class="question">Q. <code>PGMLRichLine</code>이 <code>HorizontalLayout</code> 기반이라 긴 문단이 가로로 넘칩니다. 래핑 지점 계산을 누가 담당할까요?</div>
+    <p class="context">
+      Slint에는 리치 텍스트 flow-wrap 기능이 없습니다. 계산 주체를 Rust로 가져올지, 네이티브 <code>Text</code>로 넘길지의 문제입니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-d="2" data-k="A" onclick="pick(this)">
+        <div class="tag">A안</div>
+        <div class="name">Rust 사전 계산 래핑 + 행별 Layout</div>
+        <pre><code>ProcessedLine {
+    spans: [SpanData],           // 기존(논리 라인)
+    wrapped_spans: [[SpanData]], // 신규(시각 행 배열)
+}
+// 폭 추정: 한글·CJK=2, 그 외=1, 탭=4
+// 초기 예산: WRAP_CHARS_PER_ROW 상수
+// 분할: span 경계 + 문자 경계 모두 지원</code></pre>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>결정적이고 <b>단위 테스트 가능</b>(폰트·GPU 없이 검증)</li>
+          <li>스타일·하이라이트·각주 마커 렌더가 그대로 유지(D1과 상충 없음)</li>
+          <li>논리 라인 1개 = <code>ProcessedLine</code> 1개 불변 유지(줄 번호/캐럿 매핑 보존)</li>
+        </ul>
+        <div class="label">단점 / 리스크</div>
+        <ul class="cons">
+          <li>비례폰트 폭 추정 오차 → 여유 마진으로 흡수, 후속 실측으로 정교화</li>
+          <li>창 폭 변경 시 재계산 경로 필요 → 초기에는 고정 예산, 후속 과제로 분리</li>
+        </ul>
+      </div>
+      <div class="opt" data-d="2" data-k="B" onclick="pick(this)">
+        <div class="tag">B안</div>
+        <div class="name">단일 Text + 네이티브 word-wrap</div>
+        <pre><code>// span들을 하나의 Text로 병합
+Text {
+    text: line.clean-text;
+    wrap: word-wrap;      // Slint 네이티브
+    // 서식이 섞인 라인은 스타일 병합 또는 plain
+}</code></pre>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>Slint 네이티브 폭 계산으로 정확, 리사이즈 자동 대응</li>
+          <li>구현 코드량 최소</li>
+        </ul>
+        <div class="label">단점 / 리스크</div>
+        <ul class="cons">
+          <li>혼합 서식 라인에서 스타일 손실 — 기존 기능 <b>회귀</b></li>
+          <li>하이라이트 배경·각주 상단첨자를 요소 단위로 그릴 수 없어 <b>D1 결과와 상충</b></li>
+          <li>표 셀 경로와 렌더 규칙이 갈라져 이중 구현 발생</li>
+        </ul>
+      </div>
+    </div>
+    <p class="context" style="margin-top:14px">
+      <b>판정 기준:</b> 서식 보존(회귀 없음)과 리사이즈 대응의 우선순위. 서식 보존이 우선이면 A안입니다.
+    </p>
+  </div>
+
+  <!-- 산출물 -->
+  <h2>확정 후 산출물</h2>
+  <div class="card">
+    <p class="context">
+      선택 결과는 Sprint 5의 SSOT로 동결됩니다. Code 모드는 확정된 시그니처·상수·불변식을 그대로 구현하며,
+      변경이 필요하면 기록을 먼저 개정합니다.
+    </p>
+    <table>
+      <tr><th>산출물</th><th>위치</th><th>성격</th></tr>
+      <tr><td>결정 기록(ADR-S5)</td><td><code>plans/sprint5_decision_record.md</code></td><td>계약 동결(시그니처·상수·불변식)</td></tr>
+      <tr><td>Sprint 5 SDD</td><td><code>Documents/SDD_Sprint5_Expression_Completeness.md</code></td><td>정책·리스크·완료 기준</td></tr>
+      <tr><td>작업 보드</td><td><code>kanban.md</code></td><td>WIP=1, 완료 시 vaporize</td></tr>
+      <tr><td>Sprint 4 마감</td><td><code>Documents/Sprint4_Retrospective.md</code></td><td>회고 + <code>S4-8</code> 미검증 승계 표기</td></tr>
+    </table>
+  </div>
+
+  <div class="summary">
+    <div>
+      <div class="hint">아래 코드를 그대로 회신하면 확정됩니다.</div>
+      <div class="codes" id="codes">Sprint5 <b>D1=?</b> <b>D2=?</b></div>
+    </div>
+    <button onclick="copyCodes()">선택 요약 복사</button>
+  </div>
+</div>
+
+<script>
+  var state = { 1: null, 2: null };
+
+  function pick(el) {
+    var d = el.getAttribute('data-d');
+    var k = el.getAttribute('data-k');
+    var nodes = document.querySelectorAll('.opt[data-d="' + d + '"]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].classList.remove('selected');
+    el.classList.add('selected');
+    state[d] = k;
+    render();
+  }
+
+  function render() {
+    var d1 = state[1] ? state[1] : '?';
+    var d2 = state[2] ? state[2] : '?';
+    document.getElementById('codes').innerHTML =
+      'Sprint5 <b>D1=' + d1 + '</b> <b>D2=' + d2 + '</b>';
+  }
+
+  function copyCodes() {
+    var text = document.getElementById('codes').innerText;
+    if (navigator.clipboard) { navigator.clipboard.writeText(text); }
+  }
+</script>
+</body>
+</html>

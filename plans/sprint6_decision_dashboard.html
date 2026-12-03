@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sprint 6 결정 대시보드 — 구조 확장 및 마감</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #161a23;
+    --surface-2: #1d2330;
+    --line: #2a3242;
+    --text: #e6e9ef;
+    --muted: #9aa4b8;
+    --primary: #6ea8fe;
+    --ok: #3ddc97;
+    --warn: #ffb454;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 140px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    line-height: 1.62;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 40px 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 18px 0;
+  }
+  .question { color: var(--primary); font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .context { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .context code { color: var(--text); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .opt {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color .15s, transform .15s;
+  }
+  .opt:hover { border-color: var(--primary); transform: translateY(-1px); }
+  .opt.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+  .opt .tag { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+  .opt .name { font-size: 15px; font-weight: 700; margin: 4px 0 10px; }
+  .opt.reco .name::after {
+    content: "권장";
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--ok);
+    padding: 1px 7px;
+    border-radius: 999px;
+    vertical-align: middle;
+  }
+  .opt.grave .name::after {
+    content: "기각";
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--bad);
+    padding: 1px 7px;
+    border-radius: 999px;
+    vertical-align: middle;
+  }
+  ul.pros, ul.cons { margin: 4px 0 0 0; padding-left: 18px; font-size: 13px; }
+  ul.pros li::marker { color: var(--ok); }
+  ul.cons li::marker { color: var(--bad); }
+  .label { font-size: 11px; color: var(--muted); margin-top: 10px; text-transform: uppercase; letter-spacing: .07em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+  code {
+    background: #0b0e14;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 12.5px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  pre {
+    background: #0b0e14;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  pre code { background: none; border: none; padding: 0; }
+  .fixed { display: flex; gap: 10px; align-items: baseline; font-size: 13px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .fixed:last-child { border-bottom: none; }
+  .fixed .id {
+    color: var(--bg);
+    background: var(--primary);
+    font-weight: 700;
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    min-width: 46px;
+    text-align: center;
+    flex: none;
+  }
+  .warnbox {
+    border-left: 3px solid var(--warn);
+    background: rgba(255, 180, 84, .07);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-top: 14px;
+  }
+  .badbox {
+    border-left: 3px solid var(--bad);
+    background: rgba(255, 107, 107, .07);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-top: 14px;
+  }
+  .summary {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 16px;
+    width: min(1140px, calc(100% - 32px));
+    background: #0b0e14;
+    border: 1px solid var(--primary);
+    border-radius: 12px;
+    padding: 14px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 12px 32px rgba(0,0,0,.5);
+  }
+  .codes { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; }
+  .codes b { color: var(--ok); }
+  button {
+    background: var(--primary);
+    color: #08101f;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.ghost { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .progress { font-size: 12px; color: var(--muted); }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Sprint 6 결정 대시보드 — 문법 확장 및 불변식 고정 (분할 확정)</h1>
+  <p class="lead">
+    대상: <a href="sprint_roadmap.md">plans/sprint_roadmap.md</a> Sprint 6 ·
+    선행: Sprint 1~5 종료(closed) · <code>S4-8</code>(GUI 수동 검증)은 미검증 승계 ·
+    WIP = 1 · 공통 검증: <code>cargo build --workspace && cargo test --workspace && cargo clippy --workspace --all-targets</code> (경고 0)
+  </p>
+
+  <div class="card">
+    <div class="question">✅ 확정 접수 (2026-07) — 이 대시보드는 결정 완료 상태입니다</div>
+    <p class="context">
+      <b>확정 코드:</b> <code>Sprint6 D1=A D2=A D3=A D4=A D5=A D6=A D7=B D8=B D9=A D10=A</code>
+      (권장안 대비 <b>D8 만 B</b> — Rust <code>tr()</code> + 로케일 JSON 채택)
+    </p>
+    <div class="warnbox">
+      <b>분할 확정:</b> 확정 <code>D8=B</code> 가 UI 배선 전량 변경 + 설정 경로 의존을 동반해 Sprint 6 규모가 급증했으므로,
+      사용자 허가(Sprint 7·8 연장)에 따라 <b>Sprint 6 범위를 코어 문법으로 제한</b>하고 잔여를 Sprint 7·8 로 분할했습니다.
+      <ul>
+        <li>분할 계약 SSOT — <a href="sprint6_7_8_split_plan.md">plans/sprint6_7_8_split_plan.md</a></li>
+        <li>Sprint 6 결정 기록(ADR-S6) — <a href="sprint6_decision_record.md">plans/sprint6_decision_record.md</a></li>
+        <li>D1 개정 — “전체 7항목 순차” → <b>“ADR 선행 + 코어 한정 + 7·8 분할”</b> (ADR 선행 원칙만 유지)</li>
+        <li>착지점 — Sprint 6: <code>D1·D2·D3</code> / Sprint 7: <code>D4·D5·D7·D9</code> / Sprint 8: <code>D6·D8·D10</code></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="question">0. 이 대시보드의 사용법</div>
+    <p class="context">
+      아래 <b>D1 ~ D10</b> 카드에서 각 항목의 안을 하나씩 클릭하십시오. 모든 항목이 선택되면 하단 요약 바에서
+      <code>Sprint6 D1=A D2=A …</code> 형태의 확정 코드를 복사해 전달하면, 해당 코드 그대로 ADR-S6 결정 기록과
+      SDD를 동결하고 구현에 착수합니다. 각 카드의 근거 링크는 실제 소스 라인을 가리킵니다.
+    </p>
+  </div>
+
+  <!-- ─────────────────────────── 실측 근거 ─────────────────────────── -->
+  <h2>실측 근거 (2026-07 현재 코드)</h2>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>로드맵 항목</th><th>현행 코드</th><th>격차</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>중첩 목록·인용문 (R11)</td>
+          <td>
+            AST는 이미 중첩 지원 — <a href="../pgml/src/ast.rs">ListItem.children</a>,
+            <a href="../pgml/src/ast.rs">BlockQuote.children</a><br>
+            파서는 평탄 — <a href="../pgml/src/parser/block.rs">parse_list()</a> 는 항목당 Paragraph 1개만 생성<br>
+            lexer는 <code>is_line_start</code>(선행 공백 불허) — 들여쓴 <code>- </code>는 리터럴 텍스트<br>
+            렌더러 <a href="../pgml_editor/src/ui/list.rs">render_list_block()</a> 은 비-Paragraph 자식(=중첩 목록)을 <b>조용히 폐기</b>
+          </td>
+          <td>명세 §1.4·§1.5 에 중첩 규칙 <b>부재</b>. 렌더 라인 수가 <code>items.len()</code> 기반이라 중첩 시 raw 1:1 매핑 불변식이 깨진다</td>
+        </tr>
+        <tr>
+          <td>직렬화기·포맷터 (R13)</td>
+          <td>문서 단위 AST→PGML <b>없음</b>. 표만 <a href="../pgml_editor/src/table_editor.rs">try_to_pgml_markup()</a> 존재(별칭 보존 G4·탭 정본 G2 구현됨)</td>
+          <td>코어/에디터 배치와 정규화 강도를 먼저 정해야 한다</td>
+        </tr>
+        <tr>
+          <td>사이드바·메뉴 (R7·R8)</td>
+          <td>
+            ☰ 토글·메뉴 6항목 동작 ✅ · Settings 패널 + <a href="../pgml_editor/src/handlers/mod.rs">on_table_edit_mode_changed</a> 저장 ✅
+          </td>
+          <td>
+            <code>Recent Documents</code>/<code>Explorer</code>/<code>Guide</code>/<code>Cloud</code> 는 활성 상태만 바뀌고 패널·데이터 없음.
+            <code>settings-opened</code> 는 Rust 미배선(포커스 이동만). 설정 경로는 CWD 상대 <code>.local_data/.preferences</code>
+          </td>
+        </tr>
+        <tr>
+          <td>i18n·문구 정책 (R26)</td>
+          <td>Slint 사용자향 문자열이 전부 영어(<code>WORKSPACE</code>, <code>Explorer</code>, <code>Open File</code>, <code>Table Edit Mode</code> 등)</td>
+          <td>전역 규칙(사용자향 한국어) <b>위반 상태</b></td>
+        </tr>
+        <tr>
+          <td>escape_html 정책 (R14)</td>
+          <td><a href="../pgml/src/span.rs">escape_html()</a> 는 문자 단위 단일 인코딩으로 이미 정상(테스트 4건 고정). <a href="../pgml_editor/src/html_renderer.rs">html_renderer.rs</a> 도 텍스트당 1회만 적용</td>
+          <td>코드 수정 불필요 — 정책 명문화만 남음</td>
+        </tr>
+        <tr>
+          <td>자동 저장·복구 (R28)</td>
+          <td><a href="../pgml_editor/src/handlers/file.rs">atomic_write()</a> 만 존재</td>
+          <td>스냅샷·복구 경로 전무</td>
+        </tr>
+        <tr>
+          <td>테스트 보강 (R24·R25)</td>
+          <td>실제 PGML 픽스처 1종(<code>sample_comprehensive.pgml</code>)만. 나머지는 XML mockup. Slint 자동화 부재</td>
+          <td>픽스처 확대 + UI 스모크 여부 결정 필요</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="warnbox">
+      <b>구조적 경고:</b> 중첩 구조는 파서·렌더러·라인 매핑 3곳을 동시에 건드립니다.
+      <code>ProcessedLine</code> 1개 ↔ raw 1줄 매핑은 Sprint 5에서 동결된 불변식(ADR-S5 §2.2-6)이므로,
+      중첩 도입은 “매핑을 깨지 않고 표현 깊이를 전달하는 방법”을 먼저 정해야 합니다(D3).
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── 고정 A안 ─────────────────────────── -->
+  <h2>고정 A안 (재론 없음)</h2>
+  <div class="card">
+    <div class="fixed"><span class="id">F1</span><span><b>escape_html 정책</b> — 문자 단위 단일 인코딩(<code>& → &amp;</code> 포함)을 정본으로 유지하고, 코드/일반 텍스트 동일 규칙을 <code>docs/API.md</code> 에 명문화한다. 기존 엔티티 문자열을 보존하는 “이중 인코딩 회피” 방식은 채택하지 않는다(원문 손실 위험).</span></div>
+    <div class="fixed"><span class="id">F2</span><span><b>실제 PGML 픽스처 확대</b> — XML mockup(<code>sample_basic/complex/error.pgml</code>)은 mock_parser 전용으로 유지하고, 실제 문법 픽스처를 목록·중첩·표·각주 조합으로 추가한다.</span></div>
+    <div class="fixed"><span class="id">F3</span><span><b>메뉴·☰ 현행 유지</b> — 이미 동작하는 <a href="../pgml_editor/ui/editor.slint">menu-clicked/show-menu</a> 와 파일 메뉴 6항목(New/Open/Save/Save As/PDF/HTML/MD)은 변경하지 않고, 미배선 항목만 채운다.</span></div>
+    <div class="fixed"><span class="id">F4</span><span><b>S4-8 GUI 수동 검증 분리 유지</b> — Sprint 6 백로그에 포함하지 않는다(검증 주체 = 사용자).</span></div>
+  </div>
+
+  <!-- ─────────────────────────── D1 ─────────────────────────── -->
+  <h2>D1 — Sprint 6 범위·순서</h2>
+  <div class="card" data-dec="1">
+    <div class="question">질문: 7개 작업군을 어떤 범위·순서로 처리하는가?</div>
+    <p class="context">
+      작업군: ① 중첩 구조 ② 직렬화기/포맷터 ③ 사이드바·최근문서·설정 ④ i18n 한국어화
+      ⑤ escape_html 정책 ⑥ 자동 저장/복구 ⑦ 테스트 보강.
+      Sprint 5 까지의 관례는 “결정 동결(ADR) → 계약 확정(SDD) → 구현” 이었습니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name">ADR-S6 선행 + 코어 한정 (Sprint 7·8 분할) — <b>✅ 확정(개정)</b></div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>ADR-S6 선행 원칙은 유지하고, Sprint 6 에서는 <b>중첩 문법 + 픽스처 + escape 정책</b>만 수행</li>
+          <li>직렬화기·포맷터·XDG·자동 저장은 Sprint 7, 최근문서·i18n·Slint 스모크는 Sprint 8 로 이관</li>
+          <li>중첩은 안전망(픽스처·평탄화 회귀)과 같은 스프린트에 두어 원인 분리를 보장</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>7개 작업군 = 최대 규모 스프린트 — 중간 마감 기록 필수</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name">문서 구조 우선(중첩+직렬화기만)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>가장 위험한 두 항목에 집중, 품질 상한 확보</li>
+          <li>사이드바/i18n/자동 저장은 후속 스프린트로 분리</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>사용자향 영어 UI(규칙 위반)가 계속 잔존</li>
+          <li>로드맵상 Sprint 7이 없어 미완이 영구 잔여로 남을 수 있음</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">주변 기능 우선(최근문서/설정/i18n/자동저장)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>규칙 위반(i18n) 해소 및 실사용 편의가 즉시 개선</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>중첩/직렬화기가 이월되면 렌더러 계약 변경이 또 한 번 필요</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">i18n 최우선 후 순차</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>전역 규칙(사용자향 한국어) 위반을 첫 태스크에서 해소</li>
+          <li>이후 모든 신규 UI 문구가 한국어 기준으로 작성됨</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>이후 추가되는 사이드바 패널 문구를 2회 손대게 됨</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D2 ─────────────────────────── -->
+  <h2>D2 — 중첩 목록·인용문 문법</h2>
+  <div class="card" data-dec="2">
+    <div class="question">질문: 중첩 깊이를 원문에서 어떻게 표현하는가? (명세 SSOT 개정 필요)</div>
+    <p class="context">
+      현행 명세 §1.4·§1.5 에는 중첩 규칙이 없습니다. lexer 는 <code>is_line_start</code>
+      (앞에 <code>\n</code> 만 허용)에서만 <code>- </code>/<code>> </code> 를 블록 표식으로 인정하므로,
+      선행 공백이 있는 표식은 현재 <b>리터럴 텍스트</b>입니다. ADR-004 G2 는 표 셀 구분자의 정본을
+      <b>탭</b>으로 확정했습니다(공백 4개는 읽기 관용).
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name">선행 탭 1개 = 1단계 (정본), 공백 4개 = 읽기 관용</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>ADR-004 G2(탭 정본 / 공백 4개 관용)와 완전 일관 — 학습 비용 0</li>
+          <li>들여쓰기 폭 모호성 제거(탭 1개 = 깊이 1)</li>
+          <li>lexer 는 <code>Token::UnorderedList{indent}</code> 형태로 깊이만 실어 보내면 됨</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>기존에 공백 2칸으로 들여쓴 문서는 중첩으로 해석되지 않음(관용 규칙에 2칸 미포함)</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name">선행 공백 2칸 = 1단계 (정본)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>Markdown 사용자에게 익숙한 폭</li>
+          <li>탭 문자 혼입 문서와 공존 가능</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>G2(탭 정본)와 이중 정본이 되어 규칙 파편화</li>
+          <li>2칸/4칸 혼용 문서에서 깊이 해석 불일치</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">명시적 중첩 태그 도입(예: <code>[LI+]</code> / <code>[LI-]</code>)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>들여쓰기 관용 해석 문제가 원천적으로 사라짐</li>
+          <li>깊이 무제한·비정형 들여쓰기 문서와 충돌 없음</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>문법 표면 증가, 기존 문서 무영향이지만 작성 부담 큼</li>
+          <li>들여쓰기 기반 문서와의 상호 변환 규칙을 또 정의해야 함</li>
+        </ul>
+      </div>
+      <div class="opt grave" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">중첩 미지원 확정 (명세에 “평탄만”)</div>
+        <div class="label">기각 사유</div>
+        <ul class="cons">
+          <li>로드맵 완료 기준(“중첩 구조가 파싱·렌더링됨”) 미달</li>
+          <li>AST 는 이미 중첩을 표현 가능 — 구현 부재를 명세로 덮는 격</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D3 ─────────────────────────── -->
+  <h2>D3 — 중첩 구조의 라인 매핑·렌더 계약</h2>
+  <div class="card" data-dec="3">
+    <div class="question">질문: 중첩을 도입할 때 <code>ProcessedLine</code> ↔ raw 1:1 불변식(ADR-S5 §2.2-6)을 어떻게 보존하는가?</div>
+    <p class="context">
+      현행 <a href="../pgml_editor/src/ui/list.rs">list_raw_line_count()</a> 는 <code>items.len()</code>,
+      <a href="../pgml_editor/src/ui/list.rs">render_list_block()</a> 은 항목당 1줄을 만듭니다.
+      중첩이 들어오면 1개 항목이 여러 raw 줄(하위 항목)을 점유하므로, 이 등식을 그대로 두면
+      줄 번호·캐럿·표 편집 매핑이 어긋납니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name">raw 1줄 = ProcessedLine 1개 유지 + <code>indent_level</code> 필드 전달</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>불변식 보존 — 캐럿/줄번호/표 편집 매핑 무회귀</li>
+          <li>Slint 는 <code>indent_level</code> 만큼 들여쓰기 여백을 그림(구조는 파서가 이미 알고 있음)</li>
+          <li>렌더러는 “블록 → 줄 목록” 변환에서 자식 트리를 <b>깊이 우선 평탄화</b>하며 깊이를 기록</li>
+          <li>직렬화기(D4)도 같은 트리를 그대로 순회 → 왕복 보존 가능</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li><code>ProcessedLine</code>·Slint <code>LineData</code> 스키마 확장(전파 지점 전수 갱신)</li>
+          <li>깊이 우선 평탄화 순서가 raw 줄 순서와 일치하는지 회귀 테스트로 고정 필요</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name">중첩을 한 줄에 병합 렌더(“상위 — 하위”)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>스키마 변경 0</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>raw 줄 수와 렌더 줄 수가 여전히 불일치 → 매핑 문제 미해결</li>
+          <li>표/캐럿 이동 시 사용자가 보는 줄과 편집 줄이 달라짐</li>
+        </ul>
+      </div>
+      <div class="opt grave" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">원본 줄 텍스트 그대로 표시(파싱 결과는 평탄 유지)</div>
+        <div class="label">기각 사유</div>
+        <ul class="cons">
+          <li>구조 정보가 AST 에 반영되지 않아 직렬화기·렌더러가 중첩을 활용 불가</li>
+          <li>“중첩이 파싱됨” 완료 기준 미달(D2=D 와 동일 결함)</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">A안 + 표·코드블록은 중첩 대상에서 제외</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>A안의 부분집합 — 인용문/목록 안의 표까지 다루지 않아 초기 리스크 축소</li>
+          <li>중첩 허용 자식: 문단·목록·인용문·코드블록</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>인용문 안 표는 계속 리터럴/오류 — 명세에 제한을 명시해야 함</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D4 ─────────────────────────── -->
+  <h2>D4 — PGML 직렬화기 배치</h2>
+  <div class="card" data-dec="4">
+    <div class="question">질문: AST → PGML 재출력(정규화/자동 포맷)을 어느 크레이트에 두는가?</div>
+    <p class="context">
+      코어 크레이트 <code>pgml</code> 은 파서·렌더 계약의 SSOT 이고, <code>pgml_editor</code> 는 UI 의존을 가집니다.
+      표 직렬화 규칙(별칭 보존 G4, 탭 정본 G2, 셀 수 규칙 G3)은 이미
+      <a href="../pgml_editor/src/table_editor.rs">try_to_pgml_markup()</a> 에 구현돼 있습니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name"><code>pgml</code> 코어에 <code>serializer</code> 모듈 신설, 표 규칙은 코어로 승격</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>파서와 직렬화기가 같은 크레이트에서 왕복(round-trip) 계약을 보증</li>
+          <li>라이브러리 사용자도 <code>pgml::serialize(&doc)</code> 사용 가능(문서 정규화 파이프라인)</li>
+          <li>표 별칭·구분자 규칙이 UI 없이 테스트 가능</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li><code>table_editor</code> 의 직렬화 로직과 <b>중복 구현</b> 위험 → 코어 단일 구현으로 위임 정리 필요</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name"><code>pgml_editor</code> 에만 구현</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>코어 공개 API 표면을 늘리지 않음(레거시 호환 부담 0)</li>
+          <li>표 직렬화 기존 코드와 같은 크레이트에 있어 이동 최소</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>왕복 계약이 UI 크레이트에 갇혀 라이브러리 관점 가치 하락</li>
+          <li>코어 AST 변경 시 직렬화기 갱신이 다른 크레이트에서 이뤄져 SSOT 분산</li>
+        </ul>
+      </div>
+      <div class="opt grave" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name"><code>raw_lines</code> 공백 정규화만 수행(AST 미사용)</div>
+        <div class="label">기각 사유</div>
+        <ul class="cons">
+          <li>AST 와 원문 정합을 보증할 수 없어 “문서 정규화”가 구조적으로 불완전</li>
+          <li>파싱 오류가 있는 문서를 정상 포맷으로 오인시키는 위험</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">A안 + <code>pgml_editor</code> 는 위임 래퍼만(포맷 메뉴 = 코어 호출)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>A안의 구현 형태를 명시 — 편집기는 “현재 문서 파싱 → 코어 직렬화 → raw_lines 교체(1스텝 Undo)” 만 담당</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>A안과 사실상 동일 — 차이는 편집기 측 래퍼 규약을 계약에 명시하는지 여부</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D5 ─────────────────────────── -->
+  <h2>D5 — 포맷터 정규화 강도</h2>
+  <div class="card" data-dec="5">
+    <div class="question">질문: “자동 포맷”이 원문을 어디까지 바꾸는가?</div>
+    <p class="context">
+      ADR-004 는 원본 보존을 여러 곳에서 요구합니다: 표 별칭 보존(G4), 제목 구분자 3종 정본(G5),
+      코드 블록 내부 리터럴(G9), 셀 백틱 이스케이프(G11). 정규화는 이 규칙들과 충돌하지 않아야 합니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name">보수적 정규화 — 구조만 재출력, 원본 표기 보존</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>별칭(<code>TL</code>/<code>TB</code>/<code>TBL</code>)·제목 구분자·이스케이프 원형 유지 → G4/G5/G11 위반 0</li>
+          <li>사용자 문서 diff 최소화(포맷 실행이 “대량 변경”처럼 보이지 않음)</li>
+          <li>구조적 결함(빈 줄 과다·들여쓰기 불일치)만 교정</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>비정본 표기(공백형 제목 등)는 계속 남음 — 별도 경고 표시 필요</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name">완전 정규화 — 정본 표기로 전면 재작성</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>출력이 항상 단일 정본 형식 → 골든 테스트가 단순</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>G4(별칭 보존) 정면 위반 — 편집기가 저장 시 별칭을 바꾸면 명세 위반</li>
+          <li>사용자 원문 손실 폭이 커 Undo 1스텝 의존도가 위험 수준</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">A안 + 정본 위반 항목 리포트(수정은 사용자 확인 후)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>보수적 정규화에 진단 계층 추가 — 사용자 통제 유지</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>UI 추가 작업(리포트 패널) 필요 — 스프린트 규모 증가</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">포맷은 별도 파일 저장(“다른 이름으로 정규화 저장”)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>원본 무손실 — 리스크 최소</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>“문서 정규화” 사용 흐름이 번거로움(파일 2개 관리)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D6 ─────────────────────────── -->
+  <h2>D6 — 최근 문서 저장소</h2>
+  <div class="card" data-dec="6">
+    <div class="question">질문: 최근 문서 목록을 어디에 어떤 형식으로 저장하는가?</div>
+    <p class="context">
+      전역 규칙: 로컬 상태·임시 산출물은 <code>/.local_data</code> 에 격리.
+      현행 설정은 <code>.local_data/.preferences</code>(JSON) 입니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name"><code>.local_data/recent.json</code> 별도 파일 (최대 10건, 존재 검증)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>설정 파일과 관심사 분리 — 손상 시 서로 영향 없음</li>
+          <li>존재하지 않는 경로는 로드 시 자동 제거(죽은 항목 표시 방지)</li>
+          <li>규칙(<code>/.local_data</code> 격리) 준수</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>파일 1개 추가 관리</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name"><code>.preferences</code> 에 <code>recent_files</code> 필드 추가</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>파일 수 최소화, <code>load/save_preferences()</code> 재사용</li>
+          <li><code>#[serde(default)]</code> 로 하위호환 쉬움</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>목록이 매 저장마다 반복 기록되어 설정 쓰기 빈도 증가</li>
+          <li>설정 손상 시 최근 목록까지 함께 유실</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">OS 사용자 설정 경로(XDG)로 이전 후 저장</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>ADR-004 D2(“설정은 OS 사용자 설정 경로”)를 이번에 함께 해소</li>
+          <li>멀티 인스턴스/다중 프로젝트에서 상태 공유</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>설정 경로 마이그레이션(D7)을 함께 결정·구현해야 함</li>
+          <li>전역 규칙의 <code>/.local_data</code> 격리 조항과 해석 충돌 가능 — 예외 승인 필요</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">메모리 전용(세션 내 최근 문서)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>구현 최소 — 사이드바 패널만 채우면 됨</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>재시작 시 목록 소실 — “최근 문서” 기능 가치 대부분 상실</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D7 ─────────────────────────── -->
+  <h2>D7 — 설정 경로 정책 (ADR-004 D2 미해소분)</h2>
+  <div class="card" data-dec="7">
+    <div class="question">질문: 현재 CWD 상대 <code>.local_data/.preferences</code> 경로를 이번 스프린트에서 바꾸는가?</div>
+    <p class="context">
+      ADR-004 D2 는 “설정은 OS 사용자 설정 경로”로 결정됐지만 구현은 CWD 상대 경로입니다.
+      이는 실행 디렉터리에 따라 설정이 분리되는 결함입니다(같은 앱인데 다른 설정).
+    </p>
+    <div class="grid">
+      <div class="opt" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name">현행 유지 — Sprint 6 범위 외로 명시 기록</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>스프린트 규모 축소, 경로 변경으로 인한 사용자 설정 유실 0</li>
+          <li>D2 미해소를 SDD “미결” 표에 명시해 은폐하지 않음</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>ADR-004 D2 미이행 상태가 계속됨(문서-구현 불일치 잔존)</li>
+        </ul>
+      </div>
+      <div class="opt reco" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name">XDG(<code>$XDG_CONFIG_HOME/pgml-editor/</code>)로 이전 + 1회 마이그레이션</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>ADR-004 D2 이행 완료 — 실행 디렉터리 독립</li>
+          <li>기존 <code>.local_data/.preferences</code> 발견 시 복사 후 원본 유지(롤백 안전)</li>
+          <li>최근 문서(D6)도 같은 루트를 쓰면 일관성 확보</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>경로 추상화 코드 추가(<code>config_dir()</code> 단일 함수로 격리하면 국소적)</li>
+          <li>전역 규칙의 <code>/.local_data</code> 조항과 해석 충돌 — “캐시/임시 = 로컬, 사용자 설정 = XDG” 경계를 SDD에 명시해야 함</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">이중 지원 — XDG 우선, 없으면 <code>.local_data</code> 폴백</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>기존 사용자 무영향 + 신규 사용자는 XDG</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>읽기 경로 2개 = “어느 설정이 유효한가” 혼란, 버그 추적 비용 증가</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">XDG 이전 + 구 경로 완전 삭제(마이그레이션 없음)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>구현 최소, 상태 단일화</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>기존 사용자 설정(font_paths, table_edit_mode) 무음 소실</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D8 ─────────────────────────── -->
+  <h2>D8 — i18n / 문구 정책</h2>
+  <div class="card" data-dec="8">
+    <div class="question">질문: 사용자향 문자열(현재 전부 영어)을 어떤 방식으로 한국어화 하는가?</div>
+    <p class="context">
+      전역 규칙: “모든 사용자향 텍스트는 한국어”. 대상: 사이드바 라벨, 설정 화면, 메뉴 항목,
+      다이얼로그 제목, 툴팁, 토스트. Slint 문자열은 컴파일 타임에 인라인됩니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name">한국어 하드코딩 + <code>ui/strings.slint</code> 단일 상수 모듈</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>규칙 즉시 준수, 런타임 비용 0, Slint 컴파일 단순 유지</li>
+          <li>문구가 한 파일에 모여 후속 다국어화 시 추출 지점이 명확</li>
+          <li>Rust 토스트 메시지(이미 한국어)와 톤 일관성 확보</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>다국어 전환 시 문자열 치환 작업이 광범위(단, <code>strings.slint</code> 경유로 국소화됨)</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name">Rust <code>tr()</code> + 로케일 JSON 로딩 체계 도입 — <b>✅ 확정</b></div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>향후 다국어 확장이 데이터 교체만으로 가능</li>
+          <li>Rust/Slint 문구를 같은 테이블에서 관리</li>
+          <li>확정에 따라 <b>Sprint 8</b> 로 이관(<code>S8-3</code>·<code>S8-4</code>) — XDG 설정 경로(Sprint 7) 확정 후 착수</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>Slint 는 <code>tr()</code> 결과를 property 로 주입해야 해 UI 배선 대량 수정</li>
+          <li>로딩 실패 폴백·키 누락 검증 등 부가 장치 필요 — 스프린트 규모 급증</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">영어 UI 유지 + 문구 정책 예외 승인</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>UI 작업 0 — 다른 항목에 자원 집중</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>전역 규칙 위반을 공식화 — 이후 모든 스프린트에서 재차 지적됨</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">A안 + 한/영 토글(언어 설정 제공)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>규칙 준수하면서 사용자 선택권 제공</li>
+          <li>문구 2벌을 <code>strings.slint</code> 에 두고 <code>language</code> property 로 분기</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>모든 라벨이 인라인 문자열일 때 조건식 삽입으로 UI 코드 가독성 저하</li>
+          <li>B안과 유사한 배선 비용이 부분 발생</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D9 ─────────────────────────── -->
+  <h2>D9 — 자동 저장·크래시 복구</h2>
+  <div class="card" data-dec="9">
+    <div class="question">질문: 자동 저장의 트리거·저장 위치·복구 절차를 어떻게 정하는가?</div>
+    <p class="context">
+      현행은 명시적 저장만 존재하며, 저장은 <a href="../pgml_editor/src/handlers/file.rs">atomic_write()</a>
+      로 원자적입니다. 편집 중 크래시 시 내용은 전부 소실됩니다. 규칙상 임시 산출물은 <code>/.local_data</code> 에 둡니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name">dirty 시 주기 스냅샷 + 시작 시 복구 프롬프트</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li><code>.local_data/autosave/session.pgml</code> 에 주기 저장(디바운스 타이머 재사용)</li>
+          <li>원본 파일은 건드리지 않음 — 사용자 의도 변경 0</li>
+          <li>정상 저장/새 문서 시 스냅샷 삭제, 시작 시 존재하면 “복구/폐기” 선택</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>복구 프롬프트 UI 추가 필요(토스트+다이얼로그 재사용으로 완화)</li>
+          <li>다중 창/다중 문서로 확장 시 세션 키 설계 필요(초기 단일 세션 한정)</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name">종료 시에만 임시 저장</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>구현 최소, I/O 최소</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>크래시(SIGKILL·패닉) 복구 불가 — 목적 미달</li>
+        </ul>
+      </div>
+      <div class="opt grave" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">원본 파일에 직접 자동 저장</div>
+        <div class="label">기각 사유</div>
+        <ul class="cons">
+          <li>저장하지 않으려는 편집을 강제 확정 — 데이터 의도 위반</li>
+          <li>파일 감시 도구·VCS 와 충돌</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">A안 + 문서별 스냅샷 + 버전 3개 롤링</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>복구 시점 선택 가능(최근 3개)</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>복구 UI 복잡도·디스크 사용 증가 — 효과 대비 비용 큼</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── D10 ─────────────────────────── -->
+  <h2>D10 — Slint UI 자동화 테스트 범위</h2>
+  <div class="card" data-dec="10">
+    <div class="question">질문: Slint UI 자동화 테스트를 어디까지 도입하는가?</div>
+    <p class="context">
+      Sprint 4·5 에서 GUI 실동작은 <code>S4-8</code>(수동 검증)로 승계됐고, 자동 테스트는
+      순수 로직(wrap·이력·검색·내보내기·Markdown)에만 존재합니다.
+    </p>
+    <div class="grid">
+      <div class="opt reco" data-key="A">
+        <div class="tag">A안</div>
+        <div class="name">최소 스모크만 자동화(백엔드 testing feature)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>윈도우 생성·모델 전파(<code>LineData</code> 개수)·주요 콜백 호출 1회 검증</li>
+          <li>렌더 파이프라인 회귀(빈 화면·라인 소실)를 자동 포착</li>
+          <li>수동 검증(<code>S4-8</code>) 항목을 대체하지 않고 보완</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li><code>slint</code> testing 백엔드 의존 추가 — CI 헤드리스 환경 검증 필요</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B">
+        <div class="tag">B안</div>
+        <div class="name">자동화 범위 외 — <code>S4-8</code> 수동 검증에 통합</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>스프린트 내 UI 테스트 인프라 투자 0</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>로드맵 완료 기준(“Slint UI 자동화·불변식 회귀 테스트”) 미달</li>
+          <li>UI 회귀가 사람 눈에만 의존</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="C">
+        <div class="tag">C안</div>
+        <div class="name">전체 UI 시나리오 자동화(입력·표 편집·검색·내보내기)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>회귀 안전망 최대</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>Slint 테스트 백엔드로 키 입력·포커스 재현이 불안정 — 유지비 큼</li>
+          <li>스프린트 기간 대부분을 테스트 인프라에 소모</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="D">
+        <div class="tag">D안</div>
+        <div class="name">A안 + 불변식 회귀 테스트 강화(중첩·직렬화 왕복)</div>
+        <div class="label">내용</div>
+        <ul class="pros">
+          <li>A안에 더해 <code>serialize(parse(x))</code> 고정점·중첩 깊이 평탄화 순서를 자동 고정</li>
+        </ul>
+        <div class="label">리스크</div>
+        <ul class="cons">
+          <li>A안보다 테스트 작성량 증가(단, 로직 테스트라 안정적)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── 리스크 ─────────────────────────── -->
+  <h2>공통 리스크</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>#</th><th>리스크</th><th>완화</th></tr></thead>
+      <tbody>
+        <tr><td>R1</td><td>중첩 도입이 raw 1:1 매핑 불변식을 깨 줄번호·캐럿 회귀</td><td>D3=A/D 로 <code>indent_level</code> 전달 방식 고정 + “깊이 우선 평탄화 순서 = raw 순서” 회귀 테스트</td></tr>
+        <tr><td>R2</td><td>직렬화기와 <code>table_editor</code> 규칙 이원화</td><td>표 직렬화를 코어 단일 구현으로 승격하고 <code>table_editor</code> 는 위임(D4)</td></tr>
+        <tr><td>R3</td><td>포맷 실행이 대량 diff 생성</td><td>D5 보수적 정규화 + Undo 1스텝 보장</td></tr>
+        <tr><td>R4</td><td>i18n 전환 중 문구 누락</td><td><code>strings.slint</code> 단일 모듈 + grep 기반 잔존 영어 검사</td></tr>
+        <tr><td>R5</td><td>자동 저장 스냅샷이 원본과 혼동되어 오적용</td><td>스냅샷 경로 분리(<code>.local_data/autosave/</code>) + 복구는 명시적 사용자 선택만</td></tr>
+        <tr><td>R6</td><td>스프린트 규모 초과(WIP=1 원칙 훼손)</td><td><b>발생 확정 — Sprint 7·8 로 분할</b>(<a href="sprint6_7_8_split_plan.md">분할 계획</a>). 태스크 완료 즉시 칸반 제거, 각 태스크 종료 시 <code>cargo build/test/clippy</code> 게이트</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="summary">
+  <div>
+    <div class="codes" id="codes">Sprint6 D1=? D2=? D3=? D4=? D5=? D6=? D7=? D8=? D9=? D10=?</div>
+    <div class="progress" id="progress">0 / 10 확정</div>
+  </div>
+  <div style="display:flex; gap:10px;">
+    <button class="ghost" id="reco">권장안 전체 선택</button>
+    <button id="copy" disabled>확정 코드 복사</button>
+  </div>
+</div>
+
+<script>
+  const other = () => 1; // no-op placeholder to keep lint silence
+  // 확정 코드(2026-07 사용자 회신) — 초기 선택 상태를 확정값으로 고정한다.
+  const CONFIRMED = {1:'A',2:'A',3:'A',4:'A',5:'A',6:'A',7:'B',8:'B',9:'A',10:'A'};
+  const state = { ...CONFIRMED };
+  const cards = Array.from(document.querySelectorAll('.card[data-dec]'));
+
+  function render() {
+    const ids = cards.map(c => c.dataset.dec);
+    const parts = ids.map(id => `D${id}=${state[id] || '?'}`);
+    document.getElementById('codes').textContent = `Sprint6 ${parts.join(' ')}`;
+    const done = ids.filter(id => state[id]).length;
+    document.getElementById('progress').textContent = `${done} / ${ids.length} 확정`;
+    document.getElementById('copy').disabled = done !== ids.length;
+  }
+
+  cards.forEach(card => {
+    card.querySelectorAll('.opt').forEach(opt => {
+      opt.addEventListener('click', () => {
+        card.querySelectorAll('.opt').forEach(o => o.classList.remove('selected'));
+        opt.classList.add('selected');
+        state[card.dataset.dec] = opt.dataset.key;
+        render();
+      });
+    });
+  });
+
+  // 확정값에 해당하는 옵션을 시각적으로 선택 상태로 표시한다.
+  cards.forEach(card => {
+    const key = CONFIRMED[card.dataset.dec];
+    if (!key) return;
+    const opt = card.querySelector(`.opt[data-key="${key}"]`);
+    if (opt) opt.classList.add('selected');
+  });
+
+  document.getElementById('reco').addEventListener('click', () => {
+    cards.forEach(card => {
+      const reco = card.querySelector('.opt.reco');
+      if (reco) reco.click();
+    });
+  });
+
+  document.getElementById('copy').addEventListener('click', async () => {
+    const text = document.getElementById('codes').textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const btn = document.getElementById('copy');
+    const prev = btn.textContent;
+    btn.textContent = '복사됨 ✓';
+    setTimeout(() => { btn.textContent = prev; }, 1400);
+  });
+
+  render();
+</script>
+</body>
+</html>

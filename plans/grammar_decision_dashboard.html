@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PGML 문법 정본 결정 대시보드</title>
+<style>
+  :root {
+    --canvas: #d6e6f5;
+    --surface: #f9faf4;
+    --surface-low: #f4f4ef;
+    --surface-container: #eeeee9;
+    --on-surface: #1a1c19;
+    --on-surface-variant: #424941;
+    --outline: #727970;
+    --outline-variant: #c2c8be;
+    --primary: #426745;
+    --primary-container: #a3cca3;
+    --primary-fixed: #c3edc2;
+    --secondary-container: #c9eaa5;
+    --error: #ba1a1a;
+    --error-container: #ffdad6;
+    --warn: #8a6d1f;
+    --warn-container: #f5e6b8;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --font-body: "Noto Sans", "Liberation Sans", "DejaVu Sans", Ubuntu, sans-serif;
+    --font-mono: "Noto Sans Mono", "Liberation Mono", "DejaVu Sans Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    color: var(--on-surface);
+    background: var(--canvas);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+
+  code {
+    background: var(--surface-container);
+    padding: 1px 5px;
+    border-radius: var(--radius-sm);
+    color: var(--on-surface);
+    white-space: nowrap;
+  }
+
+  /* ── Sticky summary bar ───────────────────────────────── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(249, 250, 244, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--primary-container);
+    box-shadow: 0 2px 10px rgba(163, 204, 163, 0.15);
+  }
+
+  .topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--space-md) var(--space-lg);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--on-surface-variant);
+  }
+
+  .controls { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--primary-container);
+    background: var(--surface);
+    color: var(--primary);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  button:hover { background: var(--primary-fixed); }
+  button:active { transform: translateY(1px); }
+
+  button.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  button.primary:hover { background: #335737; }
+
+  button.active-filter {
+    background: var(--primary-container);
+    border-color: var(--primary);
+    font-weight: 700;
+  }
+
+  .progress {
+    font-size: 13px;
+    color: var(--on-surface-variant);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .progress-bar {
+    width: 120px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--surface-container);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--primary);
+    transition: width 0.2s ease;
+  }
+
+  /* ── Layout ───────────────────────────────────────────── */
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+
+  .group-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin: var(--space-md) 0 0;
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--outline-variant);
+  }
+
+  .group-heading h2 {
+    margin: 0;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    color: var(--primary);
+  }
+
+  .group-heading .hint {
+    font-size: 12px;
+    color: var(--outline);
+  }
+
+  /* ── Card ─────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--outline-variant);
+    border-top: 3px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    padding: var(--space-md) var(--space-lg);
+    box-shadow: 0 1px 4px rgba(163, 204, 163, 0.12);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .card.decided { border-top-color: var(--primary); }
+  .card.decided.off-recommendation { border-top-color: var(--warn); }
+
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+  }
+
+  .chip-id {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--primary-fixed);
+    color: var(--primary);
+  }
+
+  .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+    white-space: nowrap;
+  }
+
+  .badge.rec { background: var(--primary-container); color: #335737; font-weight: 700; }
+
+  .context {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px var(--space-sm);
+    font-size: 13px;
+    color: var(--on-surface-variant);
+    margin-bottom: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--surface-low);
+    border-radius: var(--radius-md);
+  }
+
+  .context dt { font-weight: 700; color: var(--outline); white-space: nowrap; }
+  .context dd { margin: 0; }
+
+  /* ── Options ──────────────────────────────────────────── */
+  .options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: var(--space-md);
+  }
+
+  .option {
+    display: block;
+    border: 2px solid var(--outline-variant);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    background: var(--surface-low);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  }
+
+  .option:hover { border-color: var(--primary-container); background: #fff; }
+
+  .option.selected {
+    border-color: var(--primary);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(163, 204, 163, 0.35);
+  }
+
+  .option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .option-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+  }
+
+  .opt-key {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--surface-container);
+    color: var(--primary);
+    flex: 0 0 auto;
+  }
+
+  .option.selected .opt-key { background: var(--primary); color: #fff; }
+
+  .opt-label { font-weight: 700; font-size: 14px; }
+
+  .impact {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    gap: 4px var(--space-sm);
+    font-size: 13px;
+    margin: 0;
+  }
+
+  .impact dt { color: var(--outline); font-weight: 700; }
+  .impact dd { margin: 0; color: var(--on-surface-variant); }
+
+  .risk {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .risk.low { background: var(--secondary-container); color: #3d5528; }
+  .risk.mid { background: var(--warn-container); color: var(--warn); }
+  .risk.high { background: var(--error-container); color: var(--error); }
+
+  /* ── Summary output ───────────────────────────────────── */
+  .summary {
+    background: var(--surface);
+    border: 1px solid var(--primary-container);
+    border-radius: var(--radius-lg);
+    padding: var(--space-md) var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .summary h3 { margin: 0; font-size: 14px; color: var(--primary); }
+
+  .summary-out {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    background: var(--surface-low);
+    border: 1px dashed var(--outline-variant);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    min-height: 48px;
+    word-break: break-all;
+    color: var(--on-surface);
+    margin: 0;
+  }
+
+  .summary-note { font-size: 12px; color: var(--outline); margin: 0; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    font-size: 12px;
+    color: var(--on-surface-variant);
+  }
+
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+  .dot.a { background: var(--primary); }
+  .dot.b { background: var(--outline); }
+  .dot.r { background: var(--warn); }
+
+  footer {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 var(--space-lg) var(--space-xl);
+    font-size: 12px;
+    color: var(--outline);
+  }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 640px) {
+    main { padding: var(--space-md); }
+    .impact { grid-template-columns: 1fr; }
+    .impact dt { margin-top: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>PGML 문법 정본 결정 대시보드</h1>
+      <p>대상: <code>docs/LANGUAGE_SPEC.md</code> · 결정 기록: <code>plans/grammar_canon_adr.md</code> (ADR-004)</p>
+    </div>
+    <div class="controls">
+      <div class="progress">
+        <span id="progress-text">0 / 16 결정</span>
+        <span class="progress-bar"><span class="progress-fill" id="progress-fill"></span></span>
+      </div>
+      <button type="button" class="primary" id="btn-all-rec">전부 권장안</button>
+      <button type="button" id="btn-reset">초기화</button>
+      <button type="button" id="btn-filter-all" class="active-filter">전체</button>
+      <button type="button" id="btn-filter-undecided">미결정</button>
+      <button type="button" id="btn-filter-deviant">권장과 다름</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="summary">
+    <h3>선택 요약 — 이 줄을 복사해 전달하면 됩니다</h3>
+    <pre class="summary-out" id="summary-out">아직 선택된 항목이 없습니다.</pre>
+    <div class="controls">
+      <button type="button" class="primary" id="btn-copy">요약 복사</button>
+      <span class="legend">
+        <span><i class="dot a"></i>A 선택</span>
+        <span><i class="dot b"></i>B 선택</span>
+        <span><i class="dot r"></i>권장안과 다름</span>
+      </span>
+    </div>
+    <p class="summary-note">브라우저에 선택 상태가 저장됩니다. 창을 닫아도 유지됩니다.</p>
+  </section>
+
+  <div id="cards"></div>
+</main>
+
+<footer>
+  <p>모든 항목은 현재 로컬 소스를 직접 판독해 도출했습니다. A안이 항상 안전한 것은 아니며, 각 카드의 <em>회귀 위험</em>과 <em>사용자 영향</em>을 함께 보고 판단해야 합니다.</p>
+  <p>확정 전에는 구현을 시작하지 않습니다. 확정 후 ADR-004와 <code>docs/LANGUAGE_SPEC.md</code> 개정안을 작성하고, <code>kanban.md</code>에 <code>grammar-canon-001</code> 단일 항목으로 등록합니다.</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var GROUPS = [
+    { id: "A", label: "A. 블록 경계", hint: "문서 구조가 어디서 끊기는가" },
+    { id: "B", label: "B. 인라인 속성", hint: "서식의 범위와 표기 정규화" },
+    { id: "C", label: "C. 리터럴과 이스케이프", hint: "원문을 잃지 않는 조건" },
+    { id: "D", label: "D. 문법 외 결정", hint: "설정·span 계약·디자인 명칭" }
+  ];
+
+  var DECISIONS = [
+    {
+      id: "G1", num: "1", group: "A",
+      title: "블록 태그의 인식 위치",
+      current: "<code>[H1]</code>·<code>[CD]</code>는 라인 시작 가드가 없어 문장 중간에서도 블록을 시작합니다. <code>[TL]</code>은 가드가 있어 동작이 서로 다릅니다.",
+      spec: "§1.1은 “한 줄 전체를 차지한다”, §1.3은 블록으로만 서술. 시작 조건은 미기재.",
+      a: {
+        label: "라인 시작(선행 공백 허용)에서만 유효",
+        changes: "lexer의 태그 판정 2곳에 라인 시작 조건 추가",
+        risk: "low",
+        user: "문장 중간 <code>[H1]</code>은 리터럴로 보임. 문서 구조가 예측 가능해짐",
+        links: "WS3 렉서 영역"
+      },
+      b: {
+        label: "현행 유지 — 문장 중간도 블록 시작",
+        changes: "코드 변경 없음. 블록 타입별 차이를 명세에 기술",
+        risk: "low",
+        user: "블록마다 인식 규칙이 달라 문법을 예측할 수 없음",
+        links: "문서화 부담"
+      },
+      rec: "A"
+    },
+    {
+      id: "G2", num: "2", group: "A",
+      title: "표 셀 구분자",
+      current: "텍스트 토큰마다 탭 포함 여부로 구분자를 <em>추론</em>합니다. 같은 문서에서 혼용하면 오분할됩니다.",
+      spec: "§1.6은 “탭 또는 4칸 공백”을 둘 다 정본으로 서술.",
+      a: {
+        label: "탭이 유일한 구분자, 4칸 공백은 읽기 관용",
+        changes: "파서 1곳 + 명세 §1.6 문장 교체",
+        risk: "mid",
+        user: "4칸 공백으로 쓰던 문서는 계속 읽히지만 혼용 시 동작 변경. 안내 필요",
+        links: "WS2-b, WS2-c"
+      },
+      b: {
+        label: "탭과 4칸 공백 모두 정본",
+        changes: "명세에 혼용 규칙 추가, 파서에 행 단위 구분자 결정 로직 필요",
+        risk: "high",
+        user: "셀 내용에 4칸 공백이 있으면 계속 열이 어긋날 수 있음",
+        links: "WS2-b"
+      },
+      rec: "A"
+    },
+    {
+      id: "G3", num: "3", group: "A",
+      title: "<code>A\\t\\tC</code>는 몇 셀인가",
+      current: "빈 셀을 버리고 말미에 패딩합니다. 그래서 <code>A, C, 빈칸</code> 순으로 밀립니다.",
+      spec: "§1.6은 “부족한 셀 자동 패딩”만 규정. 빈 셀과 부재 셀의 구분이 없음.",
+      a: {
+        label: "3셀 — 구분자 개수가 셀 개수를 결정",
+        changes: "셀 완료 판정 수정 + 표 정규화 재설계",
+        risk: "mid",
+        user: "열 정렬이 맞고 셀 편집이 올바른 열에 기록됨",
+        links: "WS2-b"
+      },
+      b: {
+        label: "2셀 — 빈 셀 무시 (현행)",
+        changes: "명세에 “빈 셀은 무시” 명문화",
+        risk: "low",
+        user: "값이 오른쪽 열로 밀려 보이고, 편집 시 엉뚱한 열에 기록됨",
+        links: "WS2-b"
+      },
+      rec: "A"
+    },
+    {
+      id: "G4", num: "4", group: "A",
+      title: "표 태그 별칭",
+      current: "<code>[TL]</code>·<code>[TB]</code>·<code>[TBL]</code> 3종을 모두 인식합니다.",
+      spec: "§1.6 예시는 <code>[TL]</code>뿐. 별칭 집합 미기재.",
+      a: {
+        label: "3종 동등 + 원본 별칭 보존",
+        changes: "명세 1줄 추가. 직렬화는 원본 별칭 유지",
+        risk: "low",
+        user: "기존 노트의 표가 그대로 표시되고 저장 시 변형되지 않음",
+        links: "WS2-c"
+      },
+      b: {
+        label: "[TL] 단일",
+        changes: "lexer·표 뷰모델·명세 동시 변경",
+        risk: "high",
+        user: "[TB]·[TBL]로 쓴 기존 노트의 표가 표시되지 않음",
+        links: "WS2-c"
+      },
+      rec: "A"
+    },
+    {
+      id: "G5", num: "5", group: "A",
+      title: "표 제목 구분자",
+      current: "<code>(</code> <code>:</code> <code>;</code> 3종 지원. 공백 형식(<code>[TL 제목]</code>)은 파서가 해석하지 못하는데 죽은 코드가 생성 중입니다.",
+      spec: "§1.6이 세 구분자를 명시.",
+      a: {
+        label: "3종 정본, 공백 형식 금지",
+        changes: "명세 명확화 + 죽은 코드 제거(WS5-1)",
+        risk: "low",
+        user: "변화 없음. 표가 깨지는 경로만 제거됨",
+        links: "WS5-1"
+      },
+      b: {
+        label: "<code>(</code> 하나만",
+        changes: "lexer·뷰모델·기존 문서 영향",
+        risk: "high",
+        user: "<code>[TL:제목]</code>으로 쓴 문서의 제목이 유실됨",
+        links: "WS2-c"
+      },
+      rec: "A"
+    },
+    {
+      id: "G6", num: "6", group: "B",
+      title: "<code>[/TC]</code> vs 속성별 닫기",
+      current: "<code>[/TC]</code>는 모든 속성을 초기화하고, <code>[/B]</code>는 해당 속성만 해제합니다. 툴바는 항상 <code>[/TC]</code>를 씁니다.",
+      spec: "§2.1~2.5가 “또는”으로 병기. 중첩 시 의미가 정의되지 않음.",
+      a: {
+        label: "[/TC]는 전체 해제 (현행 유지)",
+        changes: "명세 1문장 추가",
+        risk: "low",
+        user: "중첩 시 <code>[/TC]</code>가 모든 서식을 끝냄을 알게 됨",
+        links: "WS7-2에서 [/TC] 남용 제거"
+      },
+      b: {
+        label: "중첩 스택 최근 1개만 해제",
+        changes: "닫기 로직 변경 + 기존 문서의 서식 범위가 달라짐",
+        risk: "high",
+        user: "기존 노트의 서식 적용 범위가 바뀜",
+        links: "WS4"
+      },
+      rec: "A"
+    },
+    {
+      id: "G7", num: "7", group: "B",
+      title: "이탤릭과 CJK",
+      current: "ASCII만 유니코드 수학 문자로 치환합니다. Slint는 <code>font-italic</code>을 지원하는데도 우회 중입니다.",
+      spec: "§2.2가 “CJK 이탤릭은 시각 효과가 없다”고 <em>계약으로 단정</em>. hotfix 문서는 합성 기울임을 계획해 상충.",
+      a: {
+        label: "명세 유지 — CJK는 기울지 않음",
+        changes: "유니코드 치환 제거만",
+        risk: "low",
+        user: "복사·검색 결과가 정상화됨. CJK는 기울지 않음",
+        links: "WS6-2, WS7-1"
+      },
+      b: {
+        label: "합성 기울임 채택 — CJK도 기움",
+        changes: "명세 §2.2 개정 + 폰트별 렌더 검증",
+        risk: "mid",
+        user: "CJK도 기울지만 렌더러 백엔드 의존이 생김",
+        links: "WS7-1"
+      },
+      rec: "A"
+    },
+    {
+      id: "G8", num: "8", group: "B",
+      title: "색상명 저장 정규화",
+      current: "색상명을 <strong>대문자</strong>로 정규화해 저장합니다. 표시 단계에서는 다시 소문자로 비교합니다.",
+      spec: "§2.6 예시는 소문자. 정규화 규칙은 언급 없음.",
+      a: {
+        label: "소문자 정규화",
+        changes: "렉서 1곳 + 기존 기대값 테스트 1건",
+        risk: "mid",
+        user: "표시 단계와 저장 단계의 표기가 일치해 혼선이 줄어듦",
+        links: "WS6-2"
+      },
+      b: {
+        label: "대문자 정규화 (현행)",
+        changes: "명세에 “대문자 정규화” 명시",
+        risk: "low",
+        user: "내부 표현만 다르고 표시 영향 없음",
+        links: "없음"
+      },
+      rec: "A"
+    },
+    {
+      id: "G9", num: "9", group: "C",
+      title: "코드 블록 내 이스케이프",
+      current: "코드 블록 <em>안에서도</em> 백틱 이스케이프가 적용되어 코드의 백틱이 사라집니다.",
+      spec: "§1.3은 “코드 내용”을 그대로 둔다고 서술.",
+      a: {
+        label: "코드 블록 안에서는 이스케이프 비활성",
+        changes: "코드 블록 수집 루프 1곳 + 기존 테스트 1건",
+        risk: "mid",
+        user: "코드 안의 백틱이 보존됨. 코드 문서 손상 해소",
+        links: "WS3"
+      },
+      b: {
+        label: "현행 유지",
+        changes: "명세에 코드 블록 이스케이프 동작을 추가 기술",
+        risk: "low",
+        user: "코드 블록에 백틱을 넣으면 문자가 사라짐",
+        links: "WS3"
+      },
+      rec: "A"
+    },
+    {
+      id: "G10", num: "10", group: "C",
+      title: "리터럴 백틱 표기",
+      current: "백틱 두 개로 백틱 한 글자를 표현할 수 있으나 문서화되어 있지 않습니다.",
+      spec: "§2.8은 “다음 문자 이스케이프”만 규정. 백틱 자체 표기법 없음.",
+      a: {
+        label: "백틱 두 개로 명문화",
+        changes: "명세 §2.8 한 줄",
+        risk: "low",
+        user: "백틱 문자를 쓸 방법이 생김",
+        links: "WS2-c"
+      },
+      b: {
+        label: "미정의 유지",
+        changes: "없음",
+        risk: "low",
+        user: "백틱을 쓰려는 사용자가 방법을 알 수 없음",
+        links: "없음"
+      },
+      rec: "A"
+    },
+    {
+      id: "G11", num: "11", group: "C",
+      title: "표 셀 안의 대괄호",
+      current: "셀도 인라인 파싱을 하므로 <code>[B]</code>가 서식으로 해석됩니다. 리터럴 대괄호는 백틱이 필요합니다.",
+      spec: "셀 안 대괄호 규칙 미기재.",
+      a: {
+        label: "백틱 필수임을 명문화",
+        changes: "명세 §1.6 한 줄",
+        risk: "low",
+        user: "셀에 대괄호를 쓰려면 백틱이 필요함을 알게 됨",
+        links: "WS2-c"
+      },
+      b: {
+        label: "현행 동작을 문서화하지 않음",
+        changes: "없음",
+        risk: "low",
+        user: "셀에 대괄호를 쓰면 서식으로 해석되어 데이터가 사라짐",
+        links: "WS2-c"
+      },
+      rec: "A"
+    },
+    {
+      id: "G12", num: "12", group: "C",
+      title: "주석 범위",
+      current: "문장 중간의 <code>//</code>도 주석으로 소비되어 <code>https://</code> 뒷부분이 사라집니다.",
+      spec: "§3 예시는 줄 시작뿐. 범위 규정 없음.",
+      a: {
+        label: "줄 시작(선행 공백 허용) 전용",
+        changes: "렉서 2곳 + 기존 텍스트 기대 테스트 확인",
+        risk: "mid",
+        user: "URL과 코드 조각이 보존됨. 내보내기 손실 해소",
+        links: "WS3-a"
+      },
+      b: {
+        label: "어디서나 //는 주석 (현행)",
+        changes: "명세에 그렇게 기술",
+        risk: "low",
+        user: "노트에 URL을 쓸 수 없음",
+        links: "WS3-a"
+      },
+      rec: "A"
+    },
+    {
+      id: "G13", num: "13", group: "C",
+      title: "<code># </code> 목록 관용",
+      current: "<code># </code>도 순서 목록으로 인식합니다.",
+      spec: "§1.5는 <code>#. </code>만 규정.",
+      a: {
+        label: "관용으로 인정하되 명시",
+        changes: "명세 한 줄",
+        risk: "low",
+        user: "기존 노트의 목록이 그대로 유지됨",
+        links: "없음"
+      },
+      b: {
+        label: "비정본으로 제거",
+        changes: "렉서 1곳 + 명세",
+        risk: "mid",
+        user: "<code># </code>로 쓴 기존 목록이 일반 텍스트로 보임",
+        links: "없음"
+      },
+      rec: "A"
+    },
+    {
+      id: "D2", num: "D2", group: "D",
+      title: "설정 파일 저장 위치",
+      current: "실행 디렉터리 기준 <code>.local_data/.preferences</code>. 다른 폴더에서 실행하면 설정이 초기화됩니다.",
+      spec: "명세 대상 아님. 전역 규칙은 로컬 상태를 <code>.local_data</code>에 두라고 요구.",
+      a: {
+        label: "OS 사용자 설정 경로",
+        changes: "설정 모듈 2곳 + 기존 파일 1회 마이그레이션",
+        risk: "low",
+        user: "실행 위치와 무관하게 설정이 유지됨",
+        links: "WS5-3, 규칙 예외 명시 필요"
+      },
+      b: {
+        label: "현행 .local_data 유지",
+        changes: "오류 처리만 보강",
+        risk: "low",
+        user: "실행 위치가 바뀌면 설정이 사라짐",
+        links: "WS5-3"
+      },
+      rec: "A"
+    },
+    {
+      id: "D4", num: "D4", group: "D",
+      title: "블록 span 계약",
+      current: "<code>end_line</code>은 존재하고 채워지지만, 블록 타입마다 호출 시점이 달라 후행 개행이 있으면 1라인 어긋납니다.",
+      spec: "구조 계약은 <code>docs/ARCHITECTURE.md</code> 소관. 현재 의미 미정의.",
+      a: {
+        label: "end_line을 포함 의미로 확정 + 호출 순서 통일",
+        changes: "파서 5곳 + ARCHITECTURE.md 1절",
+        risk: "mid",
+        user: "코드 블록·표의 라인 매핑이 정상화되어 화면과 원문이 일치",
+        links: "WS4-b"
+      },
+      b: {
+        label: "라인 수 계산에 raw_lines를 직접 전달",
+        changes: "함수 시그니처 + 호출부 확산",
+        risk: "mid",
+        user: "당장의 증상은 해소되나 span 오차는 남음",
+        links: "WS4-b"
+      },
+      rec: "A"
+    },
+    {
+      id: "D6", num: "D6", group: "D",
+      title: "디자인 명칭 단일화",
+      current: "테마 파일은 “Ethereal Editor”, 제안서는 “Biophilic Minimalism”을 가리킵니다. 테마가 참조하는 DESIGN.md는 저장소에 없습니다.",
+      spec: "문서 체계 문제. 문법 명세와는 무관.",
+      a: {
+        label: "하나로 통일 + DESIGN.md 신설",
+        changes: "테마 주석 1줄 + 문서 1개 신설",
+        risk: "low",
+        user: "화면 변화 없음. 토큰 근거를 추적할 수 있게 됨",
+        links: "WS7-7"
+      },
+      b: {
+        label: "이원 유지",
+        changes: "없음",
+        risk: "low",
+        user: "화면 변화 없음. 토큰 근거 추적 불가 지속",
+        links: "WS7-7"
+      },
+      rec: "A"
+    }
+  ];
+
+  var STORAGE_KEY = "pgml-grammar-decisions-v1";
+  var state = {};
+  var filter = "all";
+
+  var cardsEl = document.getElementById("cards");
+  var summaryEl = document.getElementById("summary-out");
+  var progressText = document.getElementById("progress-text");
+  var progressFill = document.getElementById("progress-fill");
+
+  function load() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") state = parsed;
+      }
+    } catch (e) {
+      state = {};
+    }
+  }
+
+  function save() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      /* 저장 실패는 무음 처리하지 않되 화면을 막지는 않는다 */
+    }
+  }
+
+  function riskLabel(level) {
+    if (level === "high") return "높음";
+    if (level === "mid") return "중간";
+    return "낮음";
+  }
+
+  function optionHtml(d, key) {
+    var opt = key === "a" ? d.a : d.b;
+    var selected = state[d.id] === key.toUpperCase();
+    var isRec = d.rec === key.toUpperCase();
+    return '' +
+      '<label class="option' + (selected ? ' selected' : '') + '" data-id="' + d.id + '" data-key="' + key.toUpperCase() + '">' +
+        '<input type="radio" name="' + d.id + '" value="' + key.toUpperCase() + '"' + (selected ? ' checked' : '') + '>' +
+        '<div class="option-head">' +
+          '<span class="opt-key">' + key.toUpperCase() + '</span>' +
+          '<span class="opt-label">' + opt.label + '</span>' +
+          (isRec ? '<span class="badge rec">권장</span>' : '') +
+        '</div>' +
+        '<dl class="impact">' +
+          '<dt>변경 범위</dt><dd>' + opt.changes + '</dd>' +
+          '<dt>회귀 위험</dt><dd><span class="risk ' + opt.risk + '">' + riskLabel(opt.risk) + '</span></dd>' +
+          '<dt>사용자 영향</dt><dd>' + opt.user + '</dd>' +
+          '<dt>연관 작업</dt><dd>' + opt.links + '</dd>' +
+        '</dl>' +
+      '</label>';
+  }
+
+  function cardHtml(d) {
+    var choice = state[d.id];
+    var decided = choice === "A" || choice === "B";
+    var deviant = decided && choice !== d.rec;
+    var cls = "card" + (decided ? " decided" : "") + (deviant ? " off-recommendation" : "");
+    var statusBadge = decided
+      ? '<span class="badge">선택 ' + choice + (deviant ? ' · 권장과 다름' : '') + '</span>'
+      : '<span class="badge">미결정</span>';
+
+    return '' +
+      '<section class="' + cls + '" data-id="' + d.id + '" data-decided="' + decided + '" data-deviant="' + deviant + '">' +
+        '<div class="card-head">' +
+          '<span class="chip-id">' + d.id + '</span>' +
+          '<h3 class="card-title">' + d.num + '. ' + d.title + '</h3>' +
+          statusBadge +
+        '</div>' +
+        '<dl class="context">' +
+          '<dt>현행 구현</dt><dd>' + d.current + '</dd>' +
+          '<dt>명세 서술</dt><dd>' + d.spec + '</dd>' +
+        '</dl>' +
+        '<div class="options">' + optionHtml(d, "a") + optionHtml(d, "b") + '</div>' +
+      '</section>';
+  }
+
+  function render() {
+    var html = "";
+    GROUPS.forEach(function (g) {
+      var items = DECISIONS.filter(function (d) { return d.group === g.id; });
+      if (!items.length) return;
+      html += '<div class="group-heading"><h2>' + g.label + '</h2><span class="hint">' + g.hint + '</span></div>';
+      items.forEach(function (d) { html += cardHtml(d); });
+    });
+    cardsEl.innerHTML = html;
+    applyFilter();
+    updateSummary();
+  }
+
+  function applyFilter() {
+    var nodes = cardsEl.querySelectorAll(".card");
+    nodes.forEach(function (node) {
+      var decided = node.getAttribute("data-decided") === "true";
+      var deviant = node.getAttribute("data-deviant") === "true";
+      var show = true;
+      if (filter === "undecided") show = !decided;
+      if (filter === "deviant") show = deviant;
+      node.classList.toggle("hidden", !show);
+    });
+  }
+
+  function updateSummary() {
+    var decidedCount = 0;
+    var tokens = [];
+    DECISIONS.forEach(function (d) {
+      var choice = state[d.id];
+      if (choice === "A" || choice === "B") {
+        decidedCount += 1;
+        tokens.push(d.num + choice);
+      }
+    });
+
+    progressText.textContent = decidedCount + " / " + DECISIONS.length + " 결정";
+    progressFill.style.width = (decidedCount / DECISIONS.length * 100) + "%";
+
+    if (!tokens.length) {
+      summaryEl.textContent = "아직 선택된 항목이 없습니다.";
+    } else {
+      var tail = decidedCount < DECISIONS.length
+        ? "\n\n[미결정 " + (DECISIONS.length - decidedCount) + "건]"
+        : "\n\n[전 항목 결정 완료]";
+      summaryEl.textContent = tokens.join(" ") + tail;
+    }
+  }
+
+  cardsEl.addEventListener("click", function (ev) {
+    var label = ev.target.closest(".option");
+    if (!label) return;
+    var id = label.getAttribute("data-id");
+    var key = label.getAttribute("data-key");
+    if (state[id] === key) {
+      delete state[id];
+    } else {
+      state[id] = key;
+    }
+    save();
+    render();
+  });
+
+  document.getElementById("btn-all-rec").addEventListener("click", function () {
+    DECISIONS.forEach(function (d) { state[d.id] = d.rec; });
+    save();
+    render();
+  });
+
+  document.getElementById("btn-reset").addEventListener("click", function () {
+    state = {};
+    save();
+    render();
+  });
+
+  function setFilter(name, btn) {
+    filter = name;
+    document.querySelectorAll(".controls button[id^='btn-filter-']").forEach(function (b) {
+      b.classList.remove("active-filter");
+    });
+    btn.classList.add("active-filter");
+    applyFilter();
+  }
+
+  document.getElementById("btn-filter-all").addEventListener("click", function () {
+    setFilter("all", this);
+  });
+  document.getElementById("btn-filter-undecided").addEventListener("click", function () {
+    setFilter("undecided", this);
+  });
+  document.getElementById("btn-filter-deviant").addEventListener("click", function () {
+    setFilter("deviant", this);
+  });
+
+  document.getElementById("btn-copy").addEventListener("click", function () {
+    var text = summaryEl.textContent;
+    var btn = this;
+    function done(ok) {
+      btn.textContent = ok ? "복사됨" : "복사 실패 — 직접 선택하세요";
+      setTimeout(function () { btn.textContent = "요약 복사"; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      done(ok);
+    }
+  });
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>

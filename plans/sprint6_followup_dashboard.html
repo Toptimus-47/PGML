@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sprint 6 후속 보완 결정 대시보드 (S6F)</title>
+<style>
+  /* ── 대시보드 크롬 (plans/sprint6_decision_dashboard.html 관례 그대로) ── */
+  :root {
+    --bg: #0f1117;
+    --surface: #161a23;
+    --surface-2: #1d2330;
+    --line: #2a3242;
+    --text: #e6e9ef;
+    --muted: #9aa4b8;
+    --primary: #6ea8fe;
+    --ok: #3ddc97;
+    --warn: #ffb454;
+    --bad: #ff6b6b;
+
+    /* ── 편집기 프리뷰 실측값 (pgml_editor/ui/theme.slint) ── */
+    --ed-bg: #d6e6f5;              /* Theme.background            theme.slint:4  */
+    --ed-surface: #f9faf4;         /* Theme.surface               theme.slint:5  */
+    --ed-on-surface: #1a1c19;      /* Theme.on-surface            theme.slint:15 */
+    --ed-outline: #727970;         /* Theme.outline               theme.slint:17 */
+    --ed-outline-variant: #c2c8be; /* Theme.outline-variant       theme.slint:18 */
+    --ed-primary: #426745;         /* Theme.primary               theme.slint:23 */
+    --ed-surface-low: #f4f4ef;     /* Theme.surface-container-low theme.slint:8  */
+    --ed-font-body: "Noto Sans", "Liberation Sans", "DejaVu Sans", Ubuntu, sans-serif;
+    --ed-font-mono: "Noto Sans Mono", "Liberation Mono", "DejaVu Sans Mono", monospace;
+    --indent-step: 16px;           /* Theme.indent-step           theme.slint:61 */
+    --line-no-w: 48px;             /* Theme.line-number-width     theme.slint:78 */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 150px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    line-height: 1.62;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 40px 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 18px 0;
+  }
+  .question { color: var(--primary); font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .context { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .context code { color: var(--text); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid.three { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 900px) { .grid, .grid.three { grid-template-columns: 1fr; } }
+  .opt {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color .15s, transform .15s;
+  }
+  .opt:hover { border-color: var(--primary); transform: translateY(-1px); }
+  .opt:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .opt.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+  .opt .tag { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+  .opt .name { font-size: 15px; font-weight: 700; margin: 4px 0 10px; }
+  .opt.reco .name::after {
+    content: "권장";
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--ok);
+    padding: 1px 7px;
+    border-radius: 999px;
+    vertical-align: middle;
+  }
+  ul.pros, ul.cons { margin: 4px 0 0 0; padding-left: 18px; font-size: 13px; }
+  ul.pros li::marker { color: var(--ok); }
+  ul.cons li::marker { color: var(--bad); }
+  .label { font-size: 11px; color: var(--muted); margin-top: 10px; text-transform: uppercase; letter-spacing: .07em; }
+
+  /* ── 표 (문서용 스코프) ── */
+  table.doc { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  table.doc th, table.doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.doc th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+  table.doc td.nw { white-space: nowrap; }
+  table.doc tr:last-child td { border-bottom: none; }
+
+  code {
+    background: #0b0e14;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 12.5px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  pre {
+    background: #0b0e14;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  pre code { background: none; border: none; padding: 0; }
+
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: #0b0e14; white-space: nowrap; }
+  .badge.ok { background: var(--ok); }
+  .badge.warn { background: var(--warn); }
+  .badge.bad { background: var(--bad); }
+  .badge.mut { background: var(--muted); }
+  .badge.primary { background: var(--primary); }
+
+  .warnbox {
+    border-left: 3px solid var(--warn);
+    background: rgba(255, 180, 84, .07);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-top: 14px;
+  }
+  .badbox {
+    border-left: 3px solid var(--bad);
+    background: rgba(255, 107, 107, .07);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-top: 14px;
+  }
+  .okbox {
+    border-left: 3px solid var(--ok);
+    background: rgba(61, 220, 151, .07);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-top: 14px;
+  }
+  .fixed { display: flex; gap: 10px; align-items: baseline; font-size: 13px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .fixed:last-child { border-bottom: none; }
+  .fixed .id {
+    color: var(--bg);
+    background: var(--primary);
+    font-weight: 700;
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    min-width: 46px;
+    text-align: center;
+    flex: none;
+  }
+
+  /* ══════════════════════════════════════════════════════════════════
+     §2 편집기 프리뷰 재현 — 색·간격은 theme.slint / editor.slint 실측값만.
+     색 스케일 구분: 바깥 대시보드 UI = --primary(#6ea8fe),
+                    안쪽 편집기 프리뷰 = --ed-*(theme.slint 실측).
+     ══════════════════════════════════════════════════════════════════ */
+  figure.mock {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px 14px;
+    margin: 20px 0;
+  }
+  figure.mock .mock-title { font-size: 15px; font-weight: 700; margin: 0 0 4px; }
+  figure.mock > figcaption {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 10px;
+    border-top: 1px dashed var(--line);
+    padding-top: 8px;
+  }
+  figure.mock > figcaption b { color: var(--text); }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+  @media (max-width: 980px) { .panes { grid-template-columns: 1fr; } }
+  .pane-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: .04em; }
+  .pane-head .side { font-weight: 700; color: var(--text); }
+
+  /* 편집기 셸: 캔버스 배경 + 48px 라인번호 거터 */
+  .esh { background: var(--ed-bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .ed {
+    background: var(--ed-surface);
+    border-radius: 6px;
+    color: var(--ed-on-surface);
+    font-family: var(--ed-font-body);
+    font-size: 16px;
+    line-height: 1.55;
+    overflow: hidden;
+  }
+  .el { display: flex; align-items: flex-start; }
+  .ln {
+    flex: none;
+    width: var(--line-no-w);
+    text-align: right;
+    padding-right: 10px;
+    font-family: var(--ed-font-mono);
+    font-size: 13px;
+    color: var(--ed-outline);
+    user-select: none;
+  }
+  .ec { flex: 1; min-width: 0; position: relative; padding: 1px 8px 1px 0; }
+
+  /* PGMLBlockQuote 미러: 4px 바 + primary@4% 배경 + indent*16px 패딩 */
+  .qrow {
+    display: flex;
+    gap: 8px;
+    margin-left: calc(var(--ind, 0) * var(--indent-step));
+    background: rgba(66, 103, 69, .04);
+    border-radius: 4px;
+  }
+  .qbar { flex: none; width: 4px; border-radius: 2px; background: var(--ed-primary); }
+  .qtext { padding: 1px 0; }
+
+  /* PGMLListLine 미러: 표식 x=indent*16px, 폭 14px, 우측정렬 / 본문 x=18px+indent*16px */
+  .mk {
+    position: absolute;
+    top: 1px;
+    left: calc(var(--ind, 0) * var(--indent-step));
+    width: 14px;
+    text-align: right;
+    color: var(--ed-primary);
+    font-family: var(--ed-font-body);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .bd { display: block; margin-left: calc(18px + var(--ind, 0) * var(--indent-step)); }
+  .nomarker { display: block; margin-left: calc(18px + var(--ind, 0) * var(--indent-step)); }
+
+  /* 문단 / 헤더 (PGMLWrappedRichLine 경로) */
+  .para { display: block; margin-left: calc(var(--ind, 0) * var(--indent-step)); }
+  .h3 { display: block; margin-left: calc(var(--ind, 0) * var(--indent-step)); font-size: 20px; font-weight: 700; line-height: 1.45; } /* theme.slint:53 font-size-h3 */
+
+  /* 코드 카드 */
+  .codecard {
+    margin-left: calc(var(--ind, 0) * var(--indent-step));
+    width: calc(100% - var(--ind, 0) * var(--indent-step) - 8px);
+    background: var(--ed-surface-low);
+    border: 1px solid var(--ed-outline-variant);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-family: var(--ed-font-mono);
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre;
+    overflow: hidden;
+  }
+  /* 표 카드 */
+  .tblwrap { margin-left: calc(var(--ind, 0) * var(--indent-step)); width: calc(100% - var(--ind, 0) * var(--indent-step) - 8px); }
+  table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.tbl th, table.tbl td { border: 1px solid var(--ed-outline-variant); padding: 3px 8px; text-align: left; }
+  table.tbl th { background: var(--ed-surface-low); font-weight: 700; }
+  /* 수평선 (PGMLHRule: outline-variant@0.5) */
+  .hrule { margin-left: calc(var(--ind, 0) * var(--indent-step)); width: calc(100% - var(--ind, 0) * var(--indent-step) - 8px); height: 1px; background: rgba(194, 200, 190, .5); }
+
+  /* M2 깊이 슬라이더 */
+  .depth-ctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 4px 0 14px; font-size: 12.5px; color: var(--muted); }
+  .depth-ctl input[type="range"] { width: 220px; accent-color: var(--primary); }
+  .depth-ctl .val { font-family: var(--ed-font-mono); color: var(--text); }
+  .ind-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 12px; }
+  .ind-badges .b { background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-family: var(--ed-font-mono); }
+
+  /* M4 폭 예산 시각화 */
+  .wmeta { font-size: 11.5px; color: var(--muted); margin: 10px 0 4px; font-family: var(--ed-font-mono); }
+  .wrow { display: flex; align-items: stretch; gap: 0; }
+  .wres {
+    flex: none;
+    background: repeating-linear-gradient(45deg, rgba(114, 121, 112, .22) 0 3px, transparent 3px 6px);
+    border-right: 1px dashed var(--ed-outline);
+  }
+  .wbox {
+    flex: 1;
+    min-width: 0;
+    border: 1px dashed var(--ed-outline);
+    border-radius: 4px;
+    background: var(--ed-surface);
+    color: var(--ed-on-surface);
+    font-size: 12px;
+    padding: 2px 6px;
+    font-family: var(--ed-font-mono);
+  }
+  .wclip {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    border: 1px dashed var(--ed-outline);
+    border-radius: 4px;
+    background: var(--ed-surface);
+    overflow: hidden;
+    padding: 2px 6px;
+  }
+  .wtext { color: var(--ed-on-surface); font-size: 13px; }
+  .wtext.nowrap { white-space: nowrap; }
+  .whatch {
+    position: absolute;
+    top: 0; bottom: 0; right: 0;
+    width: calc(18px + 4 * 16px); /* 실측 예약 폭 82px */
+    background: repeating-linear-gradient(135deg, rgba(255, 107, 107, .38) 0 6px, rgba(255, 107, 107, .06) 6px 12px);
+    border-left: 1px solid var(--bad);
+    pointer-events: none;
+  }
+  .whatch-tag { display: inline-block; font-size: 11px; color: var(--bad); border: 1px solid var(--bad); border-radius: 999px; padding: 0 8px; margin-bottom: 4px; }
+
+  /* M5 raw 텍스트 */
+  .raw {
+    font-family: var(--ed-font-mono);
+    font-size: 13.5px;
+    line-height: 1.7;
+    background: #0b0e14;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    white-space: pre;
+    overflow-x: auto;
+    margin: 0;
+  }
+  .raw .tab { color: var(--warn); font-weight: 700; }
+  .raw .caret { color: var(--primary); font-weight: 700; }
+  .raw .added { color: var(--ok); }
+  .raw-label { font-size: 11.5px; color: var(--muted); margin: 10px 0 4px; letter-spacing: .04em; }
+  .case-block + .case-block { margin-top: 12px; }
+  .result { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--muted); }
+
+  /* §3 태스크 플로우 */
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 10px 0 4px; }
+  .fnode {
+    flex: 1 1 132px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 9px 11px;
+    font-size: 12.5px;
+  }
+  .fnode b { display: block; color: var(--primary); font-size: 12px; letter-spacing: .04em; }
+  .fnode span { color: var(--muted); font-size: 11.5px; }
+  .fnode.cond { border-style: dashed; border-color: var(--warn); }
+  .fnode.cond b { color: var(--warn); }
+  .farw { flex: none; align-self: center; color: var(--primary); font-size: 18px; }
+
+  /* ── 하단 고정 요약 바 ── */
+  .summary {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 16px;
+    width: min(1140px, calc(100% - 32px));
+    background: #0b0e14;
+    border: 1px solid var(--primary);
+    border-radius: 12px;
+    padding: 14px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+  }
+  .codes { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; }
+  .codes b { color: var(--ok); }
+  button {
+    background: var(--primary);
+    color: #08101f;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.ghost { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .progress { font-size: 12px; color: var(--muted); }
+  .btns { display: flex; gap: 10px; }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* 토스트 */
+  #toast {
+    position: fixed;
+    left: 50%;
+    transform: translate(-50%, 20px);
+    bottom: 104px;
+    background: var(--ok);
+    color: #06231a;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 16px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    z-index: 20;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.err { background: var(--bad); color: #2a0808; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Sprint 6 후속 보완 결정 대시보드 (S6F)</h1>
+  <p class="lead">
+    상위 계약:
+    <a href="sprint6_followup_plan.md">plans/sprint6_followup_plan.md</a> ·
+    <a href="sprint6_decision_record.md">plans/sprint6_decision_record.md</a> (ADR-S6) ·
+    경계: <a href="sprint6_7_8_split_plan.md">plans/sprint6_7_8_split_plan.md</a> §3 ·
+    WIP = 1 · 공통 게이트: <code>cargo build --workspace && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings</code>
+  </p>
+
+  <div class="card">
+    <div class="question">읽는 순서 — §0 결함 → §1 결정 → §2 외관 영향 → §3 시퀀스 → §4 리스크</div>
+    <p class="context">
+      §0 은 계획서 §1 결함 인벤토리(F1~F11), §1 은 §2 결정(D1~D6), §2 는 <b>결정이 실제 화면을 어떻게 바꾸는지</b>를
+      실측 기하값으로 재현한 mockup, §3 은 §4 태스크, §4 는 §5 검증 매트릭스 + §6 리스크 요약이다.
+      각 옵션을 클릭(또는 <kbd>Enter</kbd>/<kbd>Space</kbd>)하면 하단 요약 바의 확정 코드가 갱신된다.
+    </p>
+    <div class="okbox">
+      <b>✅ 프로브 수행 완료 (S6F-0) —</b> <code>.local_data/s6f_probe</code>(리포 무수정)에서 실행 출력을 얻어
+      <b>F4 · F11 도 「확정」으로 승격</b>했다. 실측값 원문은 계획서 §7 프로브 기록란에 보존되어 있다.
+      F4 의 <b>px 오버플로 크기</b>만 폰트 의존이라 <b>미검증</b>으로 남긴다.
+    </div>
+    <div class="okbox">
+      <b>✅ 확정 접수:</b> <code>S6F D1=A D2=A D3=A D4=B D5=A D6=B</code>
+      — 본 스프린트는 이 조합으로 <b>구현 착수</b>한다. 하단 요약 바의 초기 선택도 동일하다.
+    </div>
+    <div class="okbox">
+      <b>D1 부기(사용자 지시):</b> <b>A안으로 구현</b>하고 <b>B안 설계는 보존</b>한다 —
+      차단 요인·설계 초안·리스크·착수 조건은 계획서 <a href="sprint6_followup_plan.md">§9 부록</a>,
+      원장 <code>S6F-B</code> <code>[Carried]</code>. 따라서 <code>S6F-6</code> 은 <b>발생하지 않는다</b>.
+    </div>
+    <div class="okbox">
+      <b>✅ 구현 완료 (S6F-1 ~ S6F-5):</b> 게이트 <code>cargo test --workspace</code>
+      <b>225 passed / 0 failed</b> · <code>cargo clippy --workspace --all-targets -- -D warnings</code> <b>경고 0</b>.
+      잔여 미검증은 <b>16px 시각 렌더(사용자 수동)</b> 와 <b>F4 px 오버플로 크기(폰트 의존)</b> 뿐이다.
+      본 문서의 mockup 은 <b>구현 전 재현</b>이므로, 실제 화면 확인 후 값이 달라지면 그때 갱신한다.
+    </div>
+  </div>
+
+  <!-- ═════════════════════════ §0 실측 결함 표 ═════════════════════════ -->
+  <h2>§0 실측 결함 표 (F1 ~ F11)</h2>
+  <div class="card">
+    <p class="context">
+      판정 규칙(계획서 §0): <span class="badge ok">확정</span> = 코드 경로 + `S6F-0` 실행 출력으로 확정 ·
+      <span class="badge warn">추정</span> = 프로브로 확정 필요(<b>현재 0건</b>).
+      실측 지점 링크는 실제 소스 라인을 가리킨다.
+    </p>
+    <table class="doc">
+      <thead>
+        <tr><th>#</th><th>분류</th><th>증상</th><th>실측 지점</th><th>판정</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="nw"><b>F1</b></td>
+          <td class="nw">렌더</td>
+          <td>인용 속 목록의 <b>표식(•, 1.)이 사라진다</b> — 인용 루트가 모든 자식 줄에 <code>is_blockquote</code> 를 덮어쓰고, Slint 는 인용 분기를 목록 분기보다 먼저 평가한다</td>
+          <td class="nw">
+            <a href="../pgml_editor/src/ui/quote.rs:41">quote.rs:41-46</a><br>
+            <a href="../pgml_editor/ui/editor.slint:817">editor.slint:817-830</a>
+          </td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F2</b></td>
+          <td class="nw">렌더</td>
+          <td>중첩 문단·헤더 <b>들여쓰기 미표시</b> — <code>PGMLWrappedRichLine</code> 에 <code>indent-level</code> 속성이 없어 표시 경로에 전달 지점이 없다</td>
+          <td class="nw">
+            <a href="../pgml_editor/ui/editor.slint:116">editor.slint:116-131</a><br>
+            <a href="../pgml_editor/src/ui/heading.rs:53">heading.rs:53</a> ·
+            <a href="../pgml_editor/src/ui/heading.rs:103">heading.rs:103</a>
+          </td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F3</b></td>
+          <td class="nw">렌더</td>
+          <td><b>코드·표·수평선·각주</b>가 depth 를 무시하고 <code>indent_level: 0</code> 하드코딩 — 중첩 컨텍스트에서도 x=0</td>
+          <td class="nw">
+            <a href="../pgml_editor/src/ui/code.rs:18">code.rs:18</a> ·
+            <a href="../pgml_editor/src/ui/table.rs:24">table.rs:24</a><br>
+            <a href="../pgml_editor/src/ui/misc.rs:24">misc.rs:24</a> ·
+            <a href="../pgml_editor/src/ui/misc.rs:55">misc.rs:55</a>
+          </td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F4</b></td>
+          <td class="nw">렌더</td>
+          <td>래핑 예산이 <code>WRAP_CHARS_PER_ROW = 80</code> <b>고정</b> — 깊이가 커져도 예산이 그대로여서 가용 폭(<code>parent.width - 18px - indent×16px</code>)을 초과해 <b>우측 오버플로/클리핑</b><br>
+            <b>실측(§7):</b> 80셀(한글 40자) 입력에서 깊이 0 = 1행, 깊이 1~4 = 고정예산 <b>1행 유지</b> vs 반영예산(78/76/74/72) <b>2행</b>. 가용 폭(창 800px) 782 → 766 → 750 → 734 → 718px</td>
+          <td class="nw">
+            <a href="../pgml_editor/src/editor_adapter.rs:60">editor_adapter.rs:60</a> ·
+            <a href="../pgml_editor/src/wrap.rs:28">wrap.rs:28</a><br>
+            <a href="../pgml_editor/ui/editor.slint:174">editor.slint:174-176</a>
+          </td>
+          <td class="nw"><span class="badge ok">확정</span><br><span class="badge warn">px 크기 미검증</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F5</b></td>
+          <td class="nw">파서</td>
+          <td><code>parse_nested_child</code> 가 인정하는 자식이 <b>목록·목록·인용 3종뿐</b> — 코드·표·헤더·각주는 더 깊은 들여쓰기에서도 자식이 되지 못하고 상위 형제로 승격</td>
+          <td class="nw"><a href="../pgml/src/parser/block.rs:289">block.rs:289-302</a></td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F6</b></td>
+          <td class="nw">파서</td>
+          <td>깊이 점프(0 → 2)를 “더 깊음”으로만 판정해 <b>구조 깊이 1</b> 로 축소 — 원문 탭 2개와 표시 깊이 1단계 불일치(표시 전용 파생값이므로 계약 위반 아님)</td>
+          <td class="nw">
+            <a href="../pgml/src/parser/block.rs:245">block.rs:245-247</a> ·
+            <a href="../pgml/src/parser/block.rs:271">block.rs:271-273</a>
+          </td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F7</b></td>
+          <td class="nw">편집</td>
+          <td>Enter(라인 분할)가 <b>선행 들여쓰기를 승계하지 않는다</b> — 중첩 항목에서 Enter 시 새 줄이 깊이 0 이 되어 <b>중첩 즉시 종료</b>. 목록 마커 승계도 없음</td>
+          <td class="nw"><a href="../pgml_editor/src/handlers/edit.rs:127">edit.rs:127-157</a></td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F8</b></td>
+          <td class="nw">편집</td>
+          <td>Backspace 병합이 두 줄을 그대로 이어 붙여 <b>잔여 탭이 텍스트 중간으로 유입</b>(이후 깊이 판정도 어긋남)</td>
+          <td class="nw"><a href="../pgml_editor/src/handlers/edit.rs:159">edit.rs:159-180</a></td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F9</b></td>
+          <td class="nw">편집</td>
+          <td>Tab 이 <b>캐럿 위치에 무조건</b> <code>\t</code> 삽입(선행 전용 규칙 없음) + <b>Shift+Tab(outdent) 부재</b> → 깊이 감소를 키보드로 표현 불가</td>
+          <td class="nw">
+            <a href="../pgml_editor/ui/editor.slint:699">editor.slint:699-703</a> ·
+            <a href="../pgml_editor/src/handlers/edit.rs:58">edit.rs:58-80</a>
+          </td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F10</b></td>
+          <td class="nw">탐색</td>
+          <td>↑/↓ 내비게이션이 <code>is_special</code> 라인을 건너뛴다 — 목록·인용 줄은 전부 <code>is_special = true</code> 이므로 <b>중첩 라인에 키보드로 도달 불가</b>(마우스 전용)</td>
+          <td class="nw">
+            <a href="../pgml_editor/src/handlers/edit.rs:41">edit.rs:41-54</a><br>
+            <a href="../pgml_editor/src/ui/list.rs:64">list.rs:64</a> ·
+            <a href="../pgml_editor/src/ui/quote.rs:44">quote.rs:44</a>
+          </td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><b>F11</b></td>
+          <td class="nw">줄 수</td>
+          <td><code>code_raw_line_count</code> 가 <b>항상 1</b> 인데 실제 <code>[CD]</code> 블록은 N줄 점유(픽스처 5줄) → 잔여 N-1 줄이 “미배정 라인”으로 채워져 표시 높이·블록 경계가 어긋남<br>
+            <b>실측(§7):</b> raw 9 / processed 9(동등). <code>code_start</code> 1줄이 <code>code_content</code> <b>4줄</b> 보유, 코드 본문 2줄 + <code>[/CD]</code> 1줄은 <code>spans=0</code> → 프리뷰 <b>높이 0</b></td>
+          <td class="nw">
+            <a href="../pgml_editor/src/ui/code.rs:9">code.rs:9-11</a> ·
+            <a href="../pgml_editor/src/ui_renderer.rs:91">ui_renderer.rs:91-98</a><br>
+            <a href="../pgml_editor/tests/fixtures/sample_comprehensive.pgml:30">sample_comprehensive.pgml:30-34</a>
+          </td>
+          <td class="nw"><span class="badge ok">확정</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="warnbox">
+      <b>회귀가 놓친 이유(계획서 §1.1):</b> 기존 테스트는 <b>텍스트 부분 문자열 + 줄 수</b>만 검사하므로 표식 소실(F1)·들여쓰기 미표시(F2/F3)가 검출 대상이 아니고,
+      <code>indent_level</code> 시퀀스 검사는 <b>목록 줄만</b> 필터링하며, Slint 표면은 자동 검증이 없다(S8-5 이월).
+    </div>
+  </div>
+
+  <!-- ═════════════════════════ §1 결정 카드 ═════════════════════════ -->
+  <h2>§1 결정 카드 (D1 ~ D6)</h2>
+  <div class="card">
+    <p class="context">
+      단일 선택(라디오)입니다. 키보드: <kbd>Tab</kbd> 으로 옵션 이동 후 <kbd>Enter</kbd> 또는 <kbd>Space</kbd> 로 선택.
+      <b>재론 금지 원칙</b> — 사용자 1회 확정으로 동결하며, 확정 전에는 코드를 건드리지 않습니다(SBD).
+    </p>
+  </div>
+
+  <!-- D1 -->
+  <div class="card" data-dec="1">
+    <div class="question">D1 · F5 — 중첩 허용 범위</div>
+    <div class="okbox">
+      <b>확정:</b> <code>D1=A</code> — A안으로 구현하고 <b>B안 설계는 계획서 §9 에 보존</b>한다
+      (구현 보류, 원장 <code>S6F-B</code> <code>[Carried]</code>).
+    </div>
+    <p class="context">
+      <b>맥락:</b> ADR-S6 §2.1 은 “중첩 = 목록/인용 재귀”만 계약했다.
+      파서는 코드·표·헤더·각주를 자식으로 인정하지 않으므로(<a href="../pgml/src/parser/block.rs:289">block.rs:289-302</a>),
+      이들을 중첩 허용할지 아니면 <b>명세에 “불허”로 명문화</b>할지 결정해야 한다.
+    </p>
+    <div class="grid three" role="radiogroup" aria-label="D1 중첩 허용 범위">
+      <div class="opt reco" data-key="A" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">A안</div>
+        <div class="name">목록·인용만 자식으로 인정한다고 명세에 명문화 (코드 무변경)</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>기존 계약(ADR-S6 §2.1)과 <b>문구만 맞추면 SSOT 일치</b> — 파서·AST·렌더·직렬화 파급 0</li>
+          <li><code>S6F-6</code> 조건부 태스크가 발생하지 않아 WIP=1 유지</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>“목록 안 표” 같은 표현은 <b>불가</b>로 못박힘(사용자 기대와 다를 수 있음)</li>
+          <li>깊이 표시는 되어도(F3) 구조상 형제로 승격됨을 사용자가 알아야 함</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">B안</div>
+        <div class="name">코드·표·헤더·각주까지 자식 허용 (파서 확장)</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>문법 표현력 최대 — 인용 안 코드, 목록 안 표가 실제로 가능</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>AST·렌더·직렬화(S7)까지 파급되는 <b>신규 계약</b> — SSOT 이원화 위험</li>
+          <li><code>S6F-6</code> 이 상시 태스크가 되어 일정·회귀면적 급증</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="C" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">C안</div>
+        <div class="name">A + 표만 예외 허용</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>실사용 빈도가 가장 높은 “목록 안 표”만 저비용으로 해결</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>예외 규칙 1개가 파서 분기를 이원화 → 명세·회귀 복잡도 증가</li>
+          <li>결국 B 로 가는 중간 상태(추후 재론 유발)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- D2 -->
+  <div class="card" data-dec="2">
+    <div class="question">D2 · F2 / F3 — Slint 표면 전달 방식</div>
+    <p class="context">
+      <b>맥락:</b> <code>PGMLWrappedRichLine</code>(<a href="../pgml_editor/ui/editor.slint:116">editor.slint:116-131</a>)에는
+      <code>indent-level</code> 속성이 없고, 코드/표/HR/각주 컴포넌트도 깊이를 받지 않는다.
+      <code>PGMLListLine</code>/<code>PGMLBlockQuote</code> 는 이미 <code>indent-level × Theme.indent-step</code> 관례를 쓴다.
+    </p>
+    <div class="grid" role="radiogroup" aria-label="D2 Slint 표면 전달 방식">
+      <div class="opt reco" data-key="A" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">A안</div>
+        <div class="name">PGMLWrappedRichLine 에 indent-level 추가 + 호출부 3곳 전달, 코드·표·HR·각주 컴포넌트에 동일 속성</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>이미 쓰는 관례의 <b>그대로 확장</b> — 새 개념 0, 리뷰 비용 최소</li>
+          <li>“1파일 단위 빌드”로 리스크 1(컴파일 전면 실패) 완화 가능</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>속성 추가 지점이 6곳(래퍼 3 + 컴포넌트 3) — 호출부 누락 시 <b>조용히 0</b> 으로 렌더</li>
+          <li>→ 호출부 전달을 테스트로 고정해야 함(§4 매트릭스 F2)</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">B안</div>
+        <div class="name">공통 컨테이너 래퍼 컴포넌트 신설</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>들여쓰기 규칙이 <b>단일 지점</b>에 모임</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>Slint 레이아웃 재구성 → <b>회귀면적 큼</b>, 기존 컴포넌트 계약 변경</li>
+          <li>F1 분기 우선순위 문제와 별개로 래핑 경로까지 재검증 필요</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- D3 -->
+  <div class="card" data-dec="3">
+    <div class="question">D3 · F4 — 래핑 예산</div>
+    <p class="context">
+      <b>맥락:</b> 예산이 <code>WRAP_CHARS_PER_ROW = 80</code> 고정(<a href="../pgml_editor/src/wrap.rs:28">wrap.rs:28</a>)이라
+      깊이가 늘어날수록 가용 폭이 줄어도 행 예산은 그대로다.
+      제안 예산식: <code>budget = 80 - indent × 2</code> (하한 20).
+    </p>
+    <div class="grid" role="radiogroup" aria-label="D3 래핑 예산">
+      <div class="opt reco" data-key="A" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">A안</div>
+        <div class="name">indent_level 을 반영해 예산을 80 - indent × 2 로 축소 (셀 단위 근사, 하한 20)</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>ADR-S5 <code>D2=A</code>(Rust 사전 계산) <b>유지</b></li>
+          <li>깊이 0 예산은 종전과 동일(80) → <b>기존 래핑 테스트 7건 무영향</b></li>
+          <li>문자 보존·스타일 복제 불변식을 단위 테스트로 계속 고정</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>셀 근사(한글 2 · 탭 4 · 그 외 1)라 실측 px 정합은 아님</li>
+          <li>F4 자체가 <b>프로브 전 추정</b> — 확정 후 착수 순서 강제</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">B안</div>
+        <div class="name">Slint 측 가변 폭 wrap 으로 전환</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>실제 폭 기준이라 정확도 최상</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li><b>S5 계약 폐기</b> — 문자 보존/스타일 복제 불변식의 자동 검증 수단 상실</li>
+          <li>혼합 서식·하이라이트 배경·각주 상단첨자 요소 단위 렌더가 무너짐(기존 B안 기각 사유)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- D4 -->
+  <div class="card" data-dec="4">
+    <div class="question">D4 · F7 ~ F9 — 편집 동작</div>
+    <p class="context">
+      <b>맥락:</b> Enter 는 선행 들여쓰기·마커를 승계하지 않고(<a href="../pgml_editor/src/handlers/edit.rs:127">edit.rs:127-157</a>),
+      Tab 은 캐럿 위치에 무조건 삽입하며(<a href="../pgml_editor/src/handlers/edit.rs:58">edit.rs:58-80</a>), Shift+Tab 은 아예 없다.
+    </p>
+    <div class="grid" role="radiogroup" aria-label="D4 편집 동작">
+      <div class="opt" data-key="A" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">A안</div>
+        <div class="name">최소 세트 — Enter 선행 ws 승계 · Tab 은 선행 ws 위치에서만 · Shift+Tab outdent · Backspace 는 들여쓰기 1단계 제거 우선</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>undo 1스텝 규약(S4-5) 검증 표면이 최소</li>
+          <li>선행 화이트스페이스만 다루므로 깊이 판정 규칙과 완전히 일치</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>마커를 승계하지 않아 Enter 후 <b>목록이 끊김</b> — 실제 편집 흐름이 닫히지 않음</li>
+        </ul>
+      </div>
+      <div class="opt reco" data-key="B" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">B안</div>
+        <div class="name">A + 목록 마커 자동 승계 / 빈 항목 Enter 시 마커 삭제</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>마커 없이도 중첩 편집이 가능해 <b>실제 사용 흐름이 닫힘</b></li>
+          <li>빈 항목 Enter 로 마커가 삭제되어 <b>목록 탈출 경로</b>가 생김</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>undo 1스텝 규약 검증 비용 증가 → 핸들러당 <code>push_history</code> 1회 유지 필수</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- D5 -->
+  <div class="card" data-dec="5">
+    <div class="question">D5 · F10 — 키보드 탐색</div>
+    <p class="context">
+      <b>맥락:</b> ↑/↓ 가 <code>is_special</code> 을 건너뛰고(<a href="../pgml_editor/src/handlers/edit.rs:41">edit.rs:41-54</a>),
+      목록·인용 줄은 전부 <code>is_special = true</code> 다.
+    </p>
+    <div class="grid" role="radiogroup" aria-label="D5 키보드 탐색">
+      <div class="opt reco" data-key="A" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">A안</div>
+        <div class="name">is_special 중 목록·인용만 내비게이션 대상에 포함 (예외 규칙 도입)</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>중첩 문법의 실사용 진입점이 키보드인데 <b>도달 자체가 불가</b>한 결함을 해소</li>
+          <li>표·코드 스킵은 유지 → 표 편집 진입 흐름(리스크 5) 무회귀</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>예외 규칙 1개 도입 → 스킵 판정 순수함수 테스트 필요</li>
+        </ul>
+      </div>
+      <div class="opt" data-key="B" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">B안</div>
+        <div class="name">현행 유지 (마우스 전용)</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>내비게이션 코드 무변경 — 회귀 0</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>중첩 라인에 키보드로 도달 불가라는 <b>결함을 방치</b></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- D6 -->
+  <div class="card" data-dec="6">
+    <div class="question">D6 · F6 — 깊이 점프 표시</div>
+    <p class="context">
+      <b>맥락:</b> 깊이 점프(0 → 2)를 “더 깊음”으로만 판정해 <b>구조 깊이 1</b> 로 축소한다
+      (<a href="../pgml/src/parser/block.rs:245">block.rs:245-247</a>, <a href="../pgml/src/parser/block.rs:271">block.rs:271-273</a>).
+      표시 전용 파생값이므로 계약 위반은 아니다.
+    </p>
+    <div class="grid" role="radiogroup" aria-label="D6 깊이 점프 표시">
+      <div class="opt" data-key="A" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">A안</div>
+        <div class="name">표시 깊이를 lexer indent 기반으로 보정</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>원문 탭 수와 표시 깊이가 1:1 로 일치</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>AST/<code>ProcessedLine</code> 에 <b>새 깊이 채널</b> 생성 → SSOT 이원화</li>
+          <li>ADR-S6 §2.1 “AST 에 깊이 필드 없음”과 충돌</li>
+        </ul>
+      </div>
+      <div class="opt reco" data-key="B" role="radio" tabindex="0" aria-checked="false">
+        <div class="tag">B안</div>
+        <div class="name">구조 깊이 유지 + 명세에 “점프는 1단계로 정규화” 명문화</div>
+        <div class="label">장점</div>
+        <ul class="pros">
+          <li>계약 유지 — <b>명세 문구 1줄</b>로 닫히고 코드 채널 추가 없음</li>
+          <li>깊이 점프 픽스처에서 <code>indent_level == 1</code> 단언으로 고정 가능</li>
+        </ul>
+        <div class="label">단점</div>
+        <ul class="cons">
+          <li>원문 탭 수와 표시 깊이의 불일치는 남음 — <b>명세상 정상</b>으로 규정</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════════════════════ §2 외관 영향 Mockup ═════════════════════════ -->
+  <h2>§2 외관 영향 Mockup (Before / After 좌우 2단)</h2>
+  <div class="card">
+    <p class="context">
+      아래 mockup 은 <b>편집기 프리뷰 재현</b>입니다. 좌측 라인번호 거터 폭은
+      <code>48px</code>(<a href="../pgml_editor/ui/theme.slint:78">theme.slint:78</a> line-number-width),
+      서피스 <code>#f9faf4</code>, 텍스트 <code>#1a1c19</code>, 액센트 <code>#426745</code> 를 그대로 씁니다.
+      사용한 기하값은 아래 5개뿐이며 <b>임의 색·간격을 창작하지 않았습니다</b>.
+    </p>
+    <div class="fixed"><span class="id">G1</span><span><code>indent-step = 16px</code> — <a href="../pgml_editor/ui/theme.slint:61">theme.slint:61</a> (ADR-S6 §2.2-4)</span></div>
+    <div class="fixed"><span class="id">G2</span><span>목록 표식 <code>x = indent × 16px</code>, 폭 <code>14px</code> 우측정렬, 본문 <code>x = 18px + indent × 16px</code> — <a href="../pgml_editor/ui/editor.slint:164">editor.slint:164-176</a></span></div>
+    <div class="fixed"><span class="id">G3</span><span>인용: <code>padding-left = indent × 16px</code> + <code>4px</code> primary 좌측 바 + 배경 <code>primary@0.04</code> — <a href="../pgml_editor/ui/editor.slint:140">editor.slint:140-148</a></span></div>
+    <div class="fixed"><span class="id">G4</span><span>래핑 예산 <code>WRAP_CHARS_PER_ROW = 80</code>, <code>char_cells</code> 탭 4 · 한글/CJK 2 · 그 외 1 — <a href="../pgml_editor/src/wrap.rs:28">wrap.rs:28</a></span></div>
+    <div class="fixed"><span class="id">G5</span><span>D3 제안 예산식 <code>budget = 80 - indent × 2</code>, 하한 <code>20</code> — 계획서 §2 D3</span></div>
+    <div class="warnbox">
+      <b>공통 고지:</b> 모든 mockup 은 <b>시각 재현이며 실제 Slint 렌더 캡처가 아니다</b>.
+      실제 16px 렌더는 사용자 수동 검증 항목(S4-8 승계)이며 완료 선언 대상이 아니다.
+    </div>
+  </div>
+
+  <!-- ── M1 ── -->
+  <figure class="mock">
+    <div class="mock-title">M1 · F1 — 인용 속 목록 표식 소실</div>
+    <p class="context">
+      PGML 원문 — 탭은 아래 코드 블록에서도 가시 기호 <code>→</code> 로 표기한다.
+    </p>
+    <pre><code>> 인용 안 목록
+→- 인용 속 목록 항목
+→→#. 인용 속 순서 항목</code></pre>
+    <div class="panes">
+      <div>
+        <div class="pane-head"><span class="side">Before</span><span>현행 렌더</span></div>
+        <div class="esh">
+          <div class="ed">
+            <div class="el"><span class="ln">1</span>
+              <div class="ec" style="--ind:0">
+                <div class="qrow"><span class="qbar"></span><span class="qtext">인용 안 목록</span></div>
+              </div>
+            </div>
+            <div class="el"><span class="ln">2</span>
+              <div class="ec" style="--ind:1">
+                <div class="qrow"><span class="qbar"></span><span class="qtext">인용 속 목록 항목</span></div>
+              </div>
+            </div>
+            <div class="el"><span class="ln">3</span>
+              <div class="ec" style="--ind:2">
+                <div class="qrow"><span class="qbar"></span><span class="qtext">인용 속 순서 항목</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="result">
+          <span class="badge bad">표식 없음</span>
+          <span>모든 줄이 인용 스타일(4px 바 + 인용 배경). 들여쓰기는 <code>indent×16px</code> 만 적용</span>
+        </div>
+      </div>
+      <div>
+        <div class="pane-head"><span class="side">After</span><span>S6F-2 적용 후</span></div>
+        <div class="esh">
+          <div class="ed">
+            <div class="el"><span class="ln">1</span>
+              <div class="ec" style="--ind:0">
+                <div class="qrow"><span class="qbar"></span><span class="qtext">인용 안 목록</span></div>
+              </div>
+            </div>
+            <div class="el"><span class="ln">2</span>
+              <div class="ec" style="--ind:1">
+                <span class="mk">•</span><span class="bd">인용 속 목록 항목</span>
+              </div>
+            </div>
+            <div class="el"><span class="ln">3</span>
+              <div class="ec" style="--ind:2">
+                <span class="mk">1.</span><span class="bd">인용 속 순서 항목</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="result">
+          <span class="badge ok">• / 1. 복원</span>
+          <span>표식 <code>x = indent×16px</code>(폭 14px), 본문 <code>x = 18px + indent×16px</code></span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <b>대응 결함:</b> F1 · <b>계약 근거:</b> ADR-S6 §2.2-3(분기 우선순위) · §2.2-4(깊이→16px, ADR-004 G7 텍스트 무변형).
+      <b>원인 1줄:</b> <code>quote.rs:41-46</code> 이 모든 자식 줄에 <code>is_blockquote</code> 를 덮어쓰고,
+      <code>editor.slint:817</code> 이 <code>PGMLListLine</code>(823행)보다 먼저 분기한다.
+      <b>시각 재현이며 실제 Slint 렌더 캡처가 아님.</b>
+    </figcaption>
+  </figure>
+
+  <!-- ── M2 ── -->
+  <figure class="mock">
+    <div class="mock-title">M2 · F2 — 중첩 문단·헤더 들여쓰기 미표시</div>
+    <p class="context">PGML 원문: <code>> 인용 첫 줄</code> · <code>→[H3] 인용 속 헤더</code> · <code>→깊이 1 문단</code> · <code>→→깊이 2 문단</code></p>
+    <div class="depth-ctl">
+      <label for="m2-depth">깊이 슬라이더 (0 ~ 8)</label>
+      <input type="range" id="m2-depth" min="0" max="8" step="1" value="1" />
+      <span>indent_level = <span class="val" id="m2-depth-val">1</span></span>
+      <span>→ 16px 스텝 확인</span>
+    </div>
+    <div class="panes">
+      <div>
+        <div class="pane-head"><span class="side">Before</span><span>문단·헤더 x=0</span></div>
+        <div class="esh">
+          <div class="ed">
+            <div class="el"><span class="ln">1</span>
+              <div class="ec" style="--ind:0">
+                <div class="qrow"><span class="qbar"></span><span class="qtext">인용 첫 줄</span></div>
+              </div>
+            </div>
+            <div class="el"><span class="ln">2</span>
+              <div class="ec" style="--ind:0"><span class="h3">인용 속 헤더</span></div>
+            </div>
+            <div class="el"><span class="ln">3</span>
+              <div class="ec" style="--ind:0"><span class="para">깊이 1 문단</span></div>
+            </div>
+            <div class="el"><span class="ln">4</span>
+              <div class="ec" style="--ind:0"><span class="para">깊이 2 문단</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="result">
+          <span class="badge bad">x = 0</span>
+          <span><code>PGMLWrappedRichLine</code> 에 <code>indent-level</code> 속성 부재 → 깊이가 표시 경로로 전달되지 않음</span>
+        </div>
+      </div>
+      <div>
+        <div class="pane-head"><span class="side">After</span><span>문단·헤더 <code>indent×16px</code></span></div>
+        <div class="esh">
+          <div class="ed">
+            <div class="el"><span class="ln">1</span>
+              <div class="ec" style="--ind:0">
+                <div class="qrow"><span class="qbar"></span><span class="qtext">인용 첫 줄</span></div>
+              </div>
+            </div>
+            <div class="el"><span class="ln">2</span>
+              <div class="ec" style="--ind:1"><span class="h3" data-m2="para">인용 속 헤더</span></div>
+            </div>
+            <div class="el"><span class="ln">3</span>
+              <div class="ec" style="--ind:1"><span class="para" data-m2="para">깊이 1 문단</span></div>
+            </div>
+            <div class="el"><span class="ln">4</span>
+              <div class="ec" style="--ind:2"><span class="para" data-m2="deep">깊이 2 문단</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="result">
+          <span class="badge ok">h3 = 20px 유지</span>
+          <span>헤더는 크기 계층(<code>font-size-h3: 20px</code>)을 유지한 채 동일 오프셋</span>
+        </div>
+        <div class="ind-badges">
+          <span class="b" id="m2-badge">indent_level 1 × 16px = 16px</span>
+          <span class="b" id="m2-badge2">indent_level 2 × 16px = 32px</span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <b>대응 결함:</b> F2 · <b>계약 근거:</b> ADR-S6 §2.2-4(깊이→<code>indent-level × 16px</code> 단일 변환, 텍스트 무변형 = ADR-004 G7) · §2.2-3(호출부 전달).
+      <b>슬라이더</b>는 16px 스텝의 시각 확인용이며 표시 픽셀 = <code>indent_level × 16px</code>.
+      <b>시각 재현이며 실제 Slint 렌더 캡처가 아님.</b>
+    </figcaption>
+  </figure>
+
+  <!-- ── M3 ── -->
+  <figure class="mock">
+    <div class="mock-title">M3 · F3 — 중첩 코드 / 표 / 수평선 (각주는 동일 경로)</div>
+    <p class="context">PGML 원문: <code>- 항목</code> 아래 <code>→[CD rust]</code>+3줄+<code>[/CD]</code> · <code>→[TL(표)]</code>+헤더+2데이터행+<code>[/TL]</code> · <code>→[HR]</code></p>
+    <div class="panes">
+      <div>
+        <div class="pane-head"><span class="side">Before</span><span>카드가 x=0 에서 시작</span></div>
+        <div class="esh">
+          <div class="ed">
+            <div class="el"><span class="ln">1</span>
+              <div class="ec" style="--ind:0"><span class="mk">•</span><span class="bd">항목</span></div>
+            </div>
+            <div class="el"><span class="ln">2</span>
+              <div class="ec" style="--ind:0"><div class="codecard">fn main() {
+    let x = 1;
+}</div></div>
+            </div>
+            <div class="el"><span class="ln">3</span>
+              <div class="ec" style="--ind:0">
+                <div class="tblwrap">
+                  <table class="tbl">
+                    <thead><tr><th>이름</th><th>값</th></tr></thead>
+                    <tbody><tr><td>알파</td><td>1</td></tr><tr><td>베타</td><td>2</td></tr></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="el"><span class="ln">4</span>
+              <div class="ec" style="--ind:0"><div class="hrule"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="result">
+          <span class="badge bad">x = 0</span>
+          <span>세 렌더러가 <code>_depth</code> 미사용 + <code>indent_level: 0</code> 하드코딩</span>
+        </div>
+      </div>
+      <div>
+        <div class="pane-head"><span class="side">After</span><span><code>x = indent×16px</code> 이동</span></div>
+        <div class="esh">
+          <div class="ed">
+            <div class="el"><span class="ln">1</span>
+              <div class="ec" style="--ind:0"><span class="mk">•</span><span class="bd">항목</span></div>
+            </div>
+            <div class="el"><span class="ln">2</span>
+              <div class="ec" style="--ind:1"><div class="codecard">fn main() {
+    let x = 1;
+}</div></div>
+            </div>
+            <div class="el"><span class="ln">3</span>
+              <div class="ec" style="--ind:1">
+                <div class="tblwrap">
+                  <table class="tbl">
+                    <thead><tr><th>이름</th><th>값</th></tr></thead>
+                    <tbody><tr><td>알파</td><td>1</td></tr><tr><td>베타</td><td>2</td></tr></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="el"><span class="ln">4</span>
+              <div class="ec" style="--ind:1"><div class="hrule"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="result">
+          <span class="badge ok">16px 이동</span>
+          <span>동일 컴포넌트가 <code>indent×16px</code> 만큼 이동하고 카드 폭은 가용 폭에서 축소</span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <b>대응 결함:</b> F3 · <b>계약 근거:</b> ADR-S6 §2.2-4(깊이→16px 오프셋) · §2.2-5(특수 블록의 깊이 전파) · ADR-S5 §2.2(raw 1:1 — 표시만 이동, 텍스트 무변형).
+      코드 = mono(<code>font-size-mono: 14px</code>), 표 = 헤더행 + 2데이터행 최소 재현, 수평선 = <code>outline-variant@0.5</code>.
+      <b>각주</b>(<a href="../pgml_editor/src/ui/misc.rs:55">misc.rs:55</a>)도 같은 <code>indent_level: 0</code> 하드코딩 경로를 공유하므로 동일 수정 대상이다.
+      <b>시각 재현이며 실제 Slint 렌더 캡처가 아님.</b>
+    </figcaption>
+  </figure>
+
+  <!-- ── M4 ── -->
+  <figure class="mock">
+    <div class="mock-title">M4 · F4 — 래핑 예산 고정으로 인한 우측 오버플로</div>
+    <p class="context">
+      가용 폭: 깊이 0 = <code>100%</code> 기준, 깊이 4 = <code>100% - (18px + 4×16px)</code> = <code>100% - 82px</code>.
+      예산식: <code>budget = 80 - indent × 2</code> (하한 <code>20</code>).
+    </p>
+    <div class="panes">
+      <div>
+        <div class="pane-head"><span class="side">Before</span><span>예산 80셀 고정</span></div>
+        <div class="esh">
+          <div class="ed" style="padding:8px;">
+            <div class="wmeta">깊이 0 기준선 — 예약 18px · 예산 80셀</div>
+            <div class="wrow">
+              <div class="wres" style="width:18px"></div>
+              <div class="wbox">가용 폭 100%</div>
+            </div>
+            <div class="wmeta">깊이 4 — 예약 18px + 4×16px = 82px · 예산 <b style="color:var(--bad)">80셀(미보정)</b></div>
+            <div class="wrow">
+              <div class="wres" style="width:82px"></div>
+              <div class="wclip">
+                <div class="wtext nowrap">깊은 중첩 문단에서 행 예산이 그대로여서 텍스트가 컨테이너 오른쪽 경계를 넘어 잘리는 표본 문장입니다.</div>
+                <span class="whatch"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="result">
+          <span class="badge bad">우측 82px 잘림</span>
+          <span><code>overflow: hidden</code> + 우측 빗금 경고</span>
+        </div>
+      </div>
+      <div>
+        <div class="pane-head"><span class="side">After</span><span>예산 72셀</span></div>
+        <div class="esh">
+          <div class="ed" style="padding:8px;">
+            <div class="wmeta">깊이 0 기준선 — 예약 18px · 예산 80셀(불변)</div>
+            <div class="wrow">
+              <div class="wres" style="width:18px"></div>
+              <div class="wbox">가용 폭 100%</div>
+            </div>
+            <div class="wmeta">깊이 4 — 예약 18px + 4×16px = 82px · 예산 <b style="color:var(--ok)">72셀 = 80 - 4×2</b></div>
+            <div class="wrow">
+              <div class="wres" style="width:82px"></div>
+              <div class="wclip">
+                <div class="wtext">깊은 중첩 문단에서 행 예산이 그대로여서 텍스트가 컨테이너 오른쪽 경계를 넘어 잘리는 표본 문장입니다.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="result">
+          <span class="badge ok">컨테이너 내부 수용</span>
+          <span>행이 더 일찍 끊겨 가용 폭 안에서 줄바꿈</span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <b>대응 결함:</b> F4(추정 — 프로브 확정 전) · <b>계약 근거:</b> ADR-S5 §2.2-1(문자 보존) · §2.2-2(분할 단위) 와 D3=A 예산식.
+      <b>하한 20</b> 은 깊이가 깊어져도 예산이 0 이 되지 않게 하는 하한(계획서 §2 D3).
+      셀→px 환산은 계약에 없으므로 <b>환산하지 않고</b> 예약 폭(18px, 82px)만 실측 px 로 표기했다.
+      <b>시각 재현이며 실제 Slint 렌더 캡처가 아님.</b>
+    </figcaption>
+  </figure>
+
+  <!-- ── M5 ── -->
+  <figure class="mock">
+    <div class="mock-title">M5 · F7 / F9 — 편집 동작 (raw 텍스트, 탭 = →)</div>
+    <p class="context">권장안 <b>D4=B</b>(마커 승계 포함) 기준입니다. 탭은 가시 기호 <code>→</code>, 캐럿은 <code>▏</code> 로 표기합니다.</p>
+    <div class="panes">
+      <div>
+        <div class="pane-head"><span class="side">Before</span><span>현행 동작</span></div>
+        <div class="case-block">
+          <div class="raw-label">케이스 A · Enter (커서가 <code>→- 항목</code> 끝)</div>
+          <pre class="raw"><span class="tab">→</span>- 항목
+<span class="caret">▏</span></pre>
+          <div class="result">
+            <span class="badge bad">빈 줄 생성</span>
+            <span>새 줄 = <code>""</code> (들여쓰기·마커 미승계) → <b>중첩 종료</b></span>
+          </div>
+          <div class="result"><span class="badge warn">indent_level 1 → 0</span></div>
+        </div>
+        <div class="case-block">
+          <div class="raw-label">케이스 B · Shift+Tab (커서가 <code>→→- 항목</code> 선두)</div>
+          <pre class="raw"><span class="tab">→→</span>- 항목</pre>
+          <div class="result">
+            <span class="badge bad">무동작</span>
+            <span>outdent 핸들러 부재 → 포커스만 이동</span>
+          </div>
+          <div class="result"><span class="badge warn">indent_level 2 → 2 (변화 없음)</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="pane-head"><span class="side">After</span><span>S6F-4 적용 후</span></div>
+        <div class="case-block">
+          <div class="raw-label">케이스 A · Enter</div>
+          <pre class="raw"><span class="tab">→</span>- 항목
+<span class="tab added">→</span><span class="added">- </span><span class="caret">▏</span></pre>
+          <div class="result">
+            <span class="badge ok">→-  승계</span>
+            <span>선행 ws + 목록 마커 승계 → <b>같은 깊이 유지</b></span>
+          </div>
+          <div class="result"><span class="badge ok">indent_level 1 → 1</span></div>
+        </div>
+        <div class="case-block">
+          <div class="raw-label">케이스 B · Shift+Tab</div>
+          <pre class="raw"><span class="tab">→</span>- 항목</pre>
+          <div class="result">
+            <span class="badge ok">선행 탭 1개 제거</span>
+            <span>outdent = 선행 <code>\t</code> 1개(또는 공백 4개) 제거</span>
+          </div>
+          <div class="result"><span class="badge ok">indent_level 2 → 1 (depth-1)</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <b>대응 결함:</b> F7(Enter 승계) · F9(Shift+Tab 부재) · <b>계약 근거:</b> ADR-S6 §2.2-5(편집 규칙) 와 명세 §1.5.7 신설(D4 확정안 그대로).
+      F8(Backspace 병합 잔여 탭)과 F10(탐색 예외)은 같은 태스크(S6F-4)에서 처리된다.
+      <b>시각 재현이며 실제 Slint 렌더 캡처가 아님.</b>
+    </figcaption>
+  </figure>
+
+  <!-- ═════════════════════════ §3 태스크 시퀀스 ═════════════════════════ -->
+  <h2>§3 태스크 시퀀스 (WIP = 1)</h2>
+  <div class="card">
+    <p class="context">
+      순차 진행 고정 — <b>WIP = 1</b>(동시 착수 0). 완료분은 칸반에서 <b>즉시 제거</b>한다.
+    </p>
+    <div class="flow">
+      <div class="fnode"><b>S6F-0</b><span>실측 프로브<br>F1·F4·F7·F11 수치 기록</span></div>
+      <div class="farw" aria-hidden="true">→</div>
+      <div class="fnode"><b>S6F-1</b><span>계약·명세 개정<br>결정 기록 + §1.5.3~8</span></div>
+      <div class="farw" aria-hidden="true">→</div>
+      <div class="fnode"><b>S6F-2</b><span>렌더 표면<br>F1 · F2 · F3</span></div>
+      <div class="farw" aria-hidden="true">→</div>
+      <div class="fnode"><b>S6F-3</b><span>래핑 예산 + 줄 수<br>F4 · F11</span></div>
+      <div class="farw" aria-hidden="true">→</div>
+      <div class="fnode"><b>S6F-4</b><span>편집 동작<br>F7 · F8 · F9 · F10</span></div>
+      <div class="farw" aria-hidden="true">→</div>
+      <div class="fnode"><b>S6F-5</b><span>회귀·픽스처·마감<br>전체 게이트</span></div>
+      <div class="farw" aria-hidden="true">→</div>
+      <div class="fnode cond"><b>S6F-6</b><span>미발생 확정 — <code>D1=A</code><br>B안 설계는 계획서 §9 보존</span></div>
+    </div>
+    <table class="doc">
+      <thead><tr><th>태스크</th><th>게이트</th><th>비고</th></tr></thead>
+      <tbody>
+        <tr><td class="nw"><b>S6F-0</b></td><td>프로브 성공 실행(수치 기록 완료)</td><td><code>/tmp</code> 전용 · 리포지토리 무오염</td></tr>
+        <tr><td class="nw"><b>S6F-1</b></td><td><code>cargo build --workspace</code></td><td>문서만 변경이므로 빌드 회귀 0 확인</td></tr>
+        <tr><td class="nw"><b>S6F-2</b></td><td><code>cargo test --workspace</code></td><td>Slint 빌드 포함</td></tr>
+        <tr><td class="nw"><b>S6F-3</b></td><td><code>cargo test --workspace</code></td><td>F11 은 실패 확인 → 수정 → 통과 순서 강제</td></tr>
+        <tr><td class="nw"><b>S6F-4</b></td><td><code>cargo test --workspace</code></td><td><code>indent_ops.rs</code> 순수 헬퍼로 분리 후 테스트</td></tr>
+        <tr><td class="nw"><b>S6F-5</b></td><td>전체 게이트(경고 0)</td><td>16px 시각 렌더는 사용자 수동 검증 — 완료 선언 금지</td></tr>
+        <tr><td class="nw"><b>S6F-6</b></td><td>전체 게이트</td><td>미발생 확정(<code>D1=A</code>) — B안 설계는 계획서 §9 보존, 착수 조건 4개 충족 시 재개</td></tr>
+      </tbody>
+    </table>
+    <div class="label">공통 게이트 (모든 태스크 종료 시)</div>
+    <pre><code>cargo build --workspace && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings</code></pre>
+  </div>
+
+  <!-- ═════════════════════════ §4 리스크·검증 ═════════════════════════ -->
+  <h2>§4 리스크 · 검증</h2>
+  <div class="card">
+    <div class="label">검증 매트릭스 (계획서 §5 — 결함 → 회귀 수단)</div>
+    <table class="doc">
+      <thead><tr><th>결함</th><th>회귀 수단</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">F1</td><td>인용 속 목록 픽스처 — 플래그 조합 + Slint 분기 우선순위(코드 대조)</td></tr>
+        <tr><td class="nw">F2</td><td>문단·헤더 <code>indent_level</code> 시퀀스 단언 + Slint 호출부 3곳 <code>indent-level</code> 전달 확인</td></tr>
+        <tr><td class="nw">F3</td><td>표·코드·HR·각주 <code>indent_level</code> 단언 + <code>_depth</code> 미사용 0건 grep</td></tr>
+        <tr><td class="nw">F4</td><td>깊이별 래핑 행 수 단조성 + 하한 20 + 문자 보존</td></tr>
+        <tr><td class="nw">F5</td><td>D1=A → 명세 조항 존재 검사 / D1=B → 파서 단위 5건</td></tr>
+        <tr><td class="nw">F6</td><td>명세 §1.5.3 문구 검사 + 깊이 점프 픽스처에서 <code>indent_level == 1</code> 단언</td></tr>
+        <tr><td class="nw">F7</td><td><code>indent_ops</code> 분할 테스트(선행 ws 승계, 마커 승계)</td></tr>
+        <tr><td class="nw">F8</td><td>병합 테스트(잔여 탭 미유입)</td></tr>
+        <tr><td class="nw">F9</td><td>outdent 테스트 + Slint <code>Shift+Tab</code> 배선 grep</td></tr>
+        <tr><td class="nw">F10</td><td>내비게이션 스킵 판정 순수함수 테스트(목록·인용 통과, 표·코드 스킵)</td></tr>
+        <tr><td class="nw">F11</td><td><code>[CD]</code> N줄 입력에서 <code>render_with_raw_lines().len() == raw.len()</code> + 잔여 줄 플래그 단언</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="label">리스크 및 완화 (계획서 §6)</div>
+    <table class="doc">
+      <thead><tr><th>#</th><th>리스크</th><th>완화</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">1</td><td>Slint 속성 추가가 컴파일 전면 실패로 번짐</td><td><code>PGMLWrappedRichLine</code> → 호출부 3곳 → 코드/표/HR 순으로 <b>1파일 단위 빌드</b></td></tr>
+        <tr><td class="nw">2</td><td><code>is_blockquote</code> 의미 변경이 기존 인용 렌더·S5 테스트 회귀</td><td>별도 필드(<code>is_quote_content</code>) 도입안을 1순위로 검토, 기존 필드 의미 보존</td></tr>
+        <tr><td class="nw">3</td><td>래핑 예산 변경이 S5 래핑 단위 테스트 7건 회귀</td><td>깊이 0 예산은 종전과 동일(80) → 기존 테스트 무영향, 신규는 깊이 > 0 만</td></tr>
+        <tr><td class="nw">4</td><td>편집 동작 변경이 undo 1스텝 규약(S4-5) 위반</td><td>각 핸들러에서 <code>push_history</code> 1회 유지, outdent 는 Tab 과 동일 취급</td></tr>
+        <tr><td class="nw">5</td><td>내비게이션 예외 도입으로 표 진입 흐름 회귀</td><td><code>is_table_*</code> 스킵 조건 무변경, 목록·인용만 예외</td></tr>
+        <tr><td class="nw">6</td><td>F11 수정이 raw 1:1 불변식 파괴</td><td>회귀 테스트 선작성(실패 확인) → 수정 → 통과 순서 강제</td></tr>
+        <tr><td class="nw">7</td><td>S6F 진행 중 신규 사용자향 문자열 창작</td><td>ADR-S6 §2.5-2 준수 — 토스트는 기존 한국어 재사용, 불가피 시 <code>// i18n:S8</code> 마커</td></tr>
+      </tbody>
+    </table>
+    <div class="badbox">
+      <b>미검증 명시:</b> 이 문서의 mockup 은 시각 재현이며, 실제 16px 렌더 검증은 사용자 수동 항목(S4-8 승계)이다.
+      F4·F11 은 프로브 확정 전까지 <b>추정</b>이며, 확정 전 코드 수정은 금지된다.
+    </div>
+  </div>
+
+</div>
+
+<div class="summary">
+  <div>
+    <div class="codes" id="codes">S6F D1=A D2=A D3=A D4=B D5=A D6=B</div>
+    <div class="progress" id="progress">6 / 6 선택 · 권장 조합</div>
+  </div>
+  <div class="btns">
+    <button class="ghost" id="reco" type="button">권장 조합으로 초기화</button>
+    <button id="copy" type="button">확정 코드 복사</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script defer>
+(function () {
+  'use strict';
+
+  /* ── 단일 상태 소스: 모든 선택 UI 는 이 객체만 읽고/쓴다 ── */
+  var RECO = { 1: 'A', 2: 'A', 3: 'A', 4: 'B', 5: 'A', 6: 'B' };
+  var state = Object.assign({}, RECO);
+
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.card[data-dec]'));
+  var codesEl = document.getElementById('codes');
+  var progEl = document.getElementById('progress');
+  var copyBtn = document.getElementById('copy');
+  var recoBtn = document.getElementById('reco');
+  var toastEl = document.getElementById('toast');
+
+  function isReco() {
+    return cards.every(function (c) {
+      var id = c.dataset.dec;
+      return state[id] === RECO[id];
+    });
+  }
+
+  function renderCodes() {
+    var ids = cards.map(function (c) { return Number(c.dataset.dec); }).sort(function (a, b) { return a - b; });
+    var parts = ids.map(function (id) { return 'D' + id + '=' + (state[id] || '?'); });
+    codesEl.textContent = 'S6F ' + parts.join(' ');
+    var done = ids.filter(function (id) { return !!state[id]; }).length;
+    progEl.textContent = done + ' / ' + ids.length + ' 선택' + (isReco() ? ' · 권장 조합' : ' · 권장안과 다름');
+    if (copyBtn) copyBtn.disabled = done !== ids.length;
+  }
+
+  /* 라디오 의미 유지: 선택된 옵션만 .selected + aria-checked="true" */
+  function select(card, key) {
+    var id = card.dataset.dec;
+    var opts = card.querySelectorAll('.opt');
+    var found = false;
+    Array.prototype.forEach.call(opts, function (o) {
+      var on = o.dataset.key === key;
+      if (on) found = true;
+      o.classList.toggle('selected', on);
+      o.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    if (!found) return;
+    state[id] = key;
+    renderCodes();
+  }
+
+  cards.forEach(function (card) {
+    var opts = card.querySelectorAll('.opt');
+    Array.prototype.forEach.call(opts, function (opt) {
+      opt.addEventListener('click', function () { select(card, opt.dataset.key); });
+      opt.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+          ev.preventDefault();
+          select(card, opt.dataset.key);
+        }
+      });
+    });
+  });
+
+  /* 초기 상태 = 권장 조합 */
+  cards.forEach(function (card) {
+    var key = RECO[card.dataset.dec];
+    if (key) select(card, key);
+  });
+
+  if (recoBtn) {
+    recoBtn.addEventListener('click', function () {
+      cards.forEach(function (card) {
+        var key = RECO[card.dataset.dec];
+        if (key) select(card, key);
+      });
+      showToast('권장 조합으로 초기화했습니다', false);
+    });
+  }
+
+  var toastTimer = null;
+  function showToast(msg, isErr) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.toggle('err', !!isErr);
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove('show');
+      toastTimer = null;
+    }, 1800);
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var text = codesEl.textContent;
+
+      function fallbackCopy(str) {
+        var ok = false;
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = str;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-1000px';
+          document.body.appendChild(ta);
+          ta.select();
+          ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (e) {
+          ok = false;
+        }
+        return ok;
+      }
+
+      function done(ok) {
+        showToast(ok ? '복사되었습니다 — ' + text : '복사 실패: 아래 코드를 직접 선택해 주세요', !ok);
+      }
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          done(true);
+        }).catch(function () {
+          done(fallbackCopy(text));
+        });
+      } else {
+        done(fallbackCopy(text));
+      }
+    });
+  }
+
+  /* ── M2 깊이 슬라이더: 값 → px 배지 + after 칸 들여쓰기 갱신 ── */
+  var depth = document.getElementById('m2-depth');
+  var depthVal = document.getElementById('m2-depth-val');
+  var badge1 = document.getElementById('m2-badge');
+  var badge2 = document.getElementById('m2-badge2');
+  var paras = document.querySelectorAll('[data-m2="para"]');
+  var deeps = document.querySelectorAll('[data-m2="deep"]');
+
+  function applyDepth() {
+    var d = Number(depth.value);
+    var dd = Math.min(8, d + 1);
+    Array.prototype.forEach.call(paras, function (el) { el.style.setProperty('--ind', String(d)); });
+    Array.prototype.forEach.call(deeps, function (el) { el.style.setProperty('--ind', String(dd)); });
+    if (depthVal) depthVal.textContent = String(d);
+    if (badge1) badge1.textContent = 'indent_level ' + d + ' × 16px = ' + (d * 16) + 'px';
+    if (badge2) badge2.textContent = 'indent_level ' + dd + ' × 16px = ' + (dd * 16) + 'px';
+  }
+
+  if (depth) {
+    depth.addEventListener('input', applyDepth);
+    applyDepth();
+  }
+
+  renderCodes();
+})();
+</script>
+</body>
+</html>

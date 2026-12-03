@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PGML L2 명세 정합 의사결정 대시보드</title>
+<style>
+  :root {
+    --canvas: #d6e6f5;
+    --surface: #f9faf4;
+    --surface-low: #f4f4ef;
+    --surface-container: #eeeee9;
+    --on-surface: #1a1c19;
+    --on-surface-variant: #424941;
+    --outline: #727970;
+    --outline-variant: #c2c8be;
+    --primary: #426745;
+    --primary-container: #a3cca3;
+    --primary-fixed: #c3edc2;
+    --secondary-container: #c9eaa5;
+    --error: #ba1a1a;
+    --error-container: #ffdad6;
+    --warn: #8a6d1f;
+    --warn-container: #f5e6b8;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --font-body: "Noto Sans", "Liberation Sans", "DejaVu Sans", Ubuntu, sans-serif;
+    --font-mono: "Noto Sans Mono", "Liberation Mono", "DejaVu Sans Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    color: var(--on-surface);
+    background: var(--canvas);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+
+  code {
+    background: var(--surface-container);
+    padding: 1px 5px;
+    border-radius: var(--radius-sm);
+    color: var(--on-surface);
+    white-space: nowrap;
+  }
+
+  /* ── Sticky summary bar ───────────────────────────────── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(249, 250, 244, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--primary-container);
+    box-shadow: 0 2px 10px rgba(163, 204, 163, 0.15);
+  }
+
+  .topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--space-md) var(--space-lg);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--on-surface-variant);
+  }
+
+  .controls { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--primary-container);
+    background: var(--surface);
+    color: var(--primary);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  button:hover { background: var(--primary-fixed); }
+  button:active { transform: translateY(1px); }
+
+  button.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  button.primary:hover { background: #335737; }
+
+  button.active-filter {
+    background: var(--primary-container);
+    border-color: var(--primary);
+    font-weight: 700;
+  }
+
+  .progress {
+    font-size: 13px;
+    color: var(--on-surface-variant);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .progress-bar {
+    width: 120px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--surface-container);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--primary);
+    transition: width 0.2s ease;
+  }
+
+  /* ── Layout ───────────────────────────────────────────── */
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+
+  .group-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin: var(--space-md) 0 0;
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--outline-variant);
+  }
+
+  .group-heading h2 {
+    margin: 0;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    color: var(--primary);
+  }
+
+  .group-heading .hint {
+    font-size: 12px;
+    color: var(--outline);
+  }
+
+  /* ── Card ─────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--outline-variant);
+    border-top: 3px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    padding: var(--space-md) var(--space-lg);
+    box-shadow: 0 1px 4px rgba(163, 204, 163, 0.12);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    margin-bottom: var(--space-md);
+  }
+
+  .card.decided { border-top-color: var(--primary); }
+  .card.decided.off-recommendation { border-top-color: var(--warn); }
+
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+  }
+
+  .chip-id {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--primary-fixed);
+    color: var(--primary);
+  }
+
+  .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+    white-space: nowrap;
+  }
+
+  .badge.rec { background: var(--primary-container); color: #335737; font-weight: 700; }
+  .badge.sev-high { background: var(--error-container); color: var(--error); font-weight: 700; }
+  .badge.sev-mid { background: var(--warn-container); color: var(--warn); font-weight: 700; }
+  .badge.sev-low { background: var(--secondary-container); color: #3d5528; font-weight: 700; }
+
+  .context {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px var(--space-sm);
+    font-size: 13px;
+    color: var(--on-surface-variant);
+    margin-bottom: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--surface-low);
+    border-radius: var(--radius-md);
+  }
+
+  .context dt { font-weight: 700; color: var(--outline); white-space: nowrap; }
+  .context dd { margin: 0; }
+
+  /* ── Probe evidence ───────────────────────────────────── */
+  .probe {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: #1f2421;
+    color: #d7e6d5;
+    border-radius: var(--radius-md);
+    padding: var(--space-sm) var(--space-md);
+    margin: 0 0 var(--space-md);
+    overflow-x: auto;
+    white-space: pre;
+    line-height: 1.45;
+  }
+
+  .probe .p-in { color: #a3cca3; }
+  .probe .p-out { color: #ffb4ab; }
+  .probe .p-ok { color: #c9eaa5; }
+
+  /* ── Options ──────────────────────────────────────────── */
+  .options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--space-md);
+  }
+
+  .option {
+    display: block;
+    border: 2px solid var(--outline-variant);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    background: var(--surface-low);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  }
+
+  .option:hover { border-color: var(--primary-container); background: #fff; }
+
+  .option.selected {
+    border-color: var(--primary);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(163, 204, 163, 0.35);
+  }
+
+  .option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .option-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+  }
+
+  .opt-key {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--surface-container);
+    color: var(--primary);
+    flex: 0 0 auto;
+  }
+
+  .option.selected .opt-key { background: var(--primary); color: #fff; }
+
+  .opt-label { font-weight: 700; font-size: 14px; }
+
+  .impact {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    gap: 4px var(--space-sm);
+    font-size: 13px;
+    margin: 0;
+  }
+
+  .impact dt { color: var(--outline); font-weight: 700; }
+  .impact dd { margin: 0; color: var(--on-surface-variant); }
+
+  .risk {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .risk.low { background: var(--secondary-container); color: #3d5528; }
+  .risk.mid { background: var(--warn-container); color: var(--warn); }
+  .risk.high { background: var(--error-container); color: var(--error); }
+
+  /* ── Summary / panels ─────────────────────────────────── */
+  .summary {
+    background: var(--surface);
+    border: 1px solid var(--primary-container);
+    border-radius: var(--radius-lg);
+    padding: var(--space-md) var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .summary h3 { margin: 0; font-size: 14px; color: var(--primary); }
+
+  .summary-out {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    background: var(--surface-low);
+    border: 1px dashed var(--outline-variant);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    min-height: 48px;
+    word-break: break-all;
+    color: var(--on-surface);
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  .summary-note { font-size: 12px; color: var(--outline); margin: 0; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    font-size: 12px;
+    color: var(--on-surface-variant);
+  }
+
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+  .dot.a { background: var(--primary); }
+  .dot.b { background: var(--warn); }
+  .dot.c { background: var(--outline); }
+  .dot.r { background: var(--error); }
+
+  /* ── Method / pass panel ──────────────────────────────── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    padding: var(--space-md) var(--space-lg);
+  }
+
+  .panel h3 { margin: 0 0 var(--space-sm); font-size: 14px; color: var(--primary); }
+  .panel p { margin: 0 0 var(--space-sm); font-size: 13px; color: var(--on-surface-variant); }
+
+  .panel pre {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: var(--surface-low);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-md);
+    padding: var(--space-sm) var(--space-md);
+    overflow-x: auto;
+    margin: 0;
+    color: var(--on-surface);
+  }
+
+  table.pass {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  table.pass th, table.pass td {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--outline-variant);
+    vertical-align: top;
+  }
+
+  table.pass th {
+    color: var(--outline);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  table.pass td.ok { color: var(--primary); font-weight: 700; white-space: nowrap; }
+
+  footer {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 var(--space-lg) var(--space-xl);
+    font-size: 12px;
+    color: var(--outline);
+  }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 640px) {
+    main { padding: var(--space-md); }
+    .impact { grid-template-columns: 1fr; }
+    .impact dt { margin-top: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>PGML L2 명세 정합 의사결정 대시보드</h1>
+      <p>범위: <code>docs/LANGUAGE_SPEC.md</code> · <code>docs/API.md</code> 대비 구현 실측 위반 7건 — 결정 기록: <code>plans/l2_spec_decision_record.md</code><br>
+      <strong>확정: L2 1A 2A 3A 4A 5A 6A 7A (전 항목 A안) — 구현 7건 완료 · 테스트 169 통과 · clippy 경고 0</strong></p>
+    </div>
+    <div class="controls">
+      <div class="progress">
+        <span id="progress-text">0 / 7 결정</span>
+        <span class="progress-bar"><span class="progress-fill" id="progress-fill"></span></span>
+      </div>
+      <button type="button" class="primary" id="btn-all-rec">전부 권장안</button>
+      <button type="button" id="btn-reset">초기화</button>
+      <button type="button" id="btn-filter-all" class="active-filter">전체</button>
+      <button type="button" id="btn-filter-undecided">미결정</button>
+      <button type="button" id="btn-filter-deviant">권장과 다름</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h3>왜 이 결정이 필요한가</h3>
+    <p>L1 게이트(<code>cargo build/test/clippy --workspace --all-targets</code>)는 <strong>161 통과 · 경고 0</strong>으로 초록입니다. 그러나 L1이 초록이라는 사실은 L2(명세 정합)가 충족되었다는 증거가 아닙니다 — 현행 테스트는 <em>구현이 실제로 하는 동작</em>을 고정하고 있고, 그중 최소 1건(<code>[C=Red]</code> → <code>Named("RED")</code>)은 명세와 <strong>반대 방향</strong>을 고정하고 있습니다.</p>
+    <p>본 대시보드의 7건은 <code>docs/LANGUAGE_SPEC.md</code> 조항을 공개 API(<code>pgml::parse_pgml</code>)로 직접 두드려 <em>입력 → 실제 AST</em> 를 실측해 얻은 결과입니다. 각 카드의 <strong>실측 근거</strong> 블록이 재현 가능한 증거입니다.</p>
+    <p>SBD 원칙상 &ldquo;구현이 명세와 다르면 구현 결함&rdquo;이므로 권장안은 대부분 <strong>A(코드 수정)</strong> 입니다. 다만 일부는 WYSIWYG 편의성(<code>parse_table_tag_resilient</code> 계열)과 충돌할 수 있어 B(명세 개정)를 선택지로 열어 둡니다.</p>
+  </section>
+
+  <section class="summary">
+    <h3>선택 요약 — 이 줄을 복사해 전달하면 됩니다</h3>
+    <pre class="summary-out" id="summary-out">아직 선택된 항목이 없습니다.</pre>
+    <div class="controls">
+      <button type="button" class="primary" id="btn-copy">요약 복사</button>
+      <span class="legend">
+        <span><i class="dot a"></i>A 코드 수정 (명세 유지)</span>
+        <span><i class="dot b"></i>B 명세 개정 (ADR 선행)</span>
+        <span><i class="dot c"></i>C 백로그 보류</span>
+        <span><i class="dot r"></i>권장안과 다름 (카드 상단 경고색)</span>
+      </span>
+    </div>
+    <p class="summary-note">브라우저에 선택 상태가 저장됩니다. 창을 닫아도 유지됩니다.</p>
+  </section>
+
+  <section class="panel">
+    <h3>측정 방법 (재현 절차)</h3>
+    <p>리포지토리를 오염시키지 않도록 프로브는 <code>/tmp</code> 에서 <code>rustc</code> 로 직접 링크해 실행했습니다. 아래 명령으로 동일 결과를 재현할 수 있습니다.</p>
+    <pre>cargo build --workspace --all-targets
+rustc --edition 2024 /tmp/pgml_spec_probe.rs \
+  --extern pgml=target/debug/libpgml.rlib \
+  -L dependency=target/debug/deps -o /tmp/pgml_spec_probe
+/tmp/pgml_spec_probe</pre>
+  </section>
+
+  <div id="cards"></div>
+
+  <section class="panel">
+    <h3>정합 확인 완료 — 수정 불필요 (15조항)</h3>
+    <p>같은 프로브에서 명세대로 동작함을 확인한 항목입니다. 이 목록은 &ldquo;L2를 전수 조사했다&rdquo;는 근거이며, 위반 7건의 신뢰도를 뒷받침합니다.</p>
+    <table class="pass">
+      <thead>
+        <tr><th>조항</th><th>명세 내용</th><th>실측 결과</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>[h1]</code> / <code>[hz]</code></td><td>태그 이름 ASCII 대소문자 무시 (§1.1)</td><td class="ok">✔ Heading(1) / HorizontalRule</td></tr>
+        <tr><td><code>[HR] [HZ] [HRZ]</code></td><td>수평선 3별칭 (§1.7)</td><td class="ok">✔ 3건 모두 HorizontalRule</td></tr>
+        <tr><td><code>[TB] … [/TB]</code></td><td>표 별칭 동등 (§1.6.3 G4)</td><td class="ok">✔ Table 생성</td></tr>
+        <tr><td><code>[TBL(x)]</code></td><td>괄호 제목 정본</td><td class="ok">✔ name = Some("x")</td></tr>
+        <tr><td><code>[TL:이름]</code> / <code>[TL;이름]</code></td><td>콜론·세미콜론 제목 정본</td><td class="ok">✔ name = Some("이름")</td></tr>
+        <tr><td><code>[TL] … [/TB]</code></td><td>여닫기 별칭 교차 허용 (§1.6.3)</td><td class="ok">✔ 정상 Table</td></tr>
+        <tr><td><code>[TL 제목]</code></td><td>공백 형식은 비정본 (§1.6.3 G5)</td><td class="ok">✔ 표로 인식 안 함</td></tr>
+        <tr><td><code>A\t\tC</code></td><td>구분자 개수 = 셀 개수, 빈 셀 보존 (§1.6.2 G3)</td><td class="ok">✔ 3셀, 가운데 inline: []</td></tr>
+        <tr><td><code>A&nbsp;&nbsp;&nbsp;&nbsp;B</code></td><td>공백 4칸 = 읽기 관용 (§1.6.1)</td><td class="ok">✔ 2셀</td></tr>
+        <tr><td><code>#. </code> / <code># </code></td><td>순서 목록 정본 + 관용 (§1.5 G13)</td><td class="ok">✔ ordered: true</td></tr>
+        <tr><td><code>[B I]…[/B]</code></td><td>부분 해제 (§2.1 G6)</td><td class="ok">✔ 다음 span = [Italic]만</td></tr>
+        <tr><td><code>[B]…[/]</code></td><td>전체 해제 (§1.1 G6)</td><td class="ok">✔ 다음 span attrs: []</td></tr>
+        <tr><td><code>[C=#GGG]</code> / <code>[RGB(300,0,0)]</code></td><td>구조적 색상 값 오류 (§2.6)</td><td class="ok">✔ InvalidColorValue</td></tr>
+        <tr><td>오류 5종</td><td><code>[H0] [H7]</code> · 미종료 <code>[CD] [TL] [fn]</code> · 고아 <code>[/TL]</code> · <code>[B]…[/I]</code></td><td class="ok">✔ 5 variant 전부 실트리거</td></tr>
+        <tr><td><code>[CD]</code> 내부 <code>//</code></td><td>코드 블록 내 <code>//</code>는 주석 아님 (§3 G9)</td><td class="ok">✔ 코드에 그대로 보존</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<footer>
+  <p>본 대시보드는 <code>docs/LANGUAGE_SPEC.md</code>(ADR-004 정본) · <code>docs/API.md</code> 를 SSOT로 두고, <code>pgml</code> 크레이트의 공개 API 실측 결과를 대조해 작성했습니다. 권장안 A가 항상 옳은 것은 아니며, <em>회귀 위험</em>과 <em>사용자 영향</em>을 함께 보고 판단해야 합니다.</p>
+  <p><strong>진행 상태: 결정 · 구현 · 검증 모두 완료.</strong> ① 결정 기록 <code>plans/l2_spec_decision_record.md</code> 작성 → ② <code>kanban.md</code> L2 섹션 등록 후 완료 처리(vaporize) → ③ 7건 각각 &ldquo;위반 재현 테스트 선작성 → 수정 → 전구간 게이트&rdquo; 순서로 처리. 최종 <code>cargo test --workspace --all-targets</code> 169 통과 · <code>clippy -- -D warnings</code> 경고 0.</p>
+  <p>주의(이행 완료): <code>pgml/src/lexer/mod.rs</code> 의 단위 테스트 2건이 위반 동작을 고정하고 있었다 — <code>test_code_block</code>(백틱 소거), <code>test_colors</code>(<code>Named("RED")</code>). 두 단언 모두 명세 기준으로 정정했다.</p>
+  <p>이 대시보드는 <em>결정 당시의 판단 근거</em>를 보존하는 기록물입니다. 브라우저에 남은 선택 상태로 언제든 같은 비교를 다시 볼 수 있습니다.</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var GROUPS = [
+    { id: "A", label: "A. 데이터 손상 등급", hint: "원문이 변형되거나 문서 전체가 파싱 불가가 되는 결함" },
+    { id: "B", label: "B. 문법 경계 위반", hint: "라인 시작 한정 규칙(G1) 미적용" },
+    { id: "C", label: "C. 표현 정규화·API 계약", hint: "내부 표현 방향과 문서 계약 불일치" },
+    { id: "D", label: "D. 경미한 구조 오염", hint: "AST에 명세에 없는 잔여 노드 생성" }
+  ];
+
+  var DECISIONS = [
+    {
+      id: "L2-1", num: "1", group: "A",
+      title: "코드 블록 내부 백틱(\\`) 이스케이프 소거 — 저장 시 원문 손실",
+      sev: "high",
+      current: "렉서의 코드 블록 텍스트 수집 루프가 백틱을 이스케이프 문자로 소비합니다. <code>let s = `[B]`;</code> 를 코드 블록에 넣으면 AST 에는 <code>let s = [B];</code> 가 남아 백틱 2개가 사라집니다. 편집기가 AST 를 다시 직렬화하면 <strong>사용자 코드가 변형되어 저장</strong>됩니다.",
+      spec: "§1.3 G9 &ldquo;코드 블록 내부는 리터럴입니다. 백틱(<code>`</code>)을 포함한 어떤 문자도 이스케이프로 해석되지 않으며…&rdquo; + §2.8 &ldquo;코드 블록 내부는 리터럴이므로 이스케이프가 적용되지 않습니다&rdquo;",
+      probe: '<span class="p-in">in  : [CD]\\nlet s = `[B]`;\\n[/CD]</span>\n<span class="p-out">out : CodeBlock { code: "let s = [B];" }   ← 백틱 2개 소실 (기대: "let s = `[B]`;")</span>',
+      code: "<code>pgml/src/lexer/mod.rs</code> 코드 수집 루프(백틱 분기)",
+      a: {
+        label: "코드 수집 경로에서 백틱 이스케이프 분기 제거",
+        changes: "코드 블록 모드의 문자 수집은 무조건 <code>push</code>. 이스케이프는 인라인 텍스트 경로에만 남김",
+        risk: "low",
+        user: "코드 블록에 백틱을 자유롭게 쓸 수 있고, 저장 왕복에서 코드가 변형되지 않음",
+        links: "L2-1 회귀 테스트"
+      },
+      b: {
+        label: "명세 개정 — 코드 블록 내 백틱 이스케이프 허용",
+        changes: "§1.3 G9 문구에서 백틱 예외 추가, 리터럴 백틱 표기법 신설",
+        risk: "high",
+        user: "셸·Rust 매크로·마크다운 코드 조각에서 백틱을 쓰려면 새 표기법을 익혀야 함. 언어 직관성 역행",
+        links: "ADR 개정"
+      },
+      c: {
+        label: "백로그 보류",
+        changes: "수정 없음",
+        risk: "high",
+        user: "코드 블록 왕복 시 백틱이 소실되는 결함이 잔존",
+        links: "미착수"
+      },
+      rec: "A"
+    },
+    {
+      id: "L2-2", num: "2", group: "A",
+      title: "인라인 <code>[CD]</code> 오인식 — 본문 문자열이 문서 전체를 파싱 불가로 만든다",
+      sev: "high",
+      current: "<code>parse_tag</code> 의 코드 블록 판정 로직에 <code>is_line_start</code> 가드가 없습니다. 표 태그는 가드가 있고 코드 블록만 빠져 있습니다. 결과적으로 사용자는 본문 어디에도 <code>[CD]</code> 라는 글자를 쓸 수 없습니다.",
+      spec: "§1.3 G1 &ldquo;<code>[CD]</code> 여는 태그는 <strong>라인 시작(선행 공백 허용)에서만</strong> 유효합니다&rdquo;",
+      probe: '<span class="p-in">in  : "코드 시작 [CD] 는 리터럴"</span>\n<span class="p-out">out : ERR UnclosedTag { tag: "CD", start_line: 1 }   ← 기대: Paragraph (리터럴 텍스트)</span>',
+      code: "<code>pgml/src/lexer/mod.rs</code> 코드 블록 감지 블록",
+      a: {
+        label: "표 태그와 동일하게 <code>is_line_start</code> 가드 적용",
+        changes: "코드 블록 판정을 <code>if is_line_start && (…) </code> 로 감싸는 1조건 추가",
+        risk: "low",
+        user: "본문에 <code>[CD]</code> 문자열을 쓸 수 있게 되고, 표·수평선과 규칙이 대칭이 되어 학습 부담 감소",
+        links: "L2-2 회귀 테스트"
+      },
+      b: {
+        label: "명세 개정 — 문장 중간 <code>[CD]</code> 허용",
+        changes: "§1.3 G1 삭제, 인라인 코드 블록 개념 도입 검토",
+        risk: "high",
+        user: "본문에서 <code>[CD]</code> 를 쓰려면 새 이스케이프를 배워야 하는데, 명세는 이미 백틱 이스케이프를 제공",
+        links: "ADR 개정"
+      },
+      c: {
+        label: "백로그 보류",
+        changes: "수정 없음",
+        risk: "high",
+        user: "본문에 <code>[CD]</code> 를 넣는 순간 문서 전체가 오류로 표시됨",
+        links: "미착수"
+      },
+      rec: "A"
+    },
+    {
+      id: "L2-3", num: "3", group: "B",
+      title: "인라인 <code>[H2]</code> 가 헤더 블록으로 승격",
+      sev: "mid",
+      current: "<code>HeaderOpen</code> 을 반환하는 분기에도 <code>is_line_start</code> 가드가 없습니다. 문장 중간의 <code>[H2]</code> 가 단락을 끊고 헤더 블록을 만들어, 한 줄이 두 블록으로 쪼개집니다.",
+      spec: "§1.1 G1 &ldquo;헤더 태그는 <strong>라인 시작(선행 공백 허용)에서만</strong> 유효합니다. 문장 중간에 등장한 <code>[H2]</code> 는 헤더가 아니라 리터럴 텍스트입니다&rdquo;",
+      probe: '<span class="p-in">in  : "문장 중간 [H2] 는 리터럴"</span>\n<span class="p-out">out : Paragraph{"문장 중간 "} + Heading{level: 2, " 는 리터럴"}   ← 기대: Paragraph 1개</span>',
+      code: "<code>pgml/src/lexer/mod.rs</code> <code>HeaderOpen</code> 반환 지점",
+      a: {
+        label: "헤더 판정에 <code>is_line_start</code> 가드 적용",
+        changes: "헤더 레벨 검증 앞에 라인 시작 조건 추가. <code>InvalidHeaderLevel</code> 검증은 유지",
+        risk: "low",
+        user: "본문에 <code>[H2]</code> 를 리터럴로 쓸 수 있고, 한 줄이 예기치 않게 두 블록으로 갈라지지 않음",
+        links: "L2-3 회귀 테스트"
+      },
+      b: {
+        label: "명세 개정 — 인라인 헤더 허용",
+        changes: "§1.1 G1 폐기, 인라인 헤더의 렌더 의미 정의 필요",
+        risk: "high",
+        user: "문서 구조가 줄 중간에서 끊기는 동작이 정본이 됨. WYSIWYG 편집기에서 커서 위치 추적이 복잡해짐",
+        links: "ADR 개정"
+      },
+      c: {
+        label: "백로그 보류",
+        changes: "수정 없음",
+        risk: "mid",
+        user: "본문에 <code>[H2]</code> 같은 문자열을 쓸 수 없음",
+        links: "미착수"
+      },
+      rec: "A"
+    },
+    {
+      id: "L2-4", num: "4", group: "C",
+      title: "색상 이름 정규화 방향 반전 — 명세는 소문자, 구현은 대문자",
+      sev: "mid",
+      current: "<code>[C=Red]</code> 의 내부 표현이 <code>ColorVal::Named(\"RED\")</code> 입니다. 더 큰 문제는 <code>pgml/src/lexer/mod.rs</code> 의 단위 테스트가 <code>Named(\"RED\")</code> 를 <strong>단언</strong>하고 있어, 테스트가 위반을 고정하고 있다는 점입니다. 렌더러 3곳은 <code>Named</code> 를 그대로 통과시키므로 HTML 은 <code>color: RED</code> 를 출력합니다(CSS 명명색은 대소문자 무관이라 우연히 동작).",
+      spec: "§2.6 G8 &ldquo;색상명은 대소문자를 구분하지 않으며, 내부 표현은 <strong>소문자로 정규화</strong>합니다(<code>[C=Red]</code> → <code>red</code>)&rdquo;",
+      probe: '<span class="p-in">in  : "[C=Red]텍스트[/TC]"</span>\n<span class="p-out">out : attrs: [Color(Named("RED"))]   ← 기대: Named("red")</span>\n<span class="p-ok">참고: 렉서 테스트가 assert_eq!(… Named("RED")) 로 위반을 고정 중</span>',
+      code: "<code>pgml/src/lexer/mod.rs</code> 색상 파싱 + 해당 단언 테스트",
+      a: {
+        label: "파서에서 <code>to_lowercase()</code> 정규화 + 고정 테스트 정정",
+        changes: "Named 생성 6곳을 소문자 정규화 경로로 통일, 렉서 테스트 단언을 <code>\"red\"</code> 로 수정",
+        risk: "mid",
+        user: "사용자 정의 색상명이 대소문자에 따라 다르게 보이던 잠재 불일치가 사라짐. 기존 저장 문서는 영향 없음(표시 해석이 대소문자 무관)",
+        links: "L2-4 회귀 테스트"
+      },
+      b: {
+        label: "명세 개정 — 대문자 정규화로 SSOT 변경",
+        changes: "§2.6 G8 문구를 대문자 기준으로 수정, 내부 표현 계약 재정의",
+        risk: "mid",
+        user: "동작 변화는 없으나 사용자 정의 색상명의 표기 정본이 대문자로 굳어짐. CSS 관행(소문자)과 반대",
+        links: "ADR 개정"
+      },
+      c: {
+        label: "백로그 보류",
+        changes: "수정 없음",
+        risk: "mid",
+        user: "동작 영향은 미미하나, 명세·구현·테스트 3자 불일치가 남아 SSOT 신뢰가 훼손됨",
+        links: "미착수"
+      },
+      rec: "A"
+    },
+    {
+      id: "L2-5", num: "5", group: "C",
+      title: "문서 제목 추출이 문법과 불일치 — <code>[h1]</code> 소문자는 제목을 잃는다",
+      sev: "mid",
+      current: "<code>extract_title</code> 은 <code>strip_prefix(\"[H1]\")</code> 로 <strong>대문자만</strong> 검사하고, 첫 줄이 아니라 <strong>전 문서</strong>를 훑습니다. 파서는 <code>[h1]</code> 을 정상 헤더(level 1)로 만들지만 제목은 빈 문자열이 됩니다.",
+      spec: "<code>docs/API.md</code> &ldquo;문서 제목은 소스 첫 줄의 <code>[H1]</code> 헤더에서 자동 추출됩니다&rdquo; + §1.1 &ldquo;태그 이름은 ASCII 대소문자를 구분하지 않습니다&rdquo;",
+      probe: '<span class="p-in">in  : "[h1] 소문자 헤더\\n\\n본문"</span>\n<span class="p-out">out : title = "" , Heading{level:1}   ← 기대: title = "소문자 헤더"</span>',
+      code: "<code>pgml/src/lib.rs</code> <code>extract_title()</code>",
+      a: {
+        label: "AST 의 첫 Heading 블록에서 제목 도출 (파서 결과 재사용)",
+        changes: "문자열 <code>strip_prefix</code> 대신 파싱 결과 첫 <code>Heading{level:1}</code> 을 사용. 대소문자·들여쓰기 문제 동시 해소",
+        risk: "low",
+        user: "제목 추출 규칙이 파서 문법과 자동으로 일치. 별도 문자열 규칙이 사라져 이중 구현 제거",
+        links: "L2-5 회귀 테스트"
+      },
+      b: {
+        label: "API.md 문구를 구현에 맞춰 개정",
+        changes: "&ldquo;대문자 <code>[H1]</code> 한정, 첫 줄이 아닌 첫 등장 기준&rdquo;으로 문서 수정",
+        risk: "low",
+        user: "코드 변경 0. 다만 <code>[h1]</code> 사용자는 제목을 잃는 동작이 정본으로 문서화됨",
+        links: "문서만 수정"
+      },
+      c: {
+        label: "백로그 보류",
+        changes: "수정 없음",
+        risk: "low",
+        user: "소문자 태그 사용 시 제목 없음 현상 잔존",
+        links: "미착수"
+      },
+      rec: "A"
+    },
+    {
+      id: "L2-6", num: "6", group: "D",
+      title: "선행 공백 헤더가 유령 빈 단락을 남긴다",
+      sev: "low",
+      current: "<code>   [H3] 제목</code> 처럼 들여쓴 헤더는 (명세대로) 헤더로 인식되지만, 그 앞에 텍스트 <code>\"\\n\"</code> 하나짜리 <strong>빈 Paragraph 블록</strong>이 함께 생성됩니다. AST 소비자(UI 라인 매핑·PDF 레이아웃)는 이 빈 단락을 실제 블록으로 취급합니다.",
+      spec: "§1.1 &ldquo;라인 시작(선행 공백 허용)&rdquo; — 선행 공백은 허용되지만 빈 단락 생성은 어디에도 규정되지 않음",
+      probe: '<span class="p-in">in  : "   [H3] 들여쓴 헤더"</span>\n<span class="p-out">out : Paragraph{"\\n"} + Heading{level: 3}   ← 기대: Heading 1개</span>',
+      code: "<code>pgml/src/lexer/mod.rs</code> 선행 공백 처리 / 파서 블록 경계",
+      a: {
+        label: "선행 공백을 블록 시작 전에 소비",
+        changes: "들여쓰기 검사 후 헤더 판정으로 진입하도록 순서 조정, 잔여 개행 텍스트 미생성",
+        risk: "low",
+        user: "들여쓴 헤더에서 빈 줄·여백이 렌더되지 않음. PDF/UI 레이아웃의 미세 오차 제거",
+        links: "L2-6 회귀 테스트"
+      },
+      b: {
+        label: "명세 개정 — 선행 공백을 빈 단락으로 명문화",
+        changes: "§1.1 에 &ldquo;선행 공백은 빈 단락으로 보존된다&rdquo; 추가",
+        risk: "low",
+        user: "빈 블록이 정본이 되어 렌더러·내보내기 전 경로가 이를 계속 감당해야 함",
+        links: "ADR 개정"
+      },
+      c: {
+        label: "백로그 보류",
+        changes: "수정 없음",
+        risk: "low",
+        user: "들여쓰기 헤더에서 미세한 여백이 남음",
+        links: "미착수"
+      },
+      rec: "A"
+    },
+    {
+      id: "L2-7", num: "7", group: "D",
+      title: "주석 라인이 잔여 공백 span 을 남긴다",
+      sev: "low",
+      current: "주석은 올바르게 무시되지만, 주석 라인 자리마다 <code>text: \" \"</code> 인 <code>InlineSpan</code> 이 단락 안에 남습니다. 명세는 주석 라인이 AST 에 <strong>포함되지 않는다</strong>고 규정합니다.",
+      spec: "§3 &ldquo;주석 라인은 문서 구조(AST)에 포함되지 않습니다&rdquo;",
+      probe: '<span class="p-in">in  : "https://example.org/a // 보존\\n// 진짜 주석\\n본문"</span>\n<span class="p-out">out : Paragraph{ "https://…보존", " ", " ", "본문" }   ← 기대: 공백 span 없는 3요소 이하</span>',
+      code: "<code>pgml/src/lexer/mod.rs</code> 주석 스킵 경로",
+      a: {
+        label: "주석 스킵 시 span 생성 억제",
+        changes: "주석 라인 소비 후 <code>Text</code> 토큰을 만들지 않도록 정리",
+        risk: "low",
+        user: "줄 복사·검색 시 유령 공백 문자가 섞이지 않음",
+        links: "L2-7 회귀 테스트"
+      },
+      b: {
+        label: "명세 개정 — 공백 span 허용",
+        changes: "§3 에 예외 문구 추가",
+        risk: "low",
+        user: "동작 변화 없음. 다만 AST 소비자가 공백 span 을 계속 걸러야 함",
+        links: "ADR 개정"
+      },
+      c: {
+        label: "백로그 보류",
+        changes: "수정 없음",
+        risk: "low",
+        user: "복사 시 미세한 공백 혼입 잔존",
+        links: "미착수"
+      },
+      rec: "A"
+    }
+  ];
+
+  var STORAGE_KEY = "pgml-l2-spec-decisions-v1";
+  var KEYS = ["a", "b", "c"];
+  var state = {};
+  var filter = "all";
+
+  var cardsEl = document.getElementById("cards");
+  var summaryEl = document.getElementById("summary-out");
+  var progressText = document.getElementById("progress-text");
+  var progressFill = document.getElementById("progress-fill");
+
+  function load() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") state = parsed;
+      }
+    } catch (e) {
+      state = {};
+    }
+  }
+
+  function save() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      /* 저장 실패는 화면을 막지 않는다 */
+    }
+  }
+
+  function riskLabel(level) {
+    if (level === "high") return "높음";
+    if (level === "mid") return "중간";
+    return "낮음";
+  }
+
+  function sevBadge(sev) {
+    if (sev === "high") return '<span class="badge sev-high">심각도 높음</span>';
+    if (sev === "mid") return '<span class="badge sev-mid">심각도 중간</span>';
+    return '<span class="badge sev-low">심각도 낮음</span>';
+  }
+
+  function optionHtml(d, key) {
+    var opt = d[key];
+    var letter = key.toUpperCase();
+    var selected = state[d.id] === letter;
+    var isRec = d.rec === letter;
+    return '' +
+      '<label class="option' + (selected ? ' selected' : '') + '" data-id="' + d.id + '" data-key="' + letter + '">' +
+        '<input type="radio" name="' + d.id + '" value="' + letter + '"' + (selected ? ' checked' : '') + '>' +
+        '<div class="option-head">' +
+          '<span class="opt-key">' + letter + '</span>' +
+          '<span class="opt-label">' + opt.label + '</span>' +
+          (isRec ? '<span class="badge rec">권장</span>' : '') +
+        '</div>' +
+        '<dl class="impact">' +
+          '<dt>변경 범위</dt><dd>' + opt.changes + '</dd>' +
+          '<dt>회귀 위험</dt><dd><span class="risk ' + opt.risk + '">' + riskLabel(opt.risk) + '</span></dd>' +
+          '<dt>사용자 영향</dt><dd>' + opt.user + '</dd>' +
+          '<dt>연관 작업</dt><dd>' + opt.links + '</dd>' +
+        '</dl>' +
+      '</label>';
+  }
+
+  function cardHtml(d) {
+    var choice = state[d.id];
+    var decided = choice === "A" || choice === "B" || choice === "C";
+    var deviant = decided && choice !== d.rec;
+    var cls = "card" + (decided ? " decided" : "") + (deviant ? " off-recommendation" : "");
+    var statusBadge = decided
+      ? '<span class="badge">선택 ' + choice + (deviant ? ' · 권장과 다름' : '') + '</span>'
+      : '<span class="badge">미결정</span>';
+
+    return '' +
+      '<section class="' + cls + '" data-id="' + d.id + '" data-decided="' + decided + '" data-deviant="' + deviant + '">' +
+        '<div class="card-head">' +
+          '<span class="chip-id">' + d.id + '</span>' +
+          '<h3 class="card-title">' + d.num + '. ' + d.title + '</h3>' +
+          sevBadge(d.sev) +
+          statusBadge +
+        '</div>' +
+        '<dl class="context">' +
+          '<dt>현행 구현</dt><dd>' + d.current + '</dd>' +
+          '<dt>명세 서술</dt><dd>' + d.spec + '</dd>' +
+          '<dt>관련 코드</dt><dd>' + d.code + '</dd>' +
+        '</dl>' +
+        '<pre class="probe">' + d.probe + '</pre>' +
+        '<div class="options">' + KEYS.map(function (k) { return optionHtml(d, k); }).join("") + '</div>' +
+      '</section>';
+  }
+
+  function render() {
+    var html = "";
+    GROUPS.forEach(function (g) {
+      var items = DECISIONS.filter(function (d) { return d.group === g.id; });
+      if (!items.length) return;
+      html += '<div class="group-heading"><h2>' + g.label + '</h2><span class="hint">' + g.hint + '</span></div>';
+      items.forEach(function (d) { html += cardHtml(d); });
+    });
+    cardsEl.innerHTML = html;
+    applyFilter();
+    updateSummary();
+  }
+
+  function applyFilter() {
+    var nodes = cardsEl.querySelectorAll(".card");
+    nodes.forEach(function (node) {
+      var decided = node.getAttribute("data-decided") === "true";
+      var deviant = node.getAttribute("data-deviant") === "true";
+      var show = true;
+      if (filter === "undecided") show = !decided;
+      if (filter === "deviant") show = deviant;
+      node.classList.toggle("hidden", !show);
+    });
+  }
+
+  function updateSummary() {
+    var decidedCount = 0;
+    var tokens = [];
+    DECISIONS.forEach(function (d) {
+      var choice = state[d.id];
+      if (choice === "A" || choice === "B" || choice === "C") {
+        decidedCount += 1;
+        tokens.push(d.num + choice);
+      }
+    });
+
+    progressText.textContent = decidedCount + " / " + DECISIONS.length + " 결정";
+    progressFill.style.width = (decidedCount / DECISIONS.length * 100) + "%";
+
+    if (!tokens.length) {
+      summaryEl.textContent = "아직 선택된 항목이 없습니다.";
+    } else {
+      var tail = decidedCount < DECISIONS.length
+        ? "\n\n[미결정 " + (DECISIONS.length - decidedCount) + "건]"
+        : "\n\n[전 항목 결정 완료]";
+      summaryEl.textContent = "L2 " + tokens.join(" ") + tail;
+    }
+  }
+
+  cardsEl.addEventListener("click", function (ev) {
+    var label = ev.target.closest(".option");
+    if (!label) return;
+    var id = label.getAttribute("data-id");
+    var key = label.getAttribute("data-key");
+    if (state[id] === key) {
+      delete state[id];
+    } else {
+      state[id] = key;
+    }
+    save();
+    render();
+  });
+
+  document.getElementById("btn-all-rec").addEventListener("click", function () {
+    DECISIONS.forEach(function (d) { state[d.id] = d.rec; });
+    save();
+    render();
+  });
+
+  document.getElementById("btn-reset").addEventListener("click", function () {
+    state = {};
+    save();
+    render();
+  });
+
+  function setFilter(name, btn) {
+    filter = name;
+    document.querySelectorAll(".controls button[id^='btn-filter-']").forEach(function (b) {
+      b.classList.remove("active-filter");
+    });
+    btn.classList.add("active-filter");
+    applyFilter();
+  }
+
+  document.getElementById("btn-filter-all").addEventListener("click", function () {
+    setFilter("all", this);
+  });
+  document.getElementById("btn-filter-undecided").addEventListener("click", function () {
+    setFilter("undecided", this);
+  });
+  document.getElementById("btn-filter-deviant").addEventListener("click", function () {
+    setFilter("deviant", this);
+  });
+
+  document.getElementById("btn-copy").addEventListener("click", function () {
+    var text = summaryEl.textContent;
+    var btn = this;
+    function done(ok) {
+      btn.textContent = ok ? "복사됨" : "복사 실패 — 직접 선택하세요";
+      setTimeout(function () { btn.textContent = "요약 복사"; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      done(ok);
+    }
+  });
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
