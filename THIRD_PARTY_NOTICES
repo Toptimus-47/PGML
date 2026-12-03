@@ -1,0 +1,176 @@
+# THIRD_PARTY_NOTICES — PGML Editor
+
+본 문서는 PGML Editor 가 **재배포하는 제3자 구성요소**와 그 라이선스 고지를 담는다.
+(`pgml-pdf-004` / Sprint 3 SDD `S3-5` — 내장 압축 CJK 폰트 폴백 · R8/R10)
+
+> **적용 범위:** 앱 바이너리에 실제로 **내장(embedded)** 되는 자산과, 그 자산을 다루기 위해
+> 추가한 직접 의존성. 전이 의존성 전체 목록은 [`Cargo.lock`](Cargo.lock) 이 정본이며,
+> 각 크레이트의 라이선스 원문은 배포물에 포함된 해당 크레이트 패키지를 따른다.
+
+---
+
+## 1. 내장 폰트 — 나눔고딕 (Nanum Gothic)
+
+| 항목 | 값 |
+|---|---|
+| 패밀리 | `NanumGothic` / `나눔고딕` (Regular, Bold) |
+| 저작권 | Copyright (c) NAVER Corp. / NHN |
+| 라이선스 | **SIL Open Font License, Version 1.1** (전문: §4) |
+| Reserved Font Name | 지정 없음 (개조 허용 — 본 프로젝트는 원본을 **개조하지 않고** 그대로 압축·내장한다) |
+| 원본 배포 | <https://hangeul.naver.com/font> |
+| 앱 내 위치 | `pgml_editor/assets/fonts/NanumGothic.ttf.xz`, `NanumGothicBold.ttf.xz` |
+
+### 1.1 용도와 동작
+
+- **용도:** 시스템 CJK 폰트가 전무한 환경에서 PDF 내보내기 시 한글이 두부(tofu)로 깨지는 것을
+  막기 위한 **폴백 전용** face. 시스템 폰트가 하나라도 로드되면 내장 데이터는 **읽지 않는다**.
+- **해제 방식:** `xz` 컨테이너를 메모리에서만 해제(`lzma-rs`)하여 `printpdf` 에 직접 전달한다.
+  **디스크에 임시파일을 포함한 어떤 파일도 생성하지 않는다**(no-disk invariant).
+- **Lazy:** 해제는 PDF export 시점, 시스템 폰트 부재가 확인된 경우에만 1회 수행되고
+  프로세스 수명 동안 메모리에 캐시된다(디스크 캐시 없음).
+- **고지 경로(3중):** ① 본 문서 ② 앱 정보(About) 화면 ③ 생성된 PDF 메타데이터(Info dict)의
+  `Producer` / `Creator` / `Subject` / `Keywords`.
+
+### 1.2 자산 재현 절차 (R10 — 다운로드 없는 사전압축 커밋)
+
+압축 해제 결과가 아래 해시와 일치해야 자산이 재현된 것으로 판정한다.
+
+| 파일 | SHA-256 (압축 해제 = 원본 `.ttf`) | SHA-256 (`xz` 파일) | 크기(`xz`) |
+|---|---|---|---|
+| `NanumGothic.ttf.xz` | `31cf6994c8c022a086d8ac6f5662b5729d1cdbe26e6886eeeb43e59e89de05dd` | `2d76eb06b6f253f33549f399a79302e74638edc3ad14d25fc7ebfd44a1e98bc4` | 1,974,408 B |
+| `NanumGothicBold.ttf.xz` | `9a83877e343381d01b0b39a83be28fa4ece1309e73583663feb656a3da2a0ad2` | `2885f5fd8504c63dd26d4b93c529d45c26a5d47cca6d65ad98c35f3fce43bdd4` | 2,034,316 B |
+
+도구 및 명령 (**xz 5.4.5 / liblzma 5.4.5** 기준):
+
+```sh
+xz -9e --check=crc64 -c NanumGothic.ttf     > pgml_editor/assets/fonts/NanumGothic.ttf.xz
+xz -9e --check=crc64 -c NanumGothicBold.ttf > pgml_editor/assets/fonts/NanumGothicBold.ttf.xz
+xz -t pgml_editor/assets/fonts/NanumGothic.ttf.xz          # 무결성 검사
+sha256sum pgml_editor/assets/fonts/*.xz                    # 위 표와 대조
+```
+
+> `--check=crc64` 는 `lzma-rs` 가 컨테이너 CRC 를 검증하는 경로를 활성화한다.
+> CRC 불일치·손상은 조용한 무시가 아니라 `FontStatus::FallbackBuiltin`(경고 토스트)으로 표면화된다.
+
+---
+
+## 2. 내장 자산 처리에 사용하는 직접 의존성
+
+| 구성요소 | 버전 | 라이선스 | 역할 |
+|---|---|---|---|
+| [`lzma-rs`](https://crates.io/crates/lzma-rs) | 0.3.0 | MIT | `.xz` 컨테이너의 **순수 Rust** 메모리 해제(C 의존 없음) |
+| [`printpdf`](https://crates.io/crates/printpdf) | 0.10.0 | MIT | PDF 문서 생성·폰트 임베딩·Info dict 기록 |
+
+> 폰트 서브셋 도구(fontTools/`pyftsubset`)는 **사용하지 않는다**(SDD `E4` 미채택).
+> 크기 완화는 사전 `xz` 압축으로만 수행한다.
+
+---
+
+## 3. 라이선스 요약 (사용자 관점)
+
+- 앱이 **내장**하는 것은 나눔고딕 Regular/Bold 2개 face 뿐이며, 둘 다 OFL 1.1 이다.
+- OFL 1.1 은 **문서(산출물)에는 전염되지 않는다** — PGML Editor 로 만든 PDF/HTML/Markdown 의
+  저작권은 전적으로 사용자에게 있다.
+- 폰트는 **단독 판매 대상이 아니며**, 앱과 함께 번들·임베드·재배포될 수 있다(OFL 조건 2).
+- 원본을 개조하지 않았으므로 Reserved Font Name 제약(조건 3)은 발생하지 않는다.
+
+---
+
+## 4. SIL OPEN FONT LICENSE Version 1.1 — 26 February 2007
+
+```text
+Copyright (c) NAVER Corp. / NHN (Nanum Gothic),
+with no Reserved Font Name.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
