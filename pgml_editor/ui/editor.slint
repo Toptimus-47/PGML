@@ -827,8 +827,17 @@ component EditorCanvas inherits Rectangle {
     in property <[LineData]> lines;
     in-out property <int> current-line: 1;
     in-out property <int> active-cursor-position: 0;
+    // Why: 선택 서식의 시작점(WS4). 커서만 전파하면 Rust 가 앵커 0 을 읽어
+    //      선택 구간이 아니라 줄 선두부터 태그가 감싸진다 — 조용한 원본 변조.
+    in-out property <int> active-selection-anchor: 0;
     in-out property <int> table-entry-direction: 1;
     in property <int> table-edit-mode: 0;
+
+    // Why: 라인이 바뀌면 이전 라인의 선택 구간은 의미가 없다. 잔존 앵커를 그대로 두면
+    //      다음 `[B]` 가 이전 라인 기준 오프셋으로 엉뚱한 구간을 감싼다 (WS4, stale anchor 방어).
+    changed current-line => {
+        root.active-selection-anchor = 0;
+    }
 
     callback line-changed(int, string);
     callback line-focused(int);
@@ -941,6 +950,12 @@ component EditorCanvas inherits Rectangle {
                             init => { self.focus(); }
                             changed cursor-position-byte-offset => {
                                 root.active-cursor-position = self.cursor-position-byte-offset;
+                            }
+                            // Why: TextInput 은 선택의 반대쪽 끝을 anchor 로 노출한다
+                            //      (i-slint-core `anchor_position_byte_offset`). 이 값을 올리지
+                            //      않으면 역방향/전방향 선택 모두 Rust 에서 폭 0 으로 보인다 (WS4).
+                            changed anchor-position-byte-offset => {
+                                root.active-selection-anchor = self.anchor-position-byte-offset;
                             }
                             font-family: Theme.font-family-body;
                             font-size: line.header-level == 1 ? Theme.font-size-h1 :
@@ -1511,6 +1526,9 @@ export component MainWindow inherits Window {
                     lines: root.document-lines;
                     current-line <=> root.current-line;
                     active-cursor-position <=> root.active-cursor-position;
+                    // Why `<=>` 인가: Rust 가 쓰기도 한다 — 태그 적용/분할 후 캐럿과 함께
+                    //      앵커를 되돌려야 다음 선택의 시작점이 남은 이전 값에 오염되지 않는다 (WS4).
+                    active-selection-anchor <=> root.active-selection-anchor;
                     table-entry-direction <=> root.table-entry-direction;
                     table-edit-mode: root.table-edit-mode;
                     line-changed(idx, text) => {

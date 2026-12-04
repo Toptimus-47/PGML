@@ -17,6 +17,8 @@ use pgml_editor::editor_adapter::document_to_line_model;
 
 const EDITOR_SLINT: &str = include_str!("../ui/editor.slint");
 const HANDLERS_MOD: &str = include_str!("../src/handlers/mod.rs");
+/// 선택 서식(WS4)의 Rust 소비 지점 — 앵커를 읽는 코드가 사라지면 Slint 결선도 의미가 없다.
+const EDIT_HANDLERS: &str = include_str!("../src/handlers/edit.rs");
 
 /// `export component MainWindow inherits Window { … }` 블록 안의 `callback` 이름들.
 fn main_window_callbacks(source: &str) -> Vec<String> {
@@ -128,6 +130,55 @@ fn document_to_line_model_is_empty_for_empty_document() {
     // Why: 빈 문서는 0행이어야 한다 — 1행 센티널은 시작 경로(startup)가 만든다.
     let model = document_to_line_model(&[], &[]);
     assert_eq!(model.row_count(), 0);
+}
+
+/// `in-out property <int> <name>` 선언 줄 수 — 공백 폭 변형을 흡수한다.
+fn int_in_out_property_declarations(source: &str, name: &str) -> usize {
+    let needle = format!("in-out property <int> {name}");
+    source
+        .lines()
+        .filter(|line| {
+            let squashed = line.split_whitespace().collect::<Vec<_>>().join(" ");
+            squashed.starts_with(&needle)
+        })
+        .count()
+}
+
+#[test]
+fn selection_anchor_is_wired_from_text_input_to_rust_handler() {
+    // Why: 앵커 결선 누락은 컴파일 오류가 아니라 **조용한 원본 변조**다 — 선택 구간 대신
+    //      줄 선두(0)부터 태그가 감싸진다(plan_suggested §2 #6). 선언·전파·바인딩을 소스로
+    //      대조해 침묵을 실패로 바꾼다(S8-5 방식, GUI 하네스 미도입 D-S8-5 준수).
+    assert!(
+        EDITOR_SLINT.contains("anchor-position-byte-offset"),
+        "TextInput 의 anchor-position-byte-offset 을 읽지 않는다 — 선택 시작점이 사라진다"
+    );
+    assert!(
+        EDITOR_SLINT
+            .contains("root.active-selection-anchor = self.anchor-position-byte-offset"),
+        "TextInput → EditorCanvas 앵커 전파가 없다 — Rust 는 앵커 0 을 읽는다"
+    );
+    assert!(
+        EDITOR_SLINT.contains("active-selection-anchor <=> root.active-selection-anchor"),
+        "EditorCanvas → MainWindow 앵커 전파(`<=>`)가 없다"
+    );
+
+    // 선언 지점: EditorCanvas(소유) + MainWindow(전파 도착지) = 2.
+    let declared = int_in_out_property_declarations(EDITOR_SLINT, "active-selection-anchor");
+    assert_eq!(
+        declared, 2,
+        "active-selection-anchor in-out 선언이 {declared}건 — EditorCanvas·MainWindow 2건이어야 한다"
+    );
+
+    // Rust 소비 지점: 앵커를 읽고(wrap_tag_range 로 위임) 커서와 함께 되쓴다.
+    assert!(
+        EDIT_HANDLERS.contains("get_active_selection_anchor()"),
+        "Rust 가 앵커를 읽지 않는다 — 선택 서식이 성립하지 않는다"
+    );
+    assert!(
+        EDIT_HANDLERS.contains("wrap_tag_range("),
+        "범위 판정이 순수 함수로 위임되지 않았다 — 앵커 회귀를 단위 테스트로 고정할 수 없다"
+    );
 }
 
 #[test]

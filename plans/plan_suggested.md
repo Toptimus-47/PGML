@@ -620,3 +620,22 @@ WS6의 행 높이 교체가 선행되어야 X1·X6 검증이 의미를 가진다
 | 25 | 레이아웃 불변·타이포 일치 측정 | WS7 |
 | 26 | Golden Image 기준 생성 및 3해상도 회귀 베이스라인 | WS7 |
 | 27 | 최종 정적 검사·전체 테스트·GUI 수동 검수 | 전체 |
+
+### 10.1 실행 상태 (실측 — 항목 6~13)
+
+> 판정은 코드·테스트 직접 대조 결과다. 게이트: `cargo build --workspace` 성공 · `cargo test --workspace` **385 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` 경고 0.
+
+| # | 작업 | 상태 | 근거 |
+|:--:|---|:--:|---|
+| 6 | 빈 표 셀 재현 테스트 | ✅ | `test_table_empty_cell_positions_preserved` · `test_table_leading_and_trailing_empty_cells` ([`pgml/src/parser/mod.rs:238`](../pgml/src/parser/mod.rs:238)) |
+| 7 | 셀 경계 빈 셀 보존·정규화 | ✅ | `finish_cell` 가드 + 구분자별 push ([`pgml/src/parser/block.rs:121`](../pgml/src/parser/block.rs:121)) |
+| 8 | 표 직렬화 별칭·이스케이프·D5·round-trip | ✅ | Sprint 7 `S7-2a/2b/2c` 선행 흡수 ([`pgml/src/serialize/table.rs`](../pgml/src/serialize/table.rs:1)) |
+| 9 | `//` 렉서 재현 테스트 | ✅ | `test_comment_only_at_line_start_and_url_preserved` ([`pgml/src/lexer/mod.rs:785`](../pgml/src/lexer/mod.rs:785)) |
+| 10 | 줄 시작 전용 주석 규칙 | ✅ | `at_line_start` 가드 ([`pgml/src/lexer/mod.rs:245`](../pgml/src/lexer/mod.rs:245)) |
+| 11 | raw-line 매칭 전진 건너뛰기 방어 | ✅ | `WS3-b` 과거 블록 소비 루프 ([`pgml_editor/src/ui_renderer.rs:74`](../pgml_editor/src/ui_renderer.rs:74)) |
+| 12 | 선택 서식 재현 테스트 | ✅ | `handlers::edit::tests` 3건 + 표면 계약 [`selection_anchor_is_wired_from_text_input_to_rust_handler`](../pgml_editor/tests/slint_smoke_test.rs:145) |
+| 13 | 선택 앵커 결선(U1) | ✅ (코드) | U1 해소 실측: Slint 1.17.1 `TextInput.anchor_position_byte_offset`(`i-slint-core-1.17.1/items/text.rs:750`). `EditorCanvas.active-selection-anchor` 신설 + `TextInput` 결선 + `MainWindow` `<=>` 전파 + 라인 전환 리셋 |
+
+**미검증(완료 선언 아님):** 실제 창에서 드래그 선택 후 `[B]`/`[I]` 를 적용했을 때 **선택 구간만** 감싸지는지의 육안 확인은 하지 않았다 — `S4-8` 수동 검증으로 승계한다(`F4`, `D-S8-5` GUI 하네스 미도입).
+
+**잔여(이번 미착수):** 14~18번은 Sprint 6/6F/7 이 선행 흡수(`code_raw_line_count` 재귀화 · XDG 설정 경로 · 원자적 쓰기), 19~26번(가상 행 높이·Golden Image)과 `S6F-B`·`pgml-refactor-5-3`(lexer 모듈 분리)·Phase 6 FormatFlags 는 백로그로 유지한다.

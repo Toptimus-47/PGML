@@ -124,38 +124,22 @@ impl EditorHandlers {
             let mut lines = self.raw_lines.borrow_mut();
             if current_line_idx < lines.len() {
                 let text = lines[current_line_idx].clone();
-                let cursor = ui.get_active_cursor_position();
-                let anchor = ui.get_active_selection_anchor();
-                let start = std::cmp::min(cursor, anchor) as usize;
-                let end = std::cmp::max(cursor, anchor) as usize;
+                // Why: 음수 오프셋(초기값 0 미동기화 상태 포함)을 0으로 클램프해
+                //      `as usize` 캐스팅 폭주를 막는다 (WS4).
+                let cursor = ui.get_active_cursor_position().max(0) as usize;
+                let anchor = ui.get_active_selection_anchor().max(0) as usize;
 
-                if start <= text.len()
-                    && end <= text.len()
-                    && start <= end
-                    && text.is_char_boundary(start)
-                    && text.is_char_boundary(end)
+                // Why: 범위 판정을 순수 함수에 위임하는가 — 앵커 미동기화 회귀를
+                //      GUI 없이 재현 테스트로 고정하려면 UI 핸들 없이 호출 가능해야 한다 (WS4).
+                if let Some((new_text, new_cursor)) =
+                    wrap_tag_range(&text, cursor, anchor, open_tag, close_tag)
                 {
-                    let before = &text[..start];
-                    let selected = &text[start..end];
-                    let after = &text[end..];
-
-                    let new_text = if start == end {
-                        format!("{}{}{}{}", before, open_tag, close_tag, after)
-                    } else {
-                        format!("{}{}{}{}{}", before, open_tag, selected, close_tag, after)
-                    };
-
                     lines[current_line_idx] = new_text;
                     drop(lines);
                     *self.is_dirty.borrow_mut() = true;
                     self.push_history(Some(current_line_idx)); // S4-5: 태그 적용 훅
                     self.sync_document();
 
-                    let new_cursor = if start == end {
-                        (start + open_tag.len()) as i32
-                    } else {
-                        (end + open_tag.len() + close_tag.len()) as i32
-                    };
                     ui.set_active_cursor_position(new_cursor);
                     ui.set_active_selection_anchor(new_cursor);
                 }
@@ -244,5 +228,84 @@ impl EditorHandlers {
                 ui.set_active_selection_anchor(prev_len as i32);
             }
         }
+    }
+}
+
+/// 선택 범위를 여는/닫는 태그로 감싼 결과 `(새 라인 텍스트, 새 캐럿 바이트 오프셋)`.
+///
+/// # 왜 순수 함수로 분리하는가
+///
+/// [`apply_tag()`](EditorHandlers::apply_tag) 는 `self.ui.upgrade()`(Slint 핸들)에 의존해
+/// 단위 테스트가 불가능하다. 범위 판정을 분리해야 "앵커가 커서와 동기화되지 않아 줄 선두부터
+/// 태그가 감싸지는" 결함(WS4, `plan_suggested.md` §2 #6)을 GUI 없이 재현 테스트로 고정할 수 있다.
+/// Sprint 7 의 `handlers::format::format_lines()` 순수 판정 선례를 따른다.
+///
+/// # 계약
+///
+/// - `start`/`end` 는 호출자가 정규화하지 않고 넘긴다 — **역방향 선택**(anchor > cursor) 허용.
+/// - 범위 초과 또는 UTF-8 문자 경계 위반이면 `None`(부분 변조 금지 — 원본 라인 보존).
+/// - 빈 선택(캐럿)은 캐럿이 **여는 태그 뒤**(두 태그 사이)에 남아 즉시 타이핑 가능해야 한다.
+pub(crate) fn wrap_tag_range(
+    text: &str,
+    start: usize,
+    end: usize,
+    open: &str,
+    close: &str,
+) -> Option<(String, i32)> {
+    if start > text.len() || end > text.len() {
+        return None;
+    }
+    if !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+        return None;
+    }
+
+    let (lo, hi) = if start <= end { (start, end) } else { (end, start) };
+
+    let mut out = String::with_capacity(text.len() + open.len() + close.len());
+    out.push_str(&text[..lo]);
+    out.push_str(open);
+    out.push_str(&text[lo..hi]);
+    out.push_str(close);
+    out.push_str(&text[hi..]);
+
+    // Why: 빈 선택은 캐럿을 태그 "사이"에 두어야 이어서 입력한 텍스트가 감싸진다.
+    //      선택이 있으면 캐럿은 닫는 태그 뒤로 이동한다(기존 동작 보존).
+    let caret = if lo == hi {
+        lo + open.len()
+    } else {
+        hi + open.len() + close.len()
+    };
+
+    Some((out, caret as i32))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wrap_tag_range;
+
+    /// 캐럿 삽입(빈 선택): 캐럿은 여는 태그와 닫는 태그 **사이**에 남는다.
+    #[test]
+    fn test_wrap_tag_range_caret_only_inserts_between_tags() {
+        let (text, caret) = wrap_tag_range("abc", 1, 1, "[B]", "[/B]").expect("유효 범위");
+        assert_eq!(text, "a[B][/B]bc");
+        assert_eq!(caret, 4, "캐럿은 여는 태그 직후(두 태그 사이)");
+    }
+
+    /// 역방향 선택(anchor > cursor): min/max 정규화로 선택 구간만 감싼다.
+    /// Why: Slint 는 오른쪽에서 왼쪽으로 드래그하면 anchor 가 cursor 보다 커진다.
+    #[test]
+    fn test_wrap_tag_range_reversed_selection_normalizes() {
+        let (text, caret) = wrap_tag_range("abc", 3, 1, "[B]", "[/B]").expect("유효 범위");
+        assert_eq!(text, "a[B]bc[/B]");
+        assert_eq!(caret, 10, "캐럿은 닫는 태그 뒤");
+    }
+
+    /// UTF-8 문자 경계 위반은 부분 변조 대신 `None` 으로 거부한다.
+    #[test]
+    fn test_wrap_tag_range_rejects_non_char_boundary() {
+        // "한글" = 3바이트 + 3바이트. 1바이트 지점은 문자 경계가 아니다.
+        assert_eq!(wrap_tag_range("한글", 1, 2, "[B]", "[/B]"), None);
+        // 범위 초과도 거부한다.
+        assert_eq!(wrap_tag_range("한글", 0, 7, "[B]", "[/B]"), None);
     }
 }

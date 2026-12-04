@@ -142,6 +142,20 @@
 
 ---
 
+## WS4 — 선택 서식 앵커 결선 (`plan_suggested` §10 12~13) `[Done]`
+
+> **출처:** [`plans/plan_suggested.md`](plan_suggested.md:592) §10 체크리스트 12·13번 — Sprint 1~8 종료 후 남은 잔여.
+> **게이트(실행 출력):** `cargo build --workspace` 성공 · `cargo test --workspace` **385 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` 경고 0. (착수 전 381 → **+4**)
+
+| ID | 항목 | 상태 | 완료 기록 |
+|:--:|---|:--:|---|
+| `WS4-a` | 선택 범위 판정 순수 함수 분리 + 재현 테스트 | `[Done]` | `handlers::edit::wrap_tag_range()` 신설 — 역방향 선택(anchor > cursor) 정규화 · UTF-8 경계/범위 초과는 `None`(부분 변조 금지) · 빈 선택 캐럿은 여는 태그 뒤(기존 동작 보존). `apply_tag()` 는 위임만 남기고 음수 오프셋을 0 으로 클램프. 신규 3건 |
+| `WS4-b` | Slint 선택 앵커 결선(U1 해소) | `[Done]` | U1 실측: Slint 1.17.1 `TextInput.anchor_position_byte_offset`(`i-slint-core-1.17.1/items/text.rs:750`) 존재 → (A)안 확정. `EditorCanvas.active-selection-anchor` 신설 + `TextInput changed anchor-position-byte-offset` 결선 + `MainWindow ↔ EditorCanvas` `<=>` 전파 + 라인 전환 시 앵커 리셋(stale 앵커 방어). 표면 계약 스모크 1건 신설 — **결선 전 FAILED 로 결함 재현 확인 후** 결선하여 통과 |
+
+**미검증(완료 선언 아님):** 실제 창에서 드래그 선택 후 `[B]`/`[I]` 적용 시 **선택 구간만** 감싸지는지의 육안 확인은 하지 않았다 — `S4-8` 수동 검증 승계(`F4`, `D-S8-5`).
+
+---
+
 ## 원장 운영 규칙
 
 1. **추가만 한다.** 완료·기각된 행도 삭제하지 않는다(기각은 `[Blocked]` + 사유 1줄).
