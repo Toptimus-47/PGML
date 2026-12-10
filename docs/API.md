@@ -191,7 +191,9 @@ pub struct SpanData {
 | 읽기 | ① `flags` 가 있으면 그 값이 정본 ② 없으면 구 키 `bold/italic/underline/strikethrough/highlight` 를 OR 조립 ③ 둘 다 없으면 `EMPTY` |
 
 Slint 측 `SpanData` 는 optional int 가 없어 `footnote: int` 의 **0 = 참조 없음** 센티널을 쓰고,
-서식은 `flags: int` 로 전달되어 표면에서 `(flags & FormatFlags.italic) != 0` 으로 판정한다(ADR-003 `F4=A`).
+서식은 `flags: int` 로 전달된다(ADR-003 `F4=A`). **Slint 에는 비트 AND 연산자(`&`)가 없으므로**
+표면 판정은 `types.slint` 의 전역 함수 `FormatFlags.has(flags, bit)` 를 경유한다
+(구현: `flags mod (2·bit) >= bit`, 2ⁿ 비트 전용). 숫자 리터럴 마스킹은 금지된다.
 
 ### `WrappedRow` (`pgml_editor::wrap`)
 

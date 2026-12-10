@@ -1,16 +1,37 @@
 // 공유 타입 정의 — SpanData, SlintCell, TableRow
 // editor.slint와 table.slint에서 공통으로 사용한다.
 
+// 인라인 서식 비트 값 — 표면 판정의 **단일 출처** (ADR-003 `F1`·`F4=A`).
+// Why 전역 상수+함수인가: `.slint` 에 숫자 리터럴을 쓰면 비트 계약이 표면에 중복된다.
+// 값은 `pgml::span::FormatFlags` 와 1:1 이며 단위 테스트로 대조한다.
+//
+// Why `has()` 함수인가: **Slint 에는 비트 AND 연산자(`&`)가 없다**(파서 오류).
+// 2^n 비트 검사는 모듈러 산술로 동등하다 — `flags mod (2·bit) >= bit`
+// (예: bit=16, flags=20 → 20 mod 32 = 20 >= 16 → 참).
+export global FormatFlags {
+    out property <int> bold:          1;
+    out property <int> italic:        2;
+    out property <int> underline:     4;
+    out property <int> strikethrough: 8;
+    out property <int> highlight:     16;
+    // 예약 비트 — 현재 아무도 읽지 않는다 (ADR-003 `F5=A`).
+    out property <int> oblique:       32;
+
+    // `flags` 에 `bit` 가 켜져 있는가. 표면의 서식 판정은 전부 이 함수를 경유한다.
+    // Why `pure` 인가: Slint 는 바인딩 표현식에서 호출되는 함수에 pure 를 요구한다
+    //      ("Call of impure function" 컴파일 오류).
+    pure public function has(flags: int, bit: int) -> bool {
+        return Math.mod(flags, bit * 2) >= bit;
+    }
+}
+
 export struct SpanData {
     text:          string,
-    bold:          bool,
-    italic:        bool,
-    underline:     bool,
-    strikethrough: bool,
+    // Why int 인가: 서식 5종(B/I/U/CL/HL)이 단일 비트필드로 통합됐다 (ADR-003 `F6=A`).
+    //      판정은 항상 `(flags & FormatFlags.<name>) != 0` 형태로만 한다.
+    flags:         int,
     has-color:     bool,
     color:         color,
-    // [HL] 강조 — 배경 렌더에 사용한다 (S5-4).
-    highlight:     bool,
     // 각주 참조 번호(1-based). 0 = 참조 없음(Slint 에 optional int 가 없어 센티널 사용, ADR-S5 §2.1).
     footnote:      int,
 }

@@ -170,6 +170,27 @@
 
 ---
 
+## Phase 6 — FormatFlags 단일 비트필드 (ADR-003) `[Done]`
+
+> **계약 SSOT:** [`plans/adr003_formatflags_decision_record.md`](adr003_formatflags_decision_record.md) — `F1=A F2=B F3=A F4=A F5=A F6=A F7=A` (사용자 승인 2026-12-10)
+> **검토 대시보드:** [`plans/adr003_formatflags_dashboard.html`](adr003_formatflags_dashboard.html)
+> **게이트(실행 출력):** `cargo build --workspace` 성공 · `cargo test --workspace` **397 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` 경고 0. (착수 전 389 → **+8**)
+
+| ID | 항목 | 상태 | 완료 기록 |
+|:--:|---|:--:|---|
+| `M0` | git 원격 정규화(`F7=A`) | `[Done]` | `git remote rename PGML origin` + `branch --set-upstream-to=origin/main` + `ls-remote == rev-parse` 검증. 되돌리기: `remote rename origin PGML` |
+| `M1` | ADR-003 확정 기록 + 명세 선개정 | `[Done]` | ADR-003 확정 기록(비트표·API·serde·Slint·검증·리스크·M0~M6) 신설 · `docs/API.md` `FormatFlags` 절 · `docs/MIGRATION_GUIDE.md` "SpanData v2.1" · `docs/ARCHITECTURE.md` "Single bitfield" · `docs/LANGUAGE_SPEC.md` §2 문법 불변 고지 |
+| `M2` | `FormatFlags` + `SpanData` 교체 | `[Done]` | [`pgml/src/span.rs`](../pgml/src/span.rs:7) — 수제 newtype `FormatFlags(u8)`(`bitflags` 미도입), `#[serde(transparent)]`, `from_bits_truncate`(알려진 6비트만), `!` 연산자 미제공. `SpanDataWire` 로 구 bool 5필드 수용(`flags` 우선). 단위 5건(비트 고정·연산·truncate·구 JSON·우선순위) |
+| `M3` | `ActiveAttrs` 교체 | `[Done]` | [`pgml/src/parser/inline.rs`](../pgml/src/parser/inline.rs:12) — `flags` 단일 필드 + `apply_open`/`apply_close` 비트 연산, `to_vec` 출력 순서 `B→I→UL→CL→HL→C` 동결(ADR §8.3) |
+| `M4` | 소비처 갱신 | `[Done]` | [`editor_adapter.rs`](../pgml_editor/src/editor_adapter.rs:143) `flags.bits() as i32` 전달 · [`wrap.rs`](../pgml_editor/src/wrap.rs:71) `same_style` 8항→4항 축약 · `ui_renderer`/`italic_integrity`/`wrap_rows` 테스트 갱신 |
+| `M5` | Slint 표면 | `[Done]` | `types.slint`: `SpanData` 6필드(`flags: int`) + `global FormatFlags`(6상수) + `pure public function has()`. `editor.slint` 5지점·`table.slint` 4지점 판정을 `FormatFlags.has()` 로 통일. 표면 계약 테스트 3건(값 1:1·bool 필드 부재·헬퍼 경유) |
+| `M6` | 마감 | `[Done]` | 보드(`kanban.md`·`.ai/kanban.md`)·원장 동기화, 커밋, FF 푸시 |
+
+> **계약 정정(실측):** **Slint 에는 비트 AND(`&`) 연산자가 없다**(파서 `expected ')'`) + 바인딩 호출 함수는 `pure` 필수(`Call of impure function`). 표면 판정은 `flags mod (2·bit) >= bit` 함수로 구현하고 ADR §6.2·API·MIGRATION 에 정정 기록.
+> **미검증(완료 선언 아님):** 서식 표시의 시각 동일성(이탤릭·밑줄·취소선·강조)은 GUI 육안 검증 대상 — `S4-8` 승계(`D-S8-5`).
+
+---
+
 ## 원장 운영 규칙
 
 1. **추가만 한다.** 완료·기각된 행도 삭제하지 않는다(기각은 `[Blocked]` + 사유 1줄).

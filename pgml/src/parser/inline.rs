@@ -5,16 +5,18 @@
 use crate::error::ParseError;
 use crate::ast::{InlineSpan, SourceSpan};
 use crate::lexer::{ColorVal, SpanAttr, Token};
+use crate::span::FormatFlags;
 use super::Parser;
 
 /// 인라인 서식(Bold/Italic/...)의 현재 활성 상태를 추적하는 누산기.
+///
+/// # Why 단일 비트필드인가 (ADR-003 `F6=A`)
+///
+/// 서식 5종은 [`FormatFlags`] 하나로 표현한다. bool 필드 5개를 두면 `SpanData` 와
+/// 표현이 갈라져(SSOT 위반) 전파 누락이 컴파일러에 잡히지 않는다.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ActiveAttrs {
-    pub(crate) bold: bool,
-    pub(crate) italic: bool,
-    pub(crate) underline: bool,
-    pub(crate) strikethrough: bool,
-    pub(crate) highlight: bool,
+    flags: FormatFlags,
     pub(crate) color: Option<ColorVal>,
     /// 현재 열린 인라인 태그의 정규화 이름 스택(열린 순서).
     /// Why: 닫는 태그가 실제로 열렸는지 검증해 `MismatchedCloseTag`를 발생시킨다(Sprint 2).
@@ -47,11 +49,11 @@ impl ActiveAttrs {
     pub(crate) fn apply_open(&mut self, attrs: &[SpanAttr]) {
         for attr in attrs {
             match attr {
-                SpanAttr::Bold => self.bold = true,
-                SpanAttr::Italic => self.italic = true,
-                SpanAttr::Underline => self.underline = true,
-                SpanAttr::Strikethrough => self.strikethrough = true,
-                SpanAttr::Highlight => self.highlight = true,
+                SpanAttr::Bold => self.flags.insert(FormatFlags::BOLD),
+                SpanAttr::Italic => self.flags.insert(FormatFlags::ITALIC),
+                SpanAttr::Underline => self.flags.insert(FormatFlags::UNDERLINE),
+                SpanAttr::Strikethrough => self.flags.insert(FormatFlags::STRIKETHROUGH),
+                SpanAttr::Highlight => self.flags.insert(FormatFlags::HIGHLIGHT),
                 SpanAttr::Color(c) => self.color = Some(c.clone()),
                 SpanAttr::FootnoteRef(_) | SpanAttr::Link(_) | SpanAttr::Image { .. } => {}
             }
@@ -84,11 +86,11 @@ impl ActiveAttrs {
             Some(idx) => {
                 self.open_tags.remove(idx);
                 match canonical {
-                    "B" => self.bold = false,
-                    "I" => self.italic = false,
-                    "UL" => self.underline = false,
-                    "CL" => self.strikethrough = false,
-                    "HL" => self.highlight = false,
+                    "B" => self.flags.remove(FormatFlags::BOLD),
+                    "I" => self.flags.remove(FormatFlags::ITALIC),
+                    "UL" => self.flags.remove(FormatFlags::UNDERLINE),
+                    "CL" => self.flags.remove(FormatFlags::STRIKETHROUGH),
+                    "HL" => self.flags.remove(FormatFlags::HIGHLIGHT),
                     "C" => self.color = None,
                     _ => {}
                 }
@@ -105,13 +107,19 @@ impl ActiveAttrs {
         }
     }
 
+    /// 활성 속성을 [`SpanAttr`] 벡터로 낸다.
+    ///
+    /// # Why 순서가 고정인가 (ADR-003 §8.3)
+    ///
+    /// 출력 순서 `B → I → UL → CL → HL → C` 는 렌더러가 만드는 태그 문자열 순서에 직결된다.
+    /// 순서를 바꾸면 렌더 결과 문자열이 달라져 기존 테스트·정본 표기가 흔들린다 — 변경 금지.
     pub(crate) fn to_vec(&self) -> Vec<SpanAttr> {
         let mut v = Vec::new();
-        if self.bold { v.push(SpanAttr::Bold); }
-        if self.italic { v.push(SpanAttr::Italic); }
-        if self.underline { v.push(SpanAttr::Underline); }
-        if self.strikethrough { v.push(SpanAttr::Strikethrough); }
-        if self.highlight { v.push(SpanAttr::Highlight); }
+        if self.flags.contains(FormatFlags::BOLD) { v.push(SpanAttr::Bold); }
+        if self.flags.contains(FormatFlags::ITALIC) { v.push(SpanAttr::Italic); }
+        if self.flags.contains(FormatFlags::UNDERLINE) { v.push(SpanAttr::Underline); }
+        if self.flags.contains(FormatFlags::STRIKETHROUGH) { v.push(SpanAttr::Strikethrough); }
+        if self.flags.contains(FormatFlags::HIGHLIGHT) { v.push(SpanAttr::Highlight); }
         if let Some(c) = &self.color { v.push(SpanAttr::Color(c.clone())); }
         v
     }

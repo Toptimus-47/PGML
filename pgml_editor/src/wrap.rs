@@ -68,14 +68,11 @@ const fn char_cells(c: char) -> usize {
 /// `text` 를 제외한 스타일 필드가 동일한지 비교한다.
 ///
 /// Why: 같은 행에서 같은 스타일 조각을 병합해 span 폭 계산 횟수를 줄인다(렌더 결과 동일).
+/// Why flags 비교로 축약됐나: 서식 5종이 단일 비트필드라 5항 비교가 1항이 된다 (ADR-003 `F6=A`).
 fn same_style(a: &SpanData, b: &SpanData) -> bool {
-    a.bold == b.bold
-        && a.italic == b.italic
-        && a.underline == b.underline
-        && a.strikethrough == b.strikethrough
+    a.flags == b.flags
         && a.has_color == b.has_color
         && a.color == b.color
-        && a.highlight == b.highlight
         && a.footnote == b.footnote
 }
 
@@ -147,13 +144,9 @@ mod tests {
     fn span(text: &str) -> SpanData {
         SpanData {
             text: text.to_string(),
-            bold: false,
-            italic: false,
-            underline: false,
-            strikethrough: false,
+            flags: pgml::span::FormatFlags::EMPTY,
             has_color: false,
             color: String::new(),
-            highlight: false,
             footnote: None,
         }
     }
@@ -174,7 +167,7 @@ mod tests {
     #[test]
     fn wrap_preserves_every_character() {
         let mut bold = span("가나다라 **bold** tail");
-        bold.bold = true;
+        bold.flags.insert(pgml::span::FormatFlags::BOLD);
         let plain = span(" 그 다음 문단 텍스트 very long tail €");
         let input = vec![bold, plain];
 
@@ -206,9 +199,11 @@ mod tests {
     #[test]
     fn wrap_clones_style_for_split_span() {
         let mut src = span("가나다라마바사아자차카타파하");
-        src.bold = true;
-        src.italic = true;
-        src.highlight = true;
+        src.flags.insert(
+            pgml::span::FormatFlags::BOLD
+                | pgml::span::FormatFlags::ITALIC
+                | pgml::span::FormatFlags::HIGHLIGHT,
+        );
         src.has_color = true;
         src.color = "red".to_string();
         src.footnote = Some(2);
@@ -218,7 +213,12 @@ mod tests {
 
         for row in &rows {
             for s in &row.spans {
-                assert!(s.bold && s.italic && s.highlight && s.has_color);
+                assert!(
+                    s.flags.contains(pgml::span::FormatFlags::BOLD)
+                        && s.flags.contains(pgml::span::FormatFlags::ITALIC)
+                        && s.flags.contains(pgml::span::FormatFlags::HIGHLIGHT)
+                        && s.has_color
+                );
                 assert_eq!(s.color, "red");
                 assert_eq!(s.footnote, Some(2), "각주 참조는 조각마다 유지되어야 한다");
             }

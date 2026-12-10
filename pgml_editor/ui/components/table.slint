@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { SpanData, SlintCell, TableRow } from "../types.slint";
+import { FormatFlags, SpanData, SlintCell, TableRow } from "../types.slint";
 
 export component PGMLTable inherits Rectangle {
     in property <string> title;
@@ -215,7 +215,7 @@ export component PGMLTable inherits Rectangle {
                                     preferred-height: span-text.preferred-height;
                                     clip: false;
                                     // Why: 표 셀도 본문과 동일 규칙으로 [HL] 배경을 그린다 (S5-4 / F4).
-                                    if span.highlight : Rectangle {
+                                    if FormatFlags.has(span.flags, FormatFlags.highlight) : Rectangle {
                                         width: span-text.preferred-width;
                                         height: span-text.preferred-height;
                                         background: Theme.highlight-surface;
@@ -225,8 +225,8 @@ export component PGMLTable inherits Rectangle {
                                         text: span.text;
                                         font-family: Theme.font-family-body;
                                         font-size: Theme.font-size-body;
-                                        font-weight: row_idx == 0 ? 700 : (span.bold ? 700 : 400);
-                                        font-italic: span.italic;
+                                        font-weight: row_idx == 0 ? 700 : (FormatFlags.has(span.flags, FormatFlags.bold) ? 700 : 400);
+                                        font-italic: FormatFlags.has(span.flags, FormatFlags.italic);
                                         color: span.has-color ? span.color : Theme.on-surface;
                                         horizontal-alignment: left;
                                     }
@@ -240,13 +240,13 @@ export component PGMLTable inherits Rectangle {
                                         color: Theme.primary;
                                         vertical-alignment: top;
                                     }
-                                    if span.underline : Rectangle {
+                                    if FormatFlags.has(span.flags, FormatFlags.underline) : Rectangle {
                                         y: span-text.preferred-height - 2px;
                                         width: span-text.preferred-width;
                                         height: 1px;
                                         background: span.has-color ? span.color : Theme.on-surface;
                                     }
-                                    if span.strikethrough : Rectangle {
+                                    if FormatFlags.has(span.flags, FormatFlags.strikethrough) : Rectangle {
                                         y: span-text.preferred-height / 2;
                                         width: span-text.preferred-width;
                                         height: 1px;

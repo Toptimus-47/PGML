@@ -30,6 +30,7 @@ use pgml::ast::{Block, Document, InlineSpan};
 use pgml::lexer::{ColorVal, SpanAttr};
 use crate::process_line::ProcessedLine;
 use pgml::renderer::SpanData;
+use pgml::span::FormatFlags;
 
 /// AST → `Vec<ProcessedLine>` 변환기.
 pub struct UIRenderer;
@@ -197,27 +198,24 @@ pub(crate) fn split_inline_by_lines(inline: &[InlineSpan]) -> Vec<Vec<InlineSpan
 /// `SpanAttr` 벡터를 `SpanData` 목록으로 변환한다.
 pub(crate) fn inline_spans_to_span_data(inline: &[InlineSpan]) -> Vec<SpanData> {
     inline.iter().map(|s| {
-        let mut bold = false;
-        let mut italic = false;
-        let mut underline = false;
-        let mut strikethrough = false;
+        // Why 단일 비트필드인가: 서식 5종은 FormatFlags 하나로 표현한다 (ADR-003 F6=A).
+        //      Sprint 5 이전에는 Highlight/FootnoteRef 를 버려 UI에 표현되지 않았다 (ADR-S5 D1=A).
+        let mut flags = FormatFlags::EMPTY;
         let mut has_color = false;
         let mut color = String::new();
-        // Why: Sprint 5 이전에는 Highlight/FootnoteRef 를 버려 UI에 표현되지 않았다 (ADR-S5 D1=A).
-        let mut highlight = false;
         let mut footnote: Option<u32> = None;
 
         for attr in &s.attrs {
             match attr {
-                SpanAttr::Bold => bold = true,
-                SpanAttr::Italic => italic = true,
-                SpanAttr::Underline => underline = true,
-                SpanAttr::Strikethrough => strikethrough = true,
+                SpanAttr::Bold => flags.insert(FormatFlags::BOLD),
+                SpanAttr::Italic => flags.insert(FormatFlags::ITALIC),
+                SpanAttr::Underline => flags.insert(FormatFlags::UNDERLINE),
+                SpanAttr::Strikethrough => flags.insert(FormatFlags::STRIKETHROUGH),
+                SpanAttr::Highlight => flags.insert(FormatFlags::HIGHLIGHT),
                 SpanAttr::Color(cv) => {
                     has_color = true;
                     color = color_val_to_string(cv);
                 }
-                SpanAttr::Highlight => highlight = true,
                 SpanAttr::FootnoteRef(idx) => footnote = Some(*idx),
                 SpanAttr::Link(_) | SpanAttr::Image { .. } => {}
             }
@@ -225,13 +223,9 @@ pub(crate) fn inline_spans_to_span_data(inline: &[InlineSpan]) -> Vec<SpanData> 
 
         SpanData {
             text: s.text.clone(),
-            bold,
-            italic,
-            underline,
-            strikethrough,
+            flags,
             has_color,
             color,
-            highlight,
             footnote,
         }
     }).collect()
@@ -353,7 +347,7 @@ mod tests {
         // spans가 비어 있지 않은지 검증 (회귀 방지)
         assert!(!lines[0].spans.is_empty(), "List item spans must not be empty");
         assert_eq!(lines[0].spans[0].text, "Item 1");
-        assert!(!lines[0].spans[0].bold);
+        assert!(!lines[0].spans[0].flags.contains(FormatFlags::BOLD));
     }
 
     #[test]
@@ -390,8 +384,14 @@ mod tests {
         assert_eq!(lines.len(), 1);
         assert!(lines[0].is_unordered_list);
         assert_eq!(lines[0].spans.len(), 2, "Inline spans must be preserved");
-        assert!(lines[0].spans[0].bold, "First span should be bold");
-        assert!(!lines[0].spans[1].bold, "Second span should not be bold");
+        assert!(
+            lines[0].spans[0].flags.contains(FormatFlags::BOLD),
+            "First span should be bold"
+        );
+        assert!(
+            !lines[0].spans[1].flags.contains(FormatFlags::BOLD),
+            "Second span should not be bold"
+        );
         assert_eq!(lines[0].clean_text, "Bold and Normal");
     }
 
@@ -437,12 +437,12 @@ mod tests {
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let lines = render_ui(&doc);
         assert_eq!(lines[0].spans.len(), 3);
-        assert!(lines[0].spans[0].bold);
-        assert!(!lines[0].spans[0].italic);
-        assert!(lines[0].spans[1].italic);
-        assert!(!lines[0].spans[1].bold);
-        assert!(!lines[0].spans[2].bold);
-        assert!(!lines[0].spans[2].italic);
+        assert!(lines[0].spans[0].flags.contains(FormatFlags::BOLD));
+        assert!(!lines[0].spans[0].flags.contains(FormatFlags::ITALIC));
+        assert!(lines[0].spans[1].flags.contains(FormatFlags::ITALIC));
+        assert!(!lines[0].spans[1].flags.contains(FormatFlags::BOLD));
+        assert!(!lines[0].spans[2].flags.contains(FormatFlags::BOLD));
+        assert!(!lines[0].spans[2].flags.contains(FormatFlags::ITALIC));
     }
 
     #[test]
@@ -467,10 +467,13 @@ mod tests {
         ];
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let lines = render_ui(&doc);
-        assert!(lines[0].spans[0].highlight, "Highlight 가 SpanData로 전달되어야 함");
+        assert!(
+            lines[0].spans[0].flags.contains(FormatFlags::HIGHLIGHT),
+            "Highlight 가 SpanData 비트로 전달되어야 함"
+        );
         assert_eq!(lines[0].spans[0].footnote, None);
         assert_eq!(lines[0].spans[1].footnote, Some(2), "FootnoteRef 번호가 전달되어야 함");
-        assert!(!lines[0].spans[1].highlight);
+        assert!(!lines[0].spans[1].flags.contains(FormatFlags::HIGHLIGHT));
         // 원문 무변형 (ADR-004 G7)
         assert_eq!(lines[0].spans[0].text, "주의");
         assert_eq!(lines[0].spans[1].text, "본문");

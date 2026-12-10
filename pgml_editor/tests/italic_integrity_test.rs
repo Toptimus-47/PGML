@@ -16,15 +16,19 @@ use slint::Model;
 const MATH_ITALIC_BLOCK_START: u32 = 0x1D400;
 
 fn span_with_flags(text: &str, bold: bool, italic: bool) -> PgmlSpan {
+    // Why 비트필드인가: 서식 5종이 FormatFlags 하나로 통합됐다 (ADR-003 F6=A).
+    let mut flags = pgml::span::FormatFlags::EMPTY;
+    if bold {
+        flags.insert(pgml::span::FormatFlags::BOLD);
+    }
+    if italic {
+        flags.insert(pgml::span::FormatFlags::ITALIC);
+    }
     PgmlSpan {
         text: text.to_string(),
-        bold,
-        italic,
-        underline: false,
-        strikethrough: false,
+        flags,
         has_color: false,
         color: String::new(),
-        highlight: false,
         footnote: None,
     }
 }
@@ -67,7 +71,10 @@ fn test_italic_span_text_is_preserved_verbatim() {
     assert_eq!(line.spans.row_count(), 1, "span 1개가 전달되어야 한다");
 
     let span = line.spans.row_data(0).expect("span 0 must exist");
-    assert!(span.italic, "italic 플래그는 유지되어야 한다");
+    assert!(
+        span.flags & (pgml::span::FormatFlags::ITALIC.bits() as i32) != 0,
+        "italic 비트는 유지되어야 한다"
+    );
     assert_eq!(
         span.text.as_str(),
         original,
@@ -92,7 +99,9 @@ fn test_bold_italic_combination_keeps_raw_text() {
     let line = model.row_data(0).expect("line 0 must exist");
     let span = line.spans.row_data(0).expect("span 0 must exist");
 
-    assert!(span.bold && span.italic);
+    let bold_bit = pgml::span::FormatFlags::BOLD.bits() as i32;
+    let italic_bit = pgml::span::FormatFlags::ITALIC.bits() as i32;
+    assert_eq!(span.flags & (bold_bit | italic_bit), bold_bit | italic_bit);
     assert_eq!(span.text.as_str(), original);
 }
 
@@ -118,7 +127,10 @@ fn test_table_cell_span_text_is_preserved() {
     let cell = row.cells.row_data(0).expect("cell 0 must exist");
     let span = cell.spans.row_data(0).expect("cell span 0 must exist");
 
-    assert!(span.italic, "셀 span 의 italic 플래그가 유지되어야 한다");
+    assert!(
+        span.flags & (pgml::span::FormatFlags::ITALIC.bits() as i32) != 0,
+        "셀 span 의 italic 비트가 유지되어야 한다"
+    );
     assert_eq!(
         span.text.as_str(),
         original,

@@ -1173,6 +1173,27 @@ graph TB
 
 ---
 
+## ✅ Phase 6 — FormatFlags 단일 비트필드 전환 (완료 · ADR-003 확정)
+
+> **계약 SSOT:** [`plans/adr003_formatflags_decision_record.md`](plans/adr003_formatflags_decision_record.md) — `F1=A F2=B F3=A F4=A F5=A F6=A F7=A` (사용자 승인)
+> **검토 대시보드:** [`plans/adr003_formatflags_dashboard.html`](plans/adr003_formatflags_dashboard.html)
+> **게이트(실행 출력):** `cargo build --workspace` 성공 · `cargo test --workspace` **397 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` 경고 0 (착수 전 389 → **+8**)
+
+| ID | 결과 | 완료 기록 |
+|:--:|---|---|
+| `M0` | ✅ | 원격 `PGML` → `origin` 정규화 + `main` upstream 재설정 + 서버 HEAD 일치 검증 |
+| `M1` | ✅ | ADR-003 확정 기록 신설 + `docs/API.md`(`FormatFlags` 절)·`MIGRATION_GUIDE.md`(v2.1 전환표)·`ARCHITECTURE.md`·`LANGUAGE_SPEC.md`(문법 불변 고지) 개정 |
+| `M2` | ✅ | [`pgml/src/span.rs`](pgml/src/span.rs:7) — `FormatFlags(u8)`(수제 newtype, 의존성 0) + `SpanData.flags` + `SpanDataWire`(구 bool 5필드 수용, `flags` 우선) + 단위 5건 |
+| `M3` | ✅ | [`pgml/src/parser/inline.rs`](pgml/src/parser/inline.rs:12) — `ActiveAttrs.flags` 단일화, `to_vec` 순서 `B→I→UL→CL→HL→C` 동결 |
+| `M4` | ✅ | [`editor_adapter.rs`](pgml_editor/src/editor_adapter.rs:143)(`flags.bits()`) · [`wrap.rs`](pgml_editor/src/wrap.rs:71)(`same_style` 1항 축약) · 테스트 4종 갱신 |
+| `M5` | ✅ | `types.slint`(SpanData 6필드 + `global FormatFlags` + `pure has()`) · `editor.slint`·`table.slint` 판정 9지점 · 표면 계약 테스트 3건 |
+| `M6` | ✅ | 보드·원장 동기화 + 커밋 + FF 푸시 |
+
+> **계약 정정 (M5 실측):** **Slint 에는 비트 AND(`&`) 연산자가 없다** — 파서가 `expected ')'` 로 거부하고, 바인딩에서 호출되는 함수는 `pure` 여야 한다. 따라서 표면 판정은 `FormatFlags.has(flags, bit)`(`flags mod (2·bit) >= bit`)로 구현하고 ADR §6.2 에 정정 기록했다.
+> **미검증:** 서식 표시의 **시각 동일성**(이탤릭·밑줄·취소선·강조)은 GUI 육안 검증 대상 — `S4-8` 승계(`D-S8-5`).
+
+---
+
 ## 📌 다음 착수 후보 — WIP=1
 
 > 상세 설계는 [`plans/plan_suggested.md`](plans/plan_suggested.md)의 해당 절을 참조한다. 본 표는 상태 추적만 담당하며 상세를 복사하지 않는다.
@@ -1185,6 +1206,6 @@ graph TB
 | 2 | `WS4` ([`plan_suggested.md`](plans/plan_suggested.md:592) §10 12~13) | 선택 서식 앵커 결선 — **✅ 구현 완료**(385 passed / 0 failed · build·clippy 경고 0) | P1 | §4.3 최종 순위 3위(S2·빈도 상·원본 변조) | 완료(육안 검증은 `S4-8` 승계) |
 | 3 | §10 #19 가상 행 높이 · #20 표시 전용 변환 | 픽셀 추정(`idx * 32`)·고정 더미 제거 → **행 인덱스 창** + 자리표시자 토큰 파생 · `parse_color_to_slint()` 표시 전용 계약 명시 — **✅ 구현 완료**(389 passed / 0 failed · build·clippy 경고 0) | P2 | §4.3 12위 | 완료(스크롤 육안 비교는 `S4-8` 승계) |
 | 4 | `pgml-refactor-5-3` | lexer 모듈 분리(`lexer/{table,code,list,inline}.rs`) — `mod.rs` re-export 허브화 | 상 | `phase5_tasks_2_to_5_plan` Task 5-3 | To-Do 📋 |
-| 5 | `pgml-formatflags-000~004` | Phase 6 FormatFlags(ADR-003) · `WS6-2`(Synthetic Oblique) 단일화 | 상 | `italic_typestate_adr` · ADR-004 G7 | To-Do 📋 |
+| 5 | `pgml-formatflags-000~004` | Phase 6 FormatFlags(ADR-003) · `WS6-2`(Synthetic Oblique) 단일화 — **✅ 구현 완료**(397 passed / 0 failed · build·clippy 경고 0) | 상 | `adr003_formatflags_decision_record` | 완료(`OBLIQUE` 비트 예약 · 시각 확인은 `S4-8` 승계) |
 
 **Phase 6(FormatFlags)와의 관계:** `pgml-formatflags-000`(Unicode Italic 제거)은 ADR-004 G7로 방향이 확정되어 `WS6-2`로 흡수한다. Phase 6의 나머지 4건은 별도 ADR-003 범위로 유지한다.

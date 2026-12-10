@@ -641,4 +641,5 @@ WS6의 행 높이 교체가 선행되어야 X1·X6 검증이 의미를 가진다
 
 **미검증(완료 선언 아님):** ① 실제 창에서 드래그 선택 후 `[B]`/`[I]` 를 적용했을 때 **선택 구간만** 감싸지는지 ② 스크롤 점프가 실제로 사라졌는지 ③ 가상화 임계 초과 문서의 체감 성능 — 모두 육안/측정 대상이므로 `S4-8` 수동 검증으로 승계한다(`F4`, `D-S8-5` GUI 하네스 미도입).
 
-**잔여(이번 미착수):** 14~18번은 Sprint 6/6F/7 이 선행 흡수(`code_raw_line_count` 재귀화 · XDG 설정 경로 · 원자적 쓰기). 21~26번(UX1~UX5·Golden Image)과 `S6F-B`·`pgml-refactor-5-3`(lexer 모듈 분리)·Phase 6 FormatFlags 는 백로그로 유지한다.
+**잔여(이번 미착수):** 14~18번은 Sprint 6/6F/7 이 선행 흡수(`code_raw_line_count` 재귀화 · XDG 설정 경로 · 원자적 쓰기). 21~26번(UX1~UX5·Golden Image)과 `S6F-B`·`pgml-refactor-5-3`(lexer 모듈 분리)는 백로그로 유지한다.
+**완료로 이동:** 19·20번(WS6 표시 정밀도)과 Phase 6 FormatFlags(ADR-003)는 2026-12-10 완료 — 계약은 [`plans/adr003_formatflags_decision_record.md`](adr003_formatflags_decision_record.md), 게이트 397 passed / clippy 0.

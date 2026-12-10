@@ -244,6 +244,127 @@ fn int_in_out_property_declarations(source: &str, name: &str) -> usize {
         .count()
 }
 
+// ─── ADR-003 표면 계약 (FormatFlags) ─────────────────────────────────────────
+
+const TYPES_SLINT: &str = include_str!("../ui/types.slint");
+const TABLE_SLINT: &str = include_str!("../ui/components/table.slint");
+const EDITOR_ADAPTER: &str = include_str!("../src/editor_adapter.rs");
+
+/// `types.slint` 의 `FormatFlags` 전역에서 `이름 → 정수` 를 뽑는다.
+fn global_flag_values(source: &str) -> Vec<(String, i32)> {
+    let mut out = Vec::new();
+    for line in source.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("out property <int> ")
+            && let Some((name, value)) = rest.split_once(':')
+            && let Ok(v) = value.trim().trim_end_matches(';').trim().parse::<i32>()
+        {
+            out.push((name.trim().to_string(), v));
+        }
+    }
+    out
+}
+
+/// 표면 비트 값이 코어 `FormatFlags` 와 1:1 인가 — 값이 갈라지면 서식 표시가 조용히 틀어진다.
+#[test]
+fn slint_flag_values_match_core_format_flags() {
+    use pgml::span::FormatFlags;
+    let pairs = global_flag_values(TYPES_SLINT);
+    let expected = [
+        ("bold", FormatFlags::BOLD),
+        ("italic", FormatFlags::ITALIC),
+        ("underline", FormatFlags::UNDERLINE),
+        ("strikethrough", FormatFlags::STRIKETHROUGH),
+        ("highlight", FormatFlags::HIGHLIGHT),
+        ("oblique", FormatFlags::OBLIQUE),
+    ];
+    for (name, flag) in expected {
+        let found = pairs
+            .iter()
+            .find(|(n, _)| n == name)
+            .unwrap_or_else(|| panic!("types.slint `FormatFlags` 에 `{name}` 상수가 없다"));
+        assert_eq!(
+            found.1,
+            flag.bits() as i32,
+            "표면 `{name}` 값이 코어 FormatFlags 와 다르다"
+        );
+    }
+}
+
+/// `export struct SpanData { … }` 의 **본문만** 잘라낸다.
+///
+/// Why 본문 한정인가: `FormatFlags` 전역의 상수 이름(`strikethrough:` 등)은 정당하게 같은
+/// 문자열을 포함하므로, 파일 전체 스캔은 오탐이 된다.
+fn span_data_struct_body(source: &str) -> String {
+    let mut out = String::new();
+    let mut inside = false;
+    for line in source.lines() {
+        let t = line.trim();
+        if !inside {
+            if t.starts_with("export struct SpanData {") {
+                inside = true;
+            }
+            continue;
+        }
+        if t == "}" {
+            break;
+        }
+        out.push_str(t);
+        out.push('\n');
+    }
+    out
+}
+
+/// `SpanData` 에 서식 bool 필드가 남아 있지 않고, 판정 헬퍼가 존재하는가 (ADR-003 `F6=A`·`F4=A`).
+#[test]
+fn slint_span_data_uses_flags_field_only() {
+    let body = span_data_struct_body(TYPES_SLINT);
+    assert!(
+        !body.is_empty(),
+        "types.slint 에서 `export struct SpanData` 본문을 찾지 못했다"
+    );
+    for field in [
+        "bold:",
+        "italic:",
+        "underline:",
+        "strikethrough:",
+        "highlight:",
+    ] {
+        assert!(
+            !body.contains(field),
+            "SpanData 에 bool 필드 `{field}` 가 남아 있다 — 두 표현 공존 금지"
+        );
+    }
+    assert!(
+        body.contains("flags:"),
+        "SpanData 에 flags 필드가 없다"
+    );
+    assert!(
+        TYPES_SLINT.contains("pure public function has("),
+        "표면 판정 헬퍼(FormatFlags.has)가 없다 — Slint 에는 `&` 연산자가 없다"
+    );
+}
+
+/// 표면 판정이 전부 `FormatFlags.has(` 를 경유하고, `&`/숫자 리터럴 마스킹이 없는가.
+#[test]
+fn slint_surface_delegates_format_checks_to_helper() {
+    for (name, src) in [("editor.slint", EDITOR_SLINT), ("table.slint", TABLE_SLINT)] {
+        assert!(
+            src.contains("FormatFlags.has("),
+            "{name}: FormatFlags.has 를 쓰지 않는다"
+        );
+        assert!(
+            !src.contains(".flags & "),
+            "{name}: `&` 비트 연산자는 Slint 문법이 아니다(파서 오류)"
+        );
+    }
+    // 어댑터는 비트 정수를 전달한다(표면과 코어의 유일한 접점).
+    assert!(
+        EDITOR_ADAPTER.contains("flags: span.flags.bits() as i32"),
+        "editor_adapter 가 flags 비트를 전달하지 않는다"
+    );
+}
+
 #[test]
 fn selection_anchor_is_wired_from_text_input_to_rust_handler() {
     // Why: 앵커 결선 누락은 컴파일 오류가 아니라 **조용한 원본 변조**다 — 선택 구간 대신

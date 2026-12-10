@@ -148,10 +148,12 @@ SpanData {
 ### 표면(Slint) 전달
 
 ```
-pgml::span::SpanData.flags.bits()  →  Slint SpanData.flags (int)  →  (flags & FormatFlags.italic) != 0
+pgml::span::SpanData.flags.bits()  →  Slint SpanData.flags (int)  →  FormatFlags.has(flags, FormatFlags.italic)
 ```
 
 - Slint 비트 값 정본은 `export global FormatFlags`(types.slint) 이며, 표면에서 숫자 리터럴 마스킹은 금지된다.
+- **Slint 에는 비트 AND(`&`) 연산자가 없다** — 판정은 전역 `pure public function has(flags, bit)` 를 경유한다
+  (`flags mod (2·bit) >= bit`). `&` 표기나 `flags % 4` 같은 리터럴 비교는 소스 스캔 테스트에서 실패한다.
 - `FormatFlags` 는 `pgml` 루트로 재공개하지 않는다 — 경로는 `pgml::span::FormatFlags`.
 
 ### 폐기 정책 (`F6=A`)

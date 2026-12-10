@@ -140,13 +140,11 @@ fn span_to_slint(span: &pgml::span::SpanData) -> SpanData {
     SpanData {
         // Why: 원문 무변형 — 이탤릭은 Slint font-italic 에 위임한다 (S4-2 / ADR-004 G7).
         text: span.text.clone().into(),
-        bold: span.bold,
-        italic: span.italic,
-        underline: span.underline,
-        strikethrough: span.strikethrough,
+        // Why 비트 정수 전달인가: 표면이 `flags & FormatFlags.*` 마스킹으로 단일 표현을
+        //      유지한다 — bool 5필드 이중 표현 금지 (ADR-003 F4=A).
+        flags: span.flags.bits() as i32,
         has_color: span.has_color,
         color: slint_color,
-        highlight: span.highlight,
         // Why: Slint SpanData 에는 optional int 가 없다 → 0 = 각주 참조 없음 (ADR-S5 §2.1).
         footnote: span.footnote.unwrap_or(0) as i32,
     }
@@ -241,14 +239,10 @@ mod display_only_color_tests {
     fn invalid_color_never_mutates_span_text() {
         let span = pgml::span::SpanData {
             text: "원문 그대로".to_string(),
-            bold: false,
-            italic: false,
-            underline: false,
-            strikethrough: false,
+            flags: pgml::span::FormatFlags::EMPTY,
             has_color: true,
             // 범위 초과(300) → u8 파싱 실패 → 0 폴백 경로를 탄다.
             color: "RGB(300,0,0)".to_string(),
-            highlight: false,
             footnote: None,
         };
         let slint_span = span_to_slint(&span);

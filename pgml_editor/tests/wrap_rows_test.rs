@@ -13,15 +13,16 @@ use pgml_editor::process_line::ProcessedLine;
 use slint::Model;
 
 fn span(text: &str, bold: bool) -> PgmlSpan {
+    // Why 비트필드인가: 서식 5종이 FormatFlags 하나로 통합됐다 (ADR-003 F6=A).
+    let mut flags = pgml::span::FormatFlags::EMPTY;
+    if bold {
+        flags.insert(pgml::span::FormatFlags::BOLD);
+    }
     PgmlSpan {
         text: text.to_string(),
-        bold,
-        italic: false,
-        underline: false,
-        strikethrough: false,
+        flags,
         has_color: false,
         color: String::new(),
-        highlight: false,
         footnote: None,
     }
 }
@@ -140,8 +141,9 @@ fn every_wrapped_row_stays_within_char_budget() {
 fn split_fragments_keep_style_flags() {
     let text = "가".repeat(60); // 120셀 → 최소 2행
     let mut styled = span(&text, true);
-    styled.underline = true;
-    styled.highlight = true;
+    styled.flags.insert(
+        pgml::span::FormatFlags::UNDERLINE | pgml::span::FormatFlags::HIGHLIGHT,
+    );
     styled.footnote = Some(7);
     let processed = vec![line_with(vec![styled])];
     let raw_lines = vec!["(raw)".to_string()];
@@ -154,7 +156,11 @@ fn split_fragments_keep_style_flags() {
         let row = line.wrapped_rows.row_data(r).expect("row must exist");
         for i in 0..row.spans.row_count() {
             let s = row.spans.row_data(i).expect("span must exist");
-            assert!(s.bold && s.underline && s.highlight, "스타일이 유실되었다");
+            // Slint 측 수신 값은 int 비트다 — 값 정본은 코어 `FormatFlags` 의 bits() 다.
+            let b = pgml::span::FormatFlags::BOLD.bits() as i32;
+            let u = pgml::span::FormatFlags::UNDERLINE.bits() as i32;
+            let h = pgml::span::FormatFlags::HIGHLIGHT.bits() as i32;
+            assert_eq!(s.flags & (b | u | h), b | u | h, "스타일이 유실되었다");
             assert_eq!(s.footnote, 7, "각주 참조 번호가 유실되었다");
         }
     }

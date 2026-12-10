@@ -3,9 +3,11 @@
 | 항목 | 내용 |
 |:---|:---|
 | **ADR ID** | ADR-003 (본 문서는 `plans/italic_typestate_adr.md` 의 **확정본**이다) |
-| **상태** | **Accepted (확정)** — 사용자 승인 완료 |
+| **상태** | **Accepted (확정) · Implemented (구현 완료)** — M0~M6 완료 |
 | **확정일** | 2026-12-10 |
 | **기준선 커밋** | `e3f7073` — `cargo test --workspace` **389 passed / 0 failed**, `cargo clippy --workspace --all-targets -- -D warnings` 경고 0 |
+| **구현 게이트** | `cargo build --workspace` 성공 · `cargo test --workspace` **397 passed / 0 failed**(+8) · clippy 경고 **0** |
+| **구현 특이사항** | Slint 에 비트 AND 연산자가 없어 표면 판정을 `FormatFlags.has()`(모듈러 산술)로 구현 — §6.2 정정 기록 |
 | **결정 대시보드** | [`plans/adr003_formatflags_dashboard.html`](adr003_formatflags_dashboard.html) |
 | **영향 범위** | `pgml` (공개 데이터 계약) · `pgml_editor` (소비처) · Slint 표면 3파일 |
 | **선행 ADR** | ADR-004 G7 (렌더러의 이탤릭 문자 치환 금지) · ADR-S5 D1=A (`SpanData` 확장) |
@@ -168,13 +170,23 @@ export global FormatFlags {
     out property <int> strikethrough: 8;
     out property <int> highlight:     16;
     out property <int> oblique:       32;  // 예약
+
+    // 표면 서식 판정의 유일한 경로
+    pure public function has(flags: int, bit: int) -> bool {
+        return Math.mod(flags, bit * 2) >= bit;
+    }
 }
 ```
 
-### 6.2 마스킹 규칙
+### 6.2 판정 규칙 — `FormatFlags.has(flags, bit)`
 
-- 표면 판정은 **항상** `(run.flags & FormatFlags.<name>) != 0` 형태로 쓴다.
-- 숫자 리터럴 직접 비교(`flags & 2`) 금지 — `i18n_sweep_test` 와 같은 소스 스캔 테스트로 강제한다(§9).
+> **계약 정정 (M5 구현 실측):** **Slint 에는 비트 AND 연산자(`&`)가 없다** — 파서가
+> `expected ')'` 로 거부한다. 또한 바인딩에서 호출되는 함수는 `pure` 여야 한다
+> (`Call of impure function` 컴파일 오류). 따라서 판정은 아래의 **모듈러 산술 함수**로 구현한다:
+> `flags mod (2·bit) >= bit` (2ⁿ 비트 전용, `flags ≥ 0` 전제).
+
+- 표면 판정은 **항상** `FormatFlags.has(<flags>, FormatFlags.<name>)` 형태로 쓴다.
+- `&` 표기·숫자 리터럴 비교(`flags % 4`, `flags & 2`) 금지 — 소스 스캔 테스트로 강제한다(§9.2).
 
 ### 6.3 변환 지점
 
@@ -229,8 +241,10 @@ pub(crate) struct ActiveAttrs {
 `pgml_editor/tests/` 에 다음을 고정한다.
 
 1. `ui/types.slint` 의 `SpanData` 에 `bold:`·`italic:` 등 **bool 필드가 없다**.
-2. `editor.slint`·`components/table.slint` 에서 서식 판정이 `& FormatFlags.` 형태로만 존재하고, `flags & <숫자>` 형태가 없다.
-3. `editor_adapter.rs` 가 `span.flags.bits()` 로 전달한다.
+2. `ui/types.slint` 에 `pure public function has(` 가 존재한다.
+3. `editor.slint`·`components/table.slint` 의 서식 판정이 **전부** `FormatFlags.has(` 를 경유한다.
+4. `&` 비트 연산자와 숫자 리터럴 마스킹이 표면 `.slint` 3파일에 **없다**.
+5. `editor_adapter.rs` 가 `span.flags.bits()` 로 전달한다.
 
 ### 9.3 게이트 (각 단계 공통)
 

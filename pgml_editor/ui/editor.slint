@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { TextEdit } from "std-widgets.slint";
-import { RecentItem, SpanData, Strings, TableRow, WrappedRow } from "types.slint";
+import { FormatFlags, RecentItem, SpanData, Strings, TableRow, WrappedRow } from "types.slint";
 import { PGMLTable } from "components/table.slint";
 
 export struct LineData {
@@ -66,7 +66,7 @@ component PGMLSpanRun inherits Rectangle {
     clip: false;
 
     // Why: [HL] 강조는 텍스트 배경이므로 span 폭·높이에 맞춘 뒤판을 먼저 그린다 (S5-4).
-    if run.highlight : Rectangle {
+    if FormatFlags.has(run.flags, FormatFlags.highlight) : Rectangle {
         width: span-text.preferred-width;
         height: span-text.preferred-height;
         background: Theme.highlight-surface;
@@ -79,8 +79,8 @@ component PGMLSpanRun inherits Rectangle {
         font-size: header-level == 1 ? Theme.font-size-h1 :
                    header-level == 2 ? Theme.font-size-h2 :
                    header-level == 3 ? Theme.font-size-h3 : Theme.font-size-body;
-        font-weight: run.bold || header-level > 0 ? 700 : 400;
-        font-italic: run.italic;
+        font-weight: FormatFlags.has(run.flags, FormatFlags.bold) || header-level > 0 ? 700 : 400;
+        font-italic: FormatFlags.has(run.flags, FormatFlags.italic);
         color: run.has-color ? run.color : Theme.on-surface;
     }
 
@@ -95,14 +95,14 @@ component PGMLSpanRun inherits Rectangle {
         vertical-alignment: top;
     }
 
-    if run.underline : Rectangle {
+    if FormatFlags.has(run.flags, FormatFlags.underline) : Rectangle {
         y: span-text.preferred-height - 2px;
         width: span-text.preferred-width;
         height: 1px;
         background: run.has-color ? run.color : Theme.on-surface;
     }
 
-    if run.strikethrough : Rectangle {
+    if FormatFlags.has(run.flags, FormatFlags.strikethrough) : Rectangle {
         y: span-text.preferred-height / 2;
         width: span-text.preferred-width;
         height: 1px;
