@@ -101,6 +101,64 @@ Add:
 | Markdown | — | `MarkdownRenderer` |
 | PDF | `export_to_pdf()` | `PdfRenderer` |
 
+## SpanData v2.1 — `flags` 단일 비트필드 (ADR-003)
+
+ADR-003 확정(`F1=A F2=B F3=A F4=A F5=A F6=A F7=A`)에 따라 `SpanData` 의 서식 5개 bool 필드가
+`FormatFlags(u8)` 하나로 통합되었다. **PGML 문법은 변하지 않는다** — 태그(`[B]`/`[I]`/`[U]`/`[CL]`/`[HL]`)와
+파싱 결과 AST 는 동일하며, 바뀐 것은 **렌더러/뷰모델의 표현**뿐이다.
+
+### 필드 전환표
+
+| v2.0 (이전) | v2.1 (이후) | 비고 |
+|---|---|---|
+| `bold: bool` | `flags.contains(FormatFlags::BOLD)` | `F1` bit0 |
+| `italic: bool` | `flags.contains(FormatFlags::ITALIC)` | `F1` bit1 |
+| `underline: bool` | `flags.contains(FormatFlags::UNDERLINE)` | `F1` bit2 |
+| `strikethrough: bool` | `flags.contains(FormatFlags::STRIKETHROUGH)` | `F1` bit3 |
+| `highlight: bool` | `flags.contains(FormatFlags::HIGHLIGHT)` | `F1` bit4 |
+| `has_color: bool` / `color: String` | **변경 없음** | 비트가 아님 |
+| `footnote: Option<u32>` | **변경 없음** | 비트가 아님 |
+| — | `FormatFlags::OBLIQUE` | 예약(미사용, `F5`) |
+
+### 코드 전환 예
+
+```rust
+// before
+if span.italic { render_italic(span.text) }
+SpanData { text, bold: true, italic: true, ..Default::default() }
+
+// after
+use pgml::span::FormatFlags;
+if span.flags.contains(FormatFlags::ITALIC) { render_italic(span.text) }
+SpanData {
+    text,
+    flags: FormatFlags::BOLD | FormatFlags::ITALIC,
+    has_color: false,
+    color: String::new(),
+    footnote: None,
+}
+```
+
+### 직렬화 정책 (`F3=A`)
+
+- **쓰기:** 항상 신 포맷 — `{"text":"…","flags":3,"has_color":false,"color":"","footnote":null}`
+- **읽기:** `flags` 가 있으면 그 값이 정본, 없으면 구 키(`bold`/`italic`/`underline`/`strikethrough`/`highlight`)를 OR 조립, 둘 다 없으면 `EMPTY`
+- 구 JSON 지원은 **읽기 전용**이며, 구 포맷으로 다시 쓰지 않는다.
+
+### 표면(Slint) 전달
+
+```
+pgml::span::SpanData.flags.bits()  →  Slint SpanData.flags (int)  →  (flags & FormatFlags.italic) != 0
+```
+
+- Slint 비트 값 정본은 `export global FormatFlags`(types.slint) 이며, 표면에서 숫자 리터럴 마스킹은 금지된다.
+- `FormatFlags` 는 `pgml` 루트로 재공개하지 않는다 — 경로는 `pgml::span::FormatFlags`.
+
+### 폐기 정책 (`F6=A`)
+
+이전 bool 필드와 그 접근자는 **병행 제공하지 않고 전면 제거**되었다. 두 표현의 공존은 SSOT 위반이며,
+누락된 소비처는 컴파일 에러로 검출된다. 이 저장소 외부 소비자는 존재하지 않는다.
+
 ## Testing
 
 Legacy tests continue to pass. New integration tests cover the full AST pipeline:

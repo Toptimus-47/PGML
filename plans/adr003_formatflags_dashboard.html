@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-003 FormatFlags 전환 — 의사결정 대시보드</title>
+<style>
+  :root {
+    --canvas: #d6e6f5;
+    --surface: #f9faf4;
+    --surface-low: #f4f4ef;
+    --surface-container: #eeeee9;
+    --on-surface: #1a1c19;
+    --on-surface-variant: #424941;
+    --outline: #727970;
+    --outline-variant: #c2c8be;
+    --primary: #426745;
+    --primary-container: #a3cca3;
+    --primary-fixed: #c3edc2;
+    --secondary-container: #c9eaa5;
+    --error: #ba1a1a;
+    --error-container: #ffdad6;
+    --warn: #8a6d1f;
+    --warn-container: #f5e6b8;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --font-body: "Noto Sans", "Liberation Sans", "DejaVu Sans", Ubuntu, sans-serif;
+    --font-mono: "Noto Sans Mono", "Liberation Mono", "DejaVu Sans Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    color: var(--on-surface);
+    background: var(--canvas);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+
+  code {
+    background: var(--surface-container);
+    padding: 1px 5px;
+    border-radius: var(--radius-sm);
+    color: var(--on-surface);
+    white-space: nowrap;
+  }
+
+  /* ── Sticky summary bar ───────────────────────────────── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(249, 250, 244, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--primary-container);
+    box-shadow: 0 2px 10px rgba(163, 204, 163, 0.15);
+  }
+
+  .topbar-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: var(--space-md) var(--space-lg);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--primary);
+    letter-spacing: -0.01em;
+  }
+
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--on-surface-variant);
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+    border: 1px solid var(--outline-variant);
+  }
+
+  .chip.set { background: var(--primary-fixed); color: var(--primary); border-color: var(--primary-container); }
+
+  .actions { display: flex; gap: var(--space-sm); }
+
+  button {
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--primary-container);
+    background: var(--surface);
+    color: var(--primary);
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+
+  button:hover { background: var(--primary-fixed); }
+
+  button.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  button.primary:hover { background: #35543a; }
+
+  /* ── Page ─────────────────────────────────────────────── */
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: var(--space-xl) var(--space-lg) 132px;
+  }
+
+  .lead {
+    background: var(--surface);
+    border: 1px solid var(--primary-container);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    margin-bottom: var(--space-lg);
+  }
+
+  .lead h2 { margin: 0 0 var(--space-sm); font-size: 17px; color: var(--primary); }
+  .lead p { margin: 0 0 var(--space-sm); font-size: 14.5px; color: var(--on-surface-variant); }
+  .lead p:last-child { margin-bottom: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--outline-variant); vertical-align: top; }
+  th { color: var(--on-surface-variant); font-weight: 700; font-size: 12.5px; background: var(--surface-low); }
+  td.mono, th.mono { font-family: var(--font-mono); font-size: 12.5px; }
+
+  .section-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-sm);
+    margin: var(--space-xl) 0 var(--space-md);
+  }
+  .section-title h2 { margin: 0; font-size: 16px; color: var(--primary); }
+  .section-title span { font-size: 13px; color: var(--on-surface-variant); }
+
+  /* ── Decision card ────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--primary-container);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    margin-bottom: var(--space-md);
+    box-shadow: 0 1px 3px rgba(163, 204, 163, 0.18);
+  }
+
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-sm);
+  }
+
+  .card-head h3 { margin: 0; font-size: 15.5px; }
+
+  .badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--secondary-container);
+    color: var(--primary);
+    border: 1px solid var(--primary-container);
+  }
+
+  .problem {
+    font-size: 14px;
+    color: var(--on-surface-variant);
+    margin: 0 0 var(--space-md);
+    padding-left: var(--space-md);
+    border-left: 3px solid var(--primary-container);
+  }
+
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
+
+  @media (max-width: 860px) { .options { grid-template-columns: 1fr; } }
+
+  .opt {
+    display: block;
+    border: 1.5px solid var(--outline-variant);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    cursor: pointer;
+    background: var(--surface-low);
+    transition: border-color 120ms ease, background 120ms ease;
+  }
+
+  .opt:hover { border-color: var(--primary-container); }
+
+  .opt input { margin-right: 6px; }
+
+  .opt.selected { border-color: var(--primary); background: var(--primary-fixed); }
+  .opt.rec::after {
+    content: "권고";
+    float: right;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--secondary-container);
+    border-radius: 999px;
+    padding: 1px 7px;
+  }
+
+  .opt-title { font-weight: 700; font-size: 14px; }
+  .opt-sub { font-size: 13px; color: var(--on-surface-variant); margin: 4px 0 var(--space-sm); }
+
+  .opt dl { margin: 0; font-size: 13px; }
+  .opt dt { font-weight: 700; color: var(--on-surface-variant); font-size: 12px; margin-top: 6px; }
+  .opt dd { margin: 0 0 2px; }
+
+  .risk-hi { color: var(--error); font-weight: 700; }
+  .risk-mid { color: var(--warn); font-weight: 700; }
+  .risk-lo { color: var(--primary); font-weight: 700; }
+
+  pre {
+    margin: var(--space-sm) 0 0;
+    background: var(--surface-container);
+    border-radius: var(--radius-sm);
+    padding: var(--space-sm) var(--space-md);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    overflow-x: auto;
+    line-height: 1.5;
+  }
+
+  /* ── Summary dock ─────────────────────────────────────── */
+  .dock {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    background: rgba(249, 250, 244, 0.97);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--primary-container);
+    box-shadow: 0 -2px 12px rgba(163, 204, 163, 0.2);
+  }
+
+  .dock-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: var(--space-sm) var(--space-lg);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  #summary {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--on-surface);
+    word-break: break-all;
+  }
+
+  .hint { font-size: 12.5px; color: var(--on-surface-variant); }
+
+  .note {
+    background: var(--warn-container);
+    border: 1px solid #e2cf92;
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    font-size: 13.5px;
+    color: #5c4813;
+    margin-bottom: var(--space-md);
+  }
+
+  .note strong { color: #4a3a0e; }
+
+  ul.tight { margin: var(--space-sm) 0 0; padding-left: 20px; font-size: 13.5px; }
+  ul.tight li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>ADR-003 FormatFlags 전환 — 의사결정 대시보드</h1>
+      <p>Phase 6 · <span class="mono">SpanData</span> bool 5개 → 단일 비트필드 · 기준선 커밋 <code>e3f7073</code> (389 passed / clippy 0)</p>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="actions">
+      <button id="btn-reset">초기화</button>
+      <button id="btn-copy" class="primary">결정 복사</button>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <section class="lead">
+    <h2>왜 이 결정이 먼저인가</h2>
+    <p>
+      이 변경은 <strong>코드 리팩터링이 아니라 공개 데이터 계약 변경</strong>입니다. <code>pgml</code> 크레이트의
+      <code>SpanData</code> 는 직렬화 대상이며 <code>docs/API.md</code> 에 문서화된 인터페이스이므로,
+      구현 전에 명세(비트 배치·직렬화 형식·표면 전달 규약)를 확정하지 않으면 소비처가 두 표현을 동시에 갖게 됩니다.
+    </p>
+    <p>
+      아래 7건을 확정하면 <strong>ADR-003 확정 기록 → <code>docs/API.md</code> → <code>MIGRATION_GUIDE.md</code></strong> 순으로
+      명세를 먼저 개정하고, 그 다음에 코어(<code>span.rs</code>)에 착수합니다. 선택 결과는 상단·하단 바에 자동 집계되며
+      <strong>「결정 복사」</strong> 로 그대로 전달하실 수 있습니다.
+    </p>
+  </section>
+
+  <section class="lead">
+    <h2>실측 영향 범위 (커밋 e3f7073 기준)</h2>
+    <table>
+      <thead>
+        <tr><th>파일</th><th class="mono">지점</th><th>변경 성격</th><th>F#</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="mono">pgml/src/span.rs</td><td class="mono">:7 정의 · :99 구 JSON 테스트</td><td>타입 정의 + 직렬화 계약</td><td>F1·F2·F3</td></tr>
+        <tr><td class="mono">pgml/src/parser/inline.rs</td><td class="mono">:12 ActiveAttrs · :49 open · :86 close · :109 to_vec</td><td>파서 내부 상태 (외부 비노출)</td><td>F6</td></tr>
+        <tr><td class="mono">pgml_editor/src/editor_adapter.rs</td><td class="mono">:143 Rust→Slint 매핑</td><td>표면 전달</td><td>F4</td></tr>
+        <tr><td class="mono">pgml_editor/src/wrap.rs</td><td class="mono">:71 same_style (7항 비교)</td><td>스타일 동일성 판정</td><td>F6</td></tr>
+        <tr><td class="mono">pgml_editor/ui/types.slint</td><td class="mono">:4 SpanData</td><td>Slint 구조체 계약</td><td>F4</td></tr>
+        <tr><td class="mono">pgml_editor/ui/editor.slint</td><td class="mono">font-italic · 밑줄/취소선 사각형 · 강조 배경</td><td>표면 마스킹</td><td>F4</td></tr>
+        <tr><td class="mono">pgml_editor/ui/components/table.slint</td><td class="mono">셀 span 렌더</td><td>표면 마스킹</td><td>F4</td></tr>
+        <tr><td class="mono">tests 4종</td><td class="mono">italic_integrity :69·:95·:121 · wrap_rows :157 · ui_renderer :356</td><td>회귀 단언 갱신</td><td>F6</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px">
+      <strong>확인된 안전 근거:</strong> 자동 저장 스냅샷은 본문을 <code>session.pgml</code>(PGML 원문)로 저장하므로
+      <code>SpanData</code> JSON 직렬화가 세션 복구 경로에 개입하지 않습니다. 따라서 F3 의 실사용 위험은 낮습니다.
+    </p>
+  </section>
+
+  <div class="section-title">
+    <h2>결정 항목</h2>
+    <span>각 항목에서 하나를 선택하세요. 기본값은 권고안입니다.</span>
+  </div>
+
+  <!-- F1 -->
+  <div class="card" data-dec="F1">
+    <div class="card-head">
+      <h3>F1 · 비트 배치</h3>
+      <span class="badge">직렬화 값이 계약으로 고정됨</span>
+    </div>
+    <p class="problem">
+      어떤 속성을 비트로 두고 어떤 값을 할당할지가 확정되어야 합니다. 한 번 배포되면 저장된 정수값의 의미가 굳어
+      변경 비용이 커집니다. 현재 속성은 Bold · Italic · Underline · Strikethrough · Highlight 5개이며,
+      색(<code>has_color</code>·<code>color</code>)과 각주(<code>footnote</code>)는 비트가 아닌 별도 필드입니다.
+    </p>
+    <div class="options">
+      <label class="opt rec" data-val="A">
+        <input type="radio" name="F1" value="A" checked>
+        <span class="opt-title">A. ADR-003 표 그대로 6비트</span>
+        <div class="opt-sub">서식 5개 + OBLIQUE 예약</div>
+        <pre>BOLD          = 0b0000_0001  // 1
+ITALIC        = 0b0000_0010  // 2
+UNDERLINE     = 0b0000_0100  // 4
+STRIKETHROUGH = 0b0000_1000  // 8
+HIGHLIGHT     = 0b0001_0000  // 16
+OBLIQUE       = 0b0010_0000  // 32 (예약)</pre>
+        <dl>
+          <dt>이점</dt><dd>ADR 문언과 1:1, 향후 CJK oblique 토대 확보</dd>
+          <dt>비용</dt><dd>없음</dd>
+          <dt>되돌리기</dt><dd><span class="risk-hi">어려움</span> — 문서·데이터에 값이 굳음</dd>
+        </dl>
+      </label>
+      <label class="opt" data-val="B">
+        <input type="radio" name="F1" value="B">
+        <span class="opt-title">B. 4비트 + highlight 별도 bool</span>
+        <div class="opt-sub">색·각주처럼 "비트 아닌 속성"으로 분류</div>
+        <pre>flags: BOLD|ITALIC|UNDERLINE|STRIKETHROUGH
+has_highlight: bool   // 유지</pre>
+        <dl>
+          <dt>이점</dt><dd>표현 방식이 색 속성과 일관</dd>
+          <dt>비용</dt><dd>표면 마스킹 지점 +1, 속성 분류 규칙이 애매해짐</dd>
+          <dt>되돌리기</dt><dd><span class="risk-mid">중간</span></dd>
+        </dl>
+      </label>
+    </div>
+  </div>
+
+  <!-- F2 -->
+  <div class="card" data-dec="F2">
+    <div class="card-head">
+      <h3>F2 · 의존성</h3>
+      <span class="badge">pgml 의존성 최소주의와 충돌</span>
+    </div>
+    <p class="problem">
+      ADR-003 은 <code>bitflags</code> crate 를 전제하지만 현재 <code>pgml</code> 의존성은
+      <code>serde</code> · <code>chrono</code> · <code>thiserror</code> 뿐입니다. 단일 비트필드 하나 때문에
+      의존성을 늘릴지, 수제 newtype 으로 동등 기능을 확보할지 결정해야 합니다.
+    </p>
+    <div class="options">
+      <label class="opt" data-val="A">
+        <input type="radio" name="F2" value="A">
+        <span class="opt-title">A. <code>bitflags</code> 2.x 채택</span>
+        <div class="opt-sub">ADR-003 문언 그대로</div>
+        <pre>bitflags = { version = "2", features = ["serde"] }</pre>
+        <dl>
+          <dt>이점</dt><dd>연산자(<code>|=</code>, <code>!</code>)·포매팅 등 인체공학 완비</dd>
+          <dt>비용</dt><dd>의존성 +1, <code>THIRD_PARTY_NOTICES</code> 갱신, 직렬화 형식이 crate 구현에 종속</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span></dd>
+        </dl>
+      </label>
+      <label class="opt rec" data-val="B">
+        <input type="radio" name="F2" value="B" checked>
+        <span class="opt-title">B. 수제 newtype <code>FormatFlags(u8)</code></span>
+        <div class="opt-sub">기능 동등 · 의존성 0</div>
+        <pre>#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct FormatFlags(u8);
+
+impl FormatFlags {
+    pub const BOLD: Self = Self(0b0000_0001);
+    pub fn contains(self, o: Self) -> bool { self.0 & o.0 == o.0 }
+    pub fn insert(&mut self, o: Self) { self.0 |= o.0; }
+    pub fn remove(&mut self, o: Self) { self.0 &= !o.0; }
+    pub fn bits(self) -> u8 { self.0 }
+}</pre>
+        <dl>
+          <dt>이점</dt><dd>직렬화가 곧 <code>u8</code> → 왕복 테스트 단순, 의존성 무변화, ADR 기능 동등</dd>
+          <dt>비용</dt><dd>보일러플레이트 약 60줄 + 단위 테스트</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span></dd>
+        </dl>
+      </label>
+    </div>
+  </div>
+
+  <!-- F3 -->
+  <div class="card" data-dec="F3">
+    <div class="card-head">
+      <h3>F3 · 구버전 JSON 수용</h3>
+      <span class="badge">기존 레거시 테스트 존재</span>
+    </div>
+    <p class="problem">
+      <code>span.rs</code> 에는 구 포맷(<code>bold</code>·<code>italic</code> 등 5개 bool) JSON 을 읽는 테스트가 이미 있습니다.
+      신 포맷은 <code>{"flags": 3}</code> 단일 정수이므로, 구 데이터를 계속 읽을지 결정해야 합니다.
+    </p>
+    <div class="options">
+      <label class="opt rec" data-val="A">
+        <input type="radio" name="F3" value="A" checked>
+        <span class="opt-title">A. 커스텀 <code>Deserialize</code> 로 양쪽 수용</span>
+        <div class="opt-sub">구 bool 5필드 → 비트 조립</div>
+        <pre>// { "flags": 3 }  또는
+// { "bold": true, "italic": true, ... } 모두 수용
+#[serde(from = "SpanDataWire")]
+pub struct SpanData { /* ... */ }</pre>
+        <dl>
+          <dt>이점</dt><dd>기존 테스트 유지·확장, 외부 데이터 로드 실패 없음</dd>
+          <dt>비용</dt><dd>중간 구조체 + 변환 약 30줄</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span></dd>
+        </dl>
+      </label>
+      <label class="opt" data-val="B">
+        <input type="radio" name="F3" value="B">
+        <span class="opt-title">B. 포맷 단절 + 가이드 기록</span>
+        <div class="opt-sub">신 <code>flags</code> 만 허용</div>
+        <pre>// 구 JSON 은 역직렬화 에러
+// MIGRATION_GUIDE 에 "구 데이터 로드 불가" 명시</pre>
+        <dl>
+          <dt>이점</dt><dd>구현 최소</dd>
+          <dt>비용</dt><dd>기존 레거시 테스트 삭제·정책 변경, 구 데이터 수동 변환</dd>
+          <dt>되돌리기</dt><dd><span class="risk-mid">중간</span> — 사용자 데이터 의존</dd>
+        </dl>
+      </label>
+    </div>
+  </div>
+
+  <!-- F4 -->
+  <div class="card" data-dec="F4">
+    <div class="card-head">
+      <h3>F4 · Slint 전달 규약</h3>
+      <span class="badge">마스킹 6지점</span>
+    </div>
+    <p class="problem">
+      Slint 에는 bitflags 타입이 없습니다. <code>int</code> 로 넘겨 표면에서 마스킹할지,
+      Rust 가 bool 5개로 풀어 넘길지 결정해야 합니다. 전자는 표면이 단일 표현을 유지하고,
+      후자는 Slint 파일을 손대지 않습니다.
+    </p>
+    <div class="options">
+      <label class="opt rec" data-val="A">
+        <input type="radio" name="F4" value="A" checked>
+        <span class="opt-title">A. <code>flags: int</code> + 전역 상수</span>
+        <div class="opt-sub">표면에서 비트 마스킹</div>
+        <pre>// types.slint
+export struct SpanData { flags: int, /* ... */ }
+
+// 전역 상수 (매직 넘버 금지)
+export global FormatFlags {
+    out property <int> bold: 1;
+    out property <int> italic: 2;
+}
+
+// editor.slint
+font-italic: (run.flags & FormatFlags.italic) != 0;</pre>
+        <dl>
+          <dt>이점</dt><dd>코어·표면 동일 표현, 신규 속성 추가 시 수정 지점 2곳</dd>
+          <dt>비용</dt><dd>slint 3파일 수정, 마스킹 6지점</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span></dd>
+        </dl>
+      </label>
+      <label class="opt" data-val="B">
+        <input type="radio" name="F4" value="B">
+        <span class="opt-title">B. Slint 는 bool 5개 유지</span>
+        <div class="opt-sub">Rust 어댑터가 풀어서 주입</div>
+        <pre>// editor_adapter.rs
+bold: span.flags.contains(FormatFlags::BOLD),
+italic: span.flags.contains(FormatFlags::ITALIC),
+// ... 5개 유지</pre>
+        <dl>
+          <dt>이점</dt><dd>slint 무변경 → 표면 회귀 위험 0</dd>
+          <dt>비용</dt><dd>코어는 단일 비트, 표면은 이중 표현(SSOT 위반)</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span></dd>
+        </dl>
+      </label>
+    </div>
+  </div>
+
+  <!-- F5 -->
+  <div class="card" data-dec="F5">
+    <div class="card-head">
+      <h3>F5 · OBLIQUE 비트</h3>
+      <span class="badge">ADR-004 G7 과의 정합</span>
+    </div>
+    <p class="problem">
+      ADR-003 은 CJK 합성 경사(synthetic oblique)를 위해 <code>OBLIQUE</code> 비트를 제안합니다.
+      그러나 현재 정책(ADR-004 G7)은 "렌더러의 이탤릭 문자 치환 금지"이며, 합성 경사는 아직 미착수입니다.
+    </p>
+    <div class="options">
+      <label class="opt rec" data-val="A">
+        <input type="radio" name="F5" value="A" checked>
+        <span class="opt-title">A. 비트만 예약 (미사용)</span>
+        <div class="opt-sub"><code>0b0010_0000</code></div>
+        <dl>
+          <dt>이점</dt><dd>ADR 문언 유지, 향후 synthetic oblique 도입 시 데이터 이행 불필요</dd>
+          <dt>비용</dt><dd>현재 미사용 const (경고 대상 아님)</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span></dd>
+        </dl>
+      </label>
+      <label class="opt" data-val="B">
+        <input type="radio" name="F5" value="B">
+        <span class="opt-title">B. 정의 보류</span>
+        <div class="opt-sub">필요 시 추가 (여유 비트 2개)</div>
+        <dl>
+          <dt>이점</dt><dd>미사용 코드 없음</dd>
+          <dt>비용</dt><dd>도입 시 계약·문서 재개정</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span></dd>
+        </dl>
+      </label>
+    </div>
+  </div>
+
+  <!-- F6 -->
+  <div class="card" data-dec="F6">
+    <div class="card-head">
+      <h3>F6 · 기존 bool 필드 처리</h3>
+      <span class="badge">두 표현 공존 여부</span>
+    </div>
+    <p class="problem">
+      <code>SpanData.bold</code> 등 5개 필드를 즉시 제거할지, <code>#[deprecated]</code> 접근자로 한 스프린트
+      병행할지 결정해야 합니다. 병행하면 코어에 두 표현이 동시에 존재합니다.
+    </p>
+    <div class="options">
+      <label class="opt rec" data-val="A">
+        <input type="radio" name="F6" value="A" checked>
+        <span class="opt-title">A. 전면 제거 (동일 커밋에서 7파일 갱신)</span>
+        <div class="opt-sub">컴파일 에러로 누락 검출</div>
+        <dl>
+          <dt>이점</dt><dd>SSOT 단일 표현, 누락은 컴파일 단계에서 차단</dd>
+          <dt>비용</dt><dd>한 커밋의 변경면적 큼(테스트 4종 포함)</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span> — 단일 커밋 revert</dd>
+        </dl>
+      </label>
+      <label class="opt" data-val="B">
+        <input type="radio" name="F6" value="B">
+        <span class="opt-title">B. <code>#[deprecated]</code> 접근자 병행</span>
+        <div class="opt-sub">단계적 전환</div>
+        <dl>
+          <dt>이점</dt><dd>변경 단위가 작다</dd>
+          <dt>비용</dt><dd>두 표현 공존, 자체 코드에서 deprecated 호출 시 clippy <code>-D warnings</code> 와 충돌</dd>
+          <dt>되돌리기</dt><dd><span class="risk-mid">중간</span></dd>
+        </dl>
+      </label>
+    </div>
+  </div>
+
+  <!-- F7 -->
+  <div class="card" data-dec="F7">
+    <div class="card-head">
+      <h3>F7 · git 원격·이력 정책 (운영)</h3>
+      <span class="badge">1인 저장소 전제</span>
+    </div>
+    <p class="problem">
+      현재 원격 이름이 <code>origin</code> 이 아니라 <code>PGML</code> 이며, 로컬 추적 ref 가 3개월간 갱신되지 않아
+      실제 ahead/behind 를 오판한 사례가 있었습니다. 혼자 쓰는 저장소이므로 이력 재작성 여지도 있습니다.
+    </p>
+    <div class="options">
+      <label class="opt rec" data-val="A">
+        <input type="radio" name="F7" value="A" checked>
+        <span class="opt-title">A. <code>origin</code> 정규화 + FF 푸시만</span>
+        <div class="opt-sub">이력 재작성은 백업 태그 + 명시 승인</div>
+        <pre>git remote rename PGML origin
+git branch --set-upstream-to=origin/main main
+# 이력 재작성 시: git tag backup/pre-rewrite-YYYYMMDD (선행)</pre>
+        <dl>
+          <dt>이점</dt><dd>도구 기본값과 일치, <code>git push origin</code> 가정 스크립트 호환</dd>
+          <dt>비용</dt><dd>문서 1줄 갱신</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">쉬움</span> — <code>remote rename</code> 역실행</dd>
+        </dl>
+      </label>
+      <label class="opt" data-val="B">
+        <input type="radio" name="F7" value="B">
+        <span class="opt-title">B. 이름 유지(<code>PGML</code>) + 정책만 문서화</span>
+        <div class="opt-sub">현 상태 보존</div>
+        <dl>
+          <dt>이점</dt><dd>변경 없음</dd>
+          <dt>비용</dt><dd>도구·스크립트가 <code>origin</code> 가정 시 실패 지속</dd>
+          <dt>되돌리기</dt><dd><span class="risk-lo">불필요</span></dd>
+        </dl>
+      </label>
+    </div>
+  </div>
+
+  <div class="section-title">
+    <h2>확정 후 실행 순서</h2>
+    <span>WIP=1 · 각 단계는 독립 커밋 경계</span>
+  </div>
+
+  <section class="lead">
+    <table>
+      <thead><tr><th>#</th><th>단계</th><th>산출물</th><th>게이트</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>ADR-003 확정 기록</td><td class="mono">plans/adr003_formatflags_decision_record.md</td><td>문서 링크 점검</td></tr>
+        <tr><td>2</td><td>API 명세 개정</td><td class="mono">docs/API.md</td><td>계약 정합</td></tr>
+        <tr><td>3</td><td>마이그레이션 표</td><td class="mono">docs/MIGRATION_GUIDE.md</td><td>전환표 완결성</td></tr>
+        <tr><td>4</td><td>아키텍처·문법 근거</td><td class="mono">docs/ARCHITECTURE.md · LANGUAGE_SPEC.md</td><td>문법 불변 확인</td></tr>
+        <tr><td>5</td><td>코어 타입</td><td class="mono">pgml/src/span.rs</td><td class="mono">cargo test -p pgml</td></tr>
+        <tr><td>6</td><td>파서 상태</td><td class="mono">pgml/src/parser/inline.rs</td><td class="mono">cargo test -p pgml</td></tr>
+        <tr><td>7</td><td>소비처·테스트</td><td class="mono">editor_adapter · wrap · tests 4종</td><td>전체 테스트</td></tr>
+        <tr><td>8</td><td>표면</td><td class="mono">types.slint · editor.slint · table.slint</td><td>전체 + clippy 0</td></tr>
+        <tr><td>9</td><td>마감</td><td>보드·원장·커밋·푸시</td><td>3종 게이트</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="note">
+    <strong>완료 선언 제한 (미검증 예고)</strong>
+    <ul class="tight">
+      <li>표면 렌더 결과(이탤릭·밑줄·취소선·강조의 시각 동일성)는 <strong>GUI 육안 검증 대상</strong>이며 이번 작업에서 완료로 선언하지 않습니다 (<code>S4-8</code> 승계, <code>D-S8-5</code>).</li>
+      <li>구 JSON 수용(F3 A)은 단위 테스트로 고정되지만, 실제 외부 데이터 실측은 하지 않습니다.</li>
+      <li>Phase 6 종료 게이트는 <code>cargo build/test/clippy --workspace --all-targets -- -D warnings</code> 실행 출력만 인정합니다(현재 기준선 389 passed).</li>
+    </ul>
+  </div>
+
+</main>
+
+<div class="dock">
+  <div class="dock-inner">
+    <div>
+      <div id="summary">F1=A · F2=B · F3=A · F4=A · F5=A · F6=A · F7=A</div>
+      <div class="hint">선택은 브라우저에 저장됩니다. 「결정 복사」 후 그대로 붙여넣어 주세요.</div>
+    </div>
+    <button id="btn-copy2" class="primary">결정 복사</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var KEY = 'pgml-adr003-decisions';
+  var DECS = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'];
+  var TITLES = {
+    F1: '비트 배치',
+    F2: '의존성',
+    F3: '구버전 JSON',
+    F4: 'Slint 전달',
+    F5: 'OBLIQUE',
+    F6: 'bool 필드 처리',
+    F7: 'git 정책'
+  };
+
+  function defaults() {
+    var d = {};
+    DECS.forEach(function (k) { d[k] = 'A'; });
+    d.F2 = 'B'; // 수제 newtype 권고
+    return d;
+  }
+
+  function load() {
+    var out = defaults();
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return out;
+      var parsed = JSON.parse(raw);
+      DECS.forEach(function (k) {
+        if (parsed[k] === 'A' || parsed[k] === 'B') out[k] = parsed[k];
+      });
+    } catch (e) { /* storage 차단 환경 */ }
+    return out;
+  }
+
+  var state = load();
+
+  function paint() {
+    DECS.forEach(function (k) {
+      var card = document.querySelector('[data-dec="' + k + '"]');
+      if (!card) return;
+      var opts = card.querySelectorAll('.opt');
+      for (var i = 0; i < opts.length; i++) {
+        var opt = opts[i];
+        var isSel = opt.getAttribute('data-val') === state[k];
+        opt.classList.toggle('selected', isSel);
+        var input = opt.querySelector('input');
+        if (input) input.checked = isSel;
+      }
+    });
+
+    document.getElementById('summary').textContent =
+      DECS.map(function (k) { return k + '=' + state[k]; }).join(' · ');
+
+    var chips = document.getElementById('chips');
+    chips.innerHTML = '';
+    DECS.forEach(function (k) {
+      var span = document.createElement('span');
+      span.className = 'chip set';
+      span.textContent = k + ' ' + state[k];
+      span.title = TITLES[k];
+      chips.appendChild(span);
+    });
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* noop */ }
+  }
+
+  var cards = document.querySelectorAll('.card');
+  for (var c = 0; c < cards.length; c++) {
+    (function (card) {
+      var key = card.getAttribute('data-dec');
+      var opts = card.querySelectorAll('.opt');
+      for (var i = 0; i < opts.length; i++) {
+        (function (opt) {
+          opt.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            state[key] = opt.getAttribute('data-val');
+            save();
+            paint();
+          });
+          var input = opt.querySelector('input');
+          if (input) {
+            input.addEventListener('change', function () {
+              state[key] = input.value;
+              save();
+              paint();
+            });
+          }
+        })(opts[i]);
+      }
+    })(cards[c]);
+  }
+
+  function outputText() {
+    var lines = [];
+    lines.push('ADR-003 FormatFlags 결정 확정안');
+    lines.push('기준선 커밋: e3f7073 (389 passed / clippy 0)');
+    lines.push('');
+    DECS.forEach(function (k) {
+      lines.push(k + '=' + state[k] + '  (' + TITLES[k] + ')');
+    });
+    lines.push('');
+    lines.push('요약: ' + DECS.map(function (k) { return k + '=' + state[k]; }).join(' '));
+    return lines.join('\n');
+  }
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); }
+    catch (e) { window.prompt('아래 내용을 복사하세요', text); }
+    document.body.removeChild(ta);
+  }
+
+  function copy() {
+    var text = outputText();
+    var done = function () {
+      var b1 = document.getElementById('btn-copy');
+      var b2 = document.getElementById('btn-copy2');
+      [b1, b2].forEach(function (b) {
+        if (!b) return;
+        var old = b.textContent;
+        b.textContent = '복사됨';
+        setTimeout(function () { b.textContent = old; }, 1200);
+      });
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  document.getElementById('btn-copy').addEventListener('click', copy);
+  document.getElementById('btn-copy2').addEventListener('click', copy);
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    state = defaults();
+    save();
+    paint();
+  });
+
+  paint();
+})();
+</script>
+
+</body>
+</html>

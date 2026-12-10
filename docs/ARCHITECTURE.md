@@ -59,7 +59,7 @@ PGML_Editor/ (workspace, resolver = "2")
 │   ├── ast.rs               (Document, Block, BlockType, InlineSpan)
 │   ├── lexer/mod.rs         (Token, SpanAttr, ColorVal, Lexer)
 │   ├── parser/              (mod.rs: parse(); block.rs, inline.rs)
-│   ├── span.rs              (SpanData, CellData, escape_html, is_valid_html_color)
+│   ├── span.rs              (SpanData + FormatFlags, CellData, escape_html, is_valid_html_color)
 │   ├── error.rs             (ParseError, RenderError)
 │   ├── serialize/           (S7 — 정본 표기 생성기: mod.rs, document.rs, table.rs)
 │   ├── format.rs            (S7 — 라인 기반 보수적 정규화 + 포맷 전용 구조 비교)
@@ -154,6 +154,7 @@ i18n/catalog.rs (KEYS / SLINT_KEYS / RUST_ONLY_KEYS)
 - **Pre-computed wrapping (S5-6)**: 행 분할은 Rust(`wrap.rs`)가 문자 셀 폭으로 계산하고 Slint 는 행별 `HorizontalLayout` 배치만 한다 — 혼합 서식 스타일 손실 없이 오버플로를 제거한다
 - **Single export pipeline (S5-7)**: `export_document()` 가 파싱·렌더·실패 정책을 한 곳에서 담당하고, 핸들러 3종(PDF/HTML/Markdown)은 대화상자·토스트만 담당한다
 - **Nested rendering & editing (S6 · S6F)**: 깊이는 AST 필드 없이 구조에서 파생되어 `ProcessedLine.indent_level` → Slint `indent-level`(×16px)로만 표시된다(텍스트 무변형, ADR-004 G7). 인용 속 목록은 **목록 표식이 우선**하며(`is_blockquote` + list 플래그 공존), 래핑 예산은 `80 − 2×indent`(하한 20), 편집 규칙(Enter 승계·목록 탈출·Shift+Tab outdent)은 `indent_ops` 순수 함수로 고정된다 — ADR-S6 §2.2 / ADR-S6F §3.1~§3.4
+- **Single bitfield for inline formatting (ADR-003)**: 서식 5종(B/I/U/CL/HL)은 `FormatFlags(u8)` 하나로 표현된다. bool 필드 5개는 제거되었고(`F6=A`) 접근자 병행도 없다 — 두 표현 공존 금지. 비트 값은 영구 고정이며(`F1`), `!`(Not) 연산자는 제공하지 않는다(해제는 `remove()` 단일 경로). 색·각주는 비트가 아닌 별도 필드다. 전파 경로: `SpanData.flags.bits()` → Slint `SpanData.flags: int` → `(flags & FormatFlags.<name>) != 0` (표면 숫자 리터럴 마스킹 금지). 구 JSON 은 읽기 전용으로 수용한다(`F3=A`, `SpanDataWire`)
 - **Encapsulation**: Types stay in their modules; `pgml::renderer` is a re-export hub only
 - **i18n single table (S8)**: End-user facing labels live only in `assets/locales/{ko,en}.json`. The Slint surface receives one `Strings` struct; Rust-built toasts/dialogs use `tr`/`tr_fmt`. Hardcoded surface literals are a **test failure**, not a review comment
 - **Technical comments**: Internal docs use English

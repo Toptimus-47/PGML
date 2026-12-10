@@ -177,6 +177,13 @@
 
 텍스트 내부에 적용되는 서식입니다.
 
+> **표현 계층 변경 고지 (ADR-003, 2026-12-10) — 문법 불변**
+> 인라인 서식의 **내부 표현**이 bool 필드 5개에서 `FormatFlags` 단일 비트필드로 통합되었다.
+> **문법은 변하지 않는다** — 태그 이름(`[B]`/`[I]`/`[U]`/`[CL]`/`[HL]`/`[C=…]`), 다중 속성 공존,
+> 닫기 규칙(`[/B]` 부분 해제, `[/TC]` 전체 해제)은 본 절의 규정이 그대로 정본이다.
+> 파싱 결과 AST(`InlineSpan { attrs: Vec<SpanAttr> }`)도 불변이며, 바뀐 것은 렌더러/뷰모델
+> (`pgml::span::SpanData`)의 표현뿐이다. 근거: [`plans/adr003_formatflags_decision_record.md`](../plans/adr003_formatflags_decision_record.md).
+
 ### 2.1 굵게 (Bold)
 
 ```

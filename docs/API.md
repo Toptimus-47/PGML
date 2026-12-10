@@ -129,26 +129,69 @@ pub struct Document {
 
 인라인 텍스트 조각과 속성(`SpanAttr`) 벡터.
 
+### `FormatFlags` (`pgml::span`)
+
+서식 5종을 담는 **단일 비트필드**(ADR-003 확정, `F1=A F2=B`). `bitflags` crate 를 쓰지 않는 수제 newtype 이며 `u8` 하나로 직렬화된다.
+
+```rust
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct FormatFlags(u8);
+
+impl FormatFlags {
+    pub const EMPTY: Self;
+    pub const BOLD: Self;           // 0b0000_0001 (1)
+    pub const ITALIC: Self;         // 0b0000_0010 (2)
+    pub const UNDERLINE: Self;      // 0b0000_0100 (4)
+    pub const STRIKETHROUGH: Self;  // 0b0000_1000 (8)
+    pub const HIGHLIGHT: Self;      // 0b0001_0000 (16)
+    pub const OBLIQUE: Self;        // 0b0010_0000 (32) — 예약, 미사용
+
+    pub const fn from_bits_truncate(bits: u8) -> Self;
+    pub const fn bits(self) -> u8;
+    pub const fn contains(self, other: Self) -> bool;
+    pub const fn is_empty(self) -> bool;
+    pub fn insert(&mut self, other: Self);
+    pub fn remove(&mut self, other: Self);
+}
+```
+
+**계약 규칙**
+
+1. 비트 값은 **영구 고정**이다(ADR-003 `F1`). 변경은 ADR 개정 없이 불가하다.
+2. `!`(Not) 연산자는 **제공하지 않는다** — 미지정 비트까지 켜지므로 해제는 `remove()` 만 사용한다.
+3. `from_bits_truncate` 는 알려진 비트(0~5)만 보존한다. 모르는 상위 비트는 버린다(단일 저장소 전제, 문서화된 손실).
+4. `Default` = `EMPTY`(0). 색(`has_color`/`color`)과 각주(`footnote`)는 **비트가 아니며** 별도 필드로 유지된다.
+5. `pgml` 루트로 재공개(`pub use`)하지 않는다 — 소비처는 `pgml::span::FormatFlags` 경로를 쓴다.
+
 ### `SpanData` (`pgml::span`)
 
 렌더러가 UI로 넘기는 표시 단위(ADR-S5 D1=A). `text` 는 **원문 그대로**이며 렌더러 치환은 금지된다(ADR-004 G7).
 
 ```rust
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "SpanDataWire")]   // 구버전 bool 5필드 수용 (ADR-003 F3=A)
 pub struct SpanData {
     pub text: String,
-    pub bold: bool,
-    pub italic: bool,
-    pub underline: bool,
-    pub strikethrough: bool,
+    pub flags: FormatFlags,          // 서식 5종(B/I/U/CL/HL) 단일 비트필드
     pub has_color: bool,
     pub color: String,
-    #[serde(default)] pub highlight: bool,      // [HL] 강조 — has_color 와 독립
     #[serde(default)] pub footnote: Option<u32>, // 각주 참조 번호(1-based), 없으면 None
 }
 ```
 
-`highlight`/`footnote` 는 `serde(default)` 로 구버전 직렬화 데이터와 하위호환한다.
-Slint 측 `SpanData` 는 optional int 가 없어 `footnote: int` 의 **0 = 참조 없음** 센티널을 쓴다.
+**제거된 필드 (ADR-003 `F6=A`)**: `bold` · `italic` · `underline` · `strikethrough` · `highlight`.
+접근자 병행 없이 **전면 제거**했으며 두 표현의 공존은 금지된다(SSOT). 누락된 소비처는 컴파일 에러로 검출된다.
+
+**직렬화 형식 (ADR-003 `F3`)**
+
+| 방향 | 형식 |
+|---|---|
+| 쓰기(정본) | `{"text":"…","flags":3,"has_color":false,"color":"","footnote":null}` — 구 bool 키를 다시 쓰지 않는다 |
+| 읽기 | ① `flags` 가 있으면 그 값이 정본 ② 없으면 구 키 `bold/italic/underline/strikethrough/highlight` 를 OR 조립 ③ 둘 다 없으면 `EMPTY` |
+
+Slint 측 `SpanData` 는 optional int 가 없어 `footnote: int` 의 **0 = 참조 없음** 센티널을 쓰고,
+서식은 `flags: int` 로 전달되어 표면에서 `(flags & FormatFlags.italic) != 0` 으로 판정한다(ADR-003 `F4=A`).
 
 ### `WrappedRow` (`pgml_editor::wrap`)
 
