@@ -1183,7 +1183,7 @@ graph TB
 | — | `hotfix-perf-001` | 타이핑 디바운싱 → **Sprint 4 `S4-3`으로 승계**(별도 후보 아님) | P2 | [`sprint4_decision_record.md`](plans/sprint4_decision_record.md) | 승계 |
 | 1 | `pgml-pdf-004` (S3-5 잔여) | 내장 압축 CJK 폰트 폴백 + 라이선스 고지 — 구 `hotfix-pdf-layout-001`의 폰트 축(래핑·표 그리드는 이미 구현) | P2 | D11=A 분리 확정 | ✅ 완료(동일 카드 · 중복 행) |
 | 2 | `WS4` ([`plan_suggested.md`](plans/plan_suggested.md:592) §10 12~13) | 선택 서식 앵커 결선 — **✅ 구현 완료**(385 passed / 0 failed · build·clippy 경고 0) | P1 | §4.3 최종 순위 3위(S2·빈도 상·원본 변조) | 완료(육안 검증은 `S4-8` 승계) |
-| 3 | §10 #19 가상 행 높이 | [`estimated-y: idx * 32`](pgml_editor/ui/editor.slint:894) 추정 위치 → 실측 행 높이 교체 | P2 | §4.3 12위 | To-Do 📋 |
+| 3 | §10 #19 가상 행 높이 · #20 표시 전용 변환 | 픽셀 추정(`idx * 32`)·고정 더미 제거 → **행 인덱스 창** + 자리표시자 토큰 파생 · `parse_color_to_slint()` 표시 전용 계약 명시 — **✅ 구현 완료**(389 passed / 0 failed · build·clippy 경고 0) | P2 | §4.3 12위 | 완료(스크롤 육안 비교는 `S4-8` 승계) |
 | 4 | `pgml-refactor-5-3` | lexer 모듈 분리(`lexer/{table,code,list,inline}.rs`) — `mod.rs` re-export 허브화 | 상 | `phase5_tasks_2_to_5_plan` Task 5-3 | To-Do 📋 |
 | 5 | `pgml-formatflags-000~004` | Phase 6 FormatFlags(ADR-003) · `WS6-2`(Synthetic Oblique) 단일화 | 상 | `italic_typestate_adr` · ADR-004 G7 | To-Do 📋 |
 

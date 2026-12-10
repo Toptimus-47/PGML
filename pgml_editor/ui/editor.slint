@@ -864,21 +864,20 @@ component EditorCanvas inherits Rectangle {
     in-out property <int> restore-selection-start: -1;
     in-out property <int> restore-selection-end: -1;
 
-    // 가상화(Virtualization) 및 스로틀링(Throttling) 상태 추적
-    property <length> last-viewport-y: 0px;
-    property <bool> is-fast-scrolling: false;
-
-    Timer {
-        interval: 100ms;
-        running: true;
-        triggered => {
-            // 스크롤 이동량 계산 (절댓값)
-            let dy = Math.abs(flickable.viewport-y / 1px - root.last-viewport-y / 1px);
-            // 100ms당 200px 이상 움직이면 고속 스크롤 상태로 간주
-            root.is-fast-scrolling = dy > 200;
-            root.last-viewport-y = flickable.viewport-y;
-        }
-    }
+    // ─── 행 가상화 창 (WS6 #19) ───────────────────────────────────────────────
+    // Why 교체했나: 종전에는 `idx * 32` 픽셀 추정으로 가시성을 판정하고, 숨은 행을 고정
+    //   28/32px 더미로 대체했다. 실제 행 높이는 헤더(30/25/20px 폰트)·래핑 행 수·코드·표에
+    //   따라 크게 달라서 (a) 창 판정이 틀려 줄이 사라지고 (b) viewport-height 가 스크롤 중에
+    //   변해 스크롤이 튀었다. 이제 **행 인덱스 창**을 쓴다 — 경계를 행 높이 하한/상한에서
+    //   파생하므로 창은 항상 "보이는 행을 포함하는 상위집합"이 된다(줄 소실 불가).
+    property <int>    virtualize-min-lines: 2000; // 이하 문서는 실제 레이아웃만 사용(정확)
+    property <length> row-height-min: 28px;      // 본문 최소 행 높이
+    property <length> row-height-max: 240px;     // 헤더+래핑/표 상한 근사
+    property <int>    window-margin: 6;          // 경계 진동 방지 여유(행 수)
+    // content 좌표계의 뷰포트 상단(px) — 이 Flickable 은 아래로 스크롤하면 viewport-y 가 음수다.
+    property <float>  content-top: -flickable.viewport-y / 1px;
+    property <int>    window-first: Math.floor(root.content-top / (root.row-height-max / 1px)) - root.window-margin;
+    property <int>    window-last: Math.ceil((root.content-top + flickable.height / 1px) / (root.row-height-min / 1px)) + root.window-margin;
 
     background: Theme.glass-surface;
     border-radius: Theme.radius-xl; // 16px로 유기적 라운딩 상향
@@ -898,12 +897,13 @@ component EditorCanvas inherits Rectangle {
             alignment: start;
 
             for line[idx] in root.lines : Rectangle {
-                // 수동 Culling (Lazy Loading) 거리 계산
-                // 라인당 대략적인 높이(32px)로 추정 위치 계산
-                property <float> estimated-y: idx * 32;
-                // 뷰포트 여유분 상하 300px씩 부여
-                property <bool> is-visible: (estimated-y + 100 > -flickable.viewport-y / 1px - 300) 
-                                         && (estimated-y < -flickable.viewport-y / 1px + flickable.height / 1px + 300);
+                // Why 행 인덱스 창인가 (WS6 #19): 픽셀 누적 추정은 헤더·래핑·코드·표에서 실제
+                //   높이와 어긋나 줄 소실/스크롤 점프를 만든다. 인덱스 창은 행 높이 하한·상한에서
+                //   파생되어 보이는 행을 절대 숨기지 않는다(상위집합). 임계 이하 문서는 창을
+                //   열어 두어 실제 레이아웃만으로 배치한다(D-S8-5: GUI 하네스 없이도 결정적).
+                property <bool> is-visible:
+                    root.lines.length <= root.virtualize-min-lines
+                    || (idx >= root.window-first && idx <= root.window-last);
 
                 width: 100%;
                 height: (((line.is-table-content && root.table-edit-mode != 2) || line.is-code-content) && (idx + 1) != root.current-line)
@@ -1065,10 +1065,13 @@ component EditorCanvas inherits Rectangle {
                             layout2 := VerticalLayout {
                                 // Why: 중첩 코드 블록의 들여쓰기 (ADR-S6F §3.1-3).
                                 padding-left: line.indent-level * Theme.indent-step;
-                                if root.is-fast-scrolling || !is-visible : PGMLPlaceholder {
+                                // Why 고속 스크롤 자리표시자 축을 없앴나: 스크롤 중 코드 블록이
+                                //   다른 높이의 상자로 바뀌면 그 자체가 레이아웃 변화 = 스크롤
+                                //   점프다. 이제 가시성만으로 판정한다 (WS6 #19).
+                                if !is-visible : PGMLPlaceholder {
                                     text-content: root.strings.editor-code-block;
                                 }
-                                if !root.is-fast-scrolling && is-visible : PGMLCodeBlock {
+                                if is-visible : PGMLCodeBlock {
                                     content: line.code-content;
                                 }
                             }
@@ -1087,7 +1090,11 @@ component EditorCanvas inherits Rectangle {
                         if (idx + 1) != root.current-line && line.header-level == 0 && !line.is-special && !line.is-comment && !line.is-table-start && !line.is-code-start && !line.is-code-content && !line.is-hr : Rectangle {
                             height: layout3.preferred-height;
                             layout3 := VerticalLayout {
-                                if !is-visible : Rectangle { height: 28px; } // Dummy
+                                // Why "행 수 × 줄 높이"인가: 고정 28px 더미는 래핑 5행짜리 줄을
+                                //   28px 로 접어 viewport-height 를 스크롤 중에 바꾼다 (WS6 #19).
+                                if !is-visible : Rectangle {
+                                    height: max(1, line.wrapped-rows.length) * Theme.line-height-body;
+                                }
                                 if is-visible : PGMLWrappedRichLine {
                                     rows: line.wrapped-rows;
                                     header-level: line.header-level;
@@ -1100,7 +1107,11 @@ component EditorCanvas inherits Rectangle {
                         if (idx + 1) != root.current-line && line.header-level > 0 && !line.is-special : Rectangle {
                             height: layout4.preferred-height;
                             layout4 := VerticalLayout {
-                                if !is-visible : Rectangle { height: 32px; } // Dummy
+                                // Why 헤더는 레벨별 줄 높이 토큰을 쓴다: 30/25/20px 폰트는 28px 로
+                                //   접히지 않는다 — 고정 32px 더미가 스크롤 점프의 주 원인이었다.
+                                if !is-visible : Rectangle {
+                                    height: max(1, line.wrapped-rows.length) * (line.header-level == 1 ? Theme.line-height-h1 : line.header-level == 2 ? Theme.line-height-h2 : Theme.line-height-h3);
+                                }
                                 if is-visible : PGMLWrappedRichLine {
                                     rows: line.wrapped-rows;
                                     header-level: line.header-level;
@@ -1113,7 +1124,10 @@ component EditorCanvas inherits Rectangle {
                         if (idx + 1) != root.current-line && line.header-level == 0 && line.is-special && !line.is-table-start && (!line.is-table-content || root.table-edit-mode == 2) && !line.is-code-start && !line.is-code-content && !line.is-hr : Rectangle {
                             height: layout5.preferred-height;
                             layout5 := VerticalLayout {
-                                if !is-visible : Rectangle { height: 28px; }
+                                // 표식·인용도 래핑되므로 행 수 기반 높이를 쓴다 (WS6 #19).
+                                if !is-visible : Rectangle {
+                                    height: max(1, line.wrapped-rows.length) * Theme.line-height-body;
+                                }
                                 // Why: 분기 우선순위 = 목록 ≻ 인용. 인용 속 목록은 표식을 잃지 않는다 (ADR-S6F §3.1-1, F1).
                                 if is-visible && (line.is-unordered-list || line.is-ordered-list) : PGMLListLine {
                                     marker: line.is-unordered-list ? "•" : line.ordered-list-index + ".";
@@ -1145,7 +1159,10 @@ component EditorCanvas inherits Rectangle {
                         if (idx + 1) != root.current-line && line.header-level == 0 && line.is-comment : Rectangle {
                             height: layout6.preferred-height;
                             layout6 := VerticalLayout {
-                                if !is-visible : Rectangle { height: 28px; }
+                                // 주석 라인은 래핑된 단일 Text 로 렌더되므로 본문 줄 높이 기준을 쓴다.
+                                if !is-visible : Rectangle {
+                                    height: max(1, line.wrapped-rows.length) * Theme.line-height-body;
+                                }
                                 if is-visible : Text {
                                     text: line.clean-text;
                                     font-family: Theme.font-family-body;

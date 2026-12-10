@@ -153,6 +153,15 @@ fn span_to_slint(span: &pgml::span::SpanData) -> SpanData {
 }
 
 /// 색상 문자열을 Slint `Color`로 파싱한다.
+///
+/// # 표시 전용 계약 (WS6 #20)
+///
+/// 이 함수의 결과는 **화면 페인트에만** 쓰인다. 해석 실패 시 검정으로 폴백하는데, 그 폴백은
+/// 원본 문서에 절대 반영되지 않는다 — 저장·복사·직렬화는 [`LineData::raw_text`] 원문을 쓰기
+/// 때문이다. 여기서 문자열을 정규화(`to_lowercase`)하는 것도 비교용 사본일 뿐이며,
+/// `pgml::span::SpanData.color` 는 무변형으로 유지된다(ADR-004 G8 은 렉서 책임).
+///
+/// Why 명시하는가: 폴백이 "문서를 바꾼다"고 오해하면 표시 로직이 데이터 경로로 새어든다.
 fn parse_color_to_slint(c: &str) -> Color {
     let c = c.trim().to_lowercase();
     if c.starts_with("rgb(") && c.ends_with(')') {
@@ -208,6 +217,48 @@ pub fn recent_entries_to_model(entries: &[crate::recent::RecentEntry]) -> ModelR
         })
         .collect();
     Rc::new(VecModel::from(items)).into()
+}
+
+#[cfg(test)]
+mod display_only_color_tests {
+    use super::{parse_color_to_slint, span_to_slint};
+
+    /// 해석 불가한 색상은 검정으로 폴백하되 **패닉하지 않는다**(표시 계층은 실패해도 렌더 지속).
+    #[test]
+    fn invalid_color_falls_back_without_panic() {
+        let black = slint::Color::from_argb_u8(255, 0, 0, 0);
+        for bad in ["", "not-a-color", "#12", "rgb(1,2)", "rgb(a,b,c)"] {
+            assert_eq!(
+                parse_color_to_slint(bad),
+                black,
+                "`{bad}` 는 표시 폴백(검정)이어야 한다"
+            );
+        }
+    }
+
+    /// 색이 잘못돼도 **텍스트는 원문 그대로** 전달된다 — 표시 전용 변환이 데이터를 오염시키지 않는다.
+    #[test]
+    fn invalid_color_never_mutates_span_text() {
+        let span = pgml::span::SpanData {
+            text: "원문 그대로".to_string(),
+            bold: false,
+            italic: false,
+            underline: false,
+            strikethrough: false,
+            has_color: true,
+            // 범위 초과(300) → u8 파싱 실패 → 0 폴백 경로를 탄다.
+            color: "RGB(300,0,0)".to_string(),
+            highlight: false,
+            footnote: None,
+        };
+        let slint_span = span_to_slint(&span);
+        assert_eq!(
+            slint_span.text.as_str(),
+            "원문 그대로",
+            "색 변환이 텍스트를 변형하면 복사·저장이 오염된다"
+        );
+        assert!(slint_span.has_color, "색 속성 자체는 유지된다");
+    }
 }
 
 #[cfg(test)]

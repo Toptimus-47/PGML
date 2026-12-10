@@ -16,6 +16,7 @@ use slint::Model;
 use pgml_editor::editor_adapter::document_to_line_model;
 
 const EDITOR_SLINT: &str = include_str!("../ui/editor.slint");
+const THEME_SLINT: &str = include_str!("../ui/theme.slint");
 const HANDLERS_MOD: &str = include_str!("../src/handlers/mod.rs");
 /// 선택 서식(WS4)의 Rust 소비 지점 — 앵커를 읽는 코드가 사라지면 Slint 결선도 의미가 없다.
 const EDIT_HANDLERS: &str = include_str!("../src/handlers/edit.rs");
@@ -130,6 +131,105 @@ fn document_to_line_model_is_empty_for_empty_document() {
     // Why: 빈 문서는 0행이어야 한다 — 1행 센티널은 시작 경로(startup)가 만든다.
     let model = document_to_line_model(&[], &[]);
     assert_eq!(model.row_count(), 0);
+}
+
+/// 가상화 자리표시자(`if !is-visible : Rectangle { … }`)의 `height:` 표현식들.
+///
+/// Why: 자리표시자 높이가 고정 px 이면 숨은 행의 레이아웃 높이가 실제와 달라져
+/// `viewport-height` 가 스크롤 중에 변한다(스크롤 점프). 표현식 자체를 검사 대상으로 뽑는다.
+fn hidden_placeholder_height_expressions(source: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut pending = false;
+    for line in source.lines() {
+        let t = line.trim();
+        if t.starts_with("if !is-visible : Rectangle {") {
+            // 한 줄 완결형(`{ height: …; }`)은 같은 줄에서 뽑는다.
+            match t.split_once("height:") {
+                Some((_, rest)) => out.push(
+                    rest.trim()
+                        .trim_end_matches('}')
+                        .trim_end_matches(';')
+                        .trim()
+                        .to_string(),
+                ),
+                None => pending = true,
+            }
+            continue;
+        }
+        if let Some(rest) = pending.then(|| t.strip_prefix("height:")).flatten() {
+            out.push(rest.trim_end_matches(';').trim().to_string());
+            pending = false;
+        }
+    }
+    out
+}
+
+#[test]
+fn virtualization_uses_row_index_window_not_pixel_estimate() {
+    // Why: `idx * 32` 픽셀 추정은 헤더·래핑·코드·표에서 실제 높이와 어긋나 줄이 사라지고
+    //      스크롤이 튀는 원인이었다(WS6 #19). 추정 상수와 고속 스크롤 자리표시자 축이
+    //      되돌아오면 이 테스트가 실패한다.
+    assert!(
+        !EDITOR_SLINT.contains("estimated-y"),
+        "픽셀 누적 추정(estimated-y)이 남아 있다 — 행 인덱스 창을 써야 한다"
+    );
+    assert!(
+        !EDITOR_SLINT.contains("is-fast-scrolling"),
+        "고속 스크롤 자리표시자 축이 남아 있다 — 코드 블록 높이가 스크롤 중에 변한다"
+    );
+    assert!(
+        !EDITOR_SLINT.contains("// Dummy"),
+        "고정 px 더미가 남아 있다 — 숨은 행 높이가 실제와 달라진다"
+    );
+
+    // 창 경계는 하한/상한에서 파생되어야 한다(보이는 행을 숨기지 않는 상위집합 보장).
+    assert!(
+        EDITOR_SLINT
+            .contains("Math.floor(root.content-top / (root.row-height-max / 1px))"),
+        "창 시작 경계가 행 높이 상한에서 파생되지 않았다 — 첫 보이는 행을 숨길 수 있다"
+    );
+    assert!(
+        EDITOR_SLINT.contains(
+            "Math.ceil((root.content-top + flickable.height / 1px) / (root.row-height-min / 1px))"
+        ),
+        "창 끝 경계가 행 높이 하한에서 파생되지 않았다 — 마지막 보이는 행을 숨길 수 있다"
+    );
+    assert!(
+        EDITOR_SLINT.contains("virtualize-min-lines"),
+        "가상화 임계가 없다 — 소형 문서도 부정확한 창에 묶인다"
+    );
+}
+
+#[test]
+fn hidden_row_placeholder_heights_follow_wrapped_row_count() {
+    let exprs = hidden_placeholder_height_expressions(EDITOR_SLINT);
+    assert!(
+        !exprs.is_empty(),
+        "자리표시자 높이 표현식을 찾지 못했다 — 테스트 전제가 깨졌다(스캐너 수정 필요)"
+    );
+    for expr in &exprs {
+        assert!(
+            expr.contains("line.wrapped-rows.length"),
+            "자리표시자 높이가 행 수 기반이 아니다: `{expr}` — 래핑된 줄의 높이가 접힌다"
+        );
+        assert!(
+            !expr.starts_with(|c: char| c.is_ascii_digit()),
+            "자리표시자 높이가 하드코딩 px 이다: `{expr}` — 토큰을 참조해야 한다"
+        );
+    }
+
+    // 행 높이 토큰이 theme 에 있어야 자리표시자가 SSOT 를 참조한다.
+    for token in [
+        "line-height-body",
+        "line-height-h1",
+        "line-height-h2",
+        "line-height-h3",
+    ] {
+        assert!(
+            THEME_SLINT.contains(&format!("out property <length> {token}:")),
+            "행 높이 토큰 `{token}` 이 theme.slint 에 없다"
+        );
+    }
 }
 
 /// `in-out property <int> <name>` 선언 줄 수 — 공백 폭 변형을 흡수한다.

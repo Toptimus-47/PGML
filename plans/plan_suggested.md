@@ -636,6 +636,9 @@ WS6의 행 높이 교체가 선행되어야 X1·X6 검증이 의미를 가진다
 | 12 | 선택 서식 재현 테스트 | ✅ | `handlers::edit::tests` 3건 + 표면 계약 [`selection_anchor_is_wired_from_text_input_to_rust_handler`](../pgml_editor/tests/slint_smoke_test.rs:145) |
 | 13 | 선택 앵커 결선(U1) | ✅ (코드) | U1 해소 실측: Slint 1.17.1 `TextInput.anchor_position_byte_offset`(`i-slint-core-1.17.1/items/text.rs:750`). `EditorCanvas.active-selection-anchor` 신설 + `TextInput` 결선 + `MainWindow` `<=>` 전파 + 라인 전환 리셋 |
 
-**미검증(완료 선언 아님):** 실제 창에서 드래그 선택 후 `[B]`/`[I]` 를 적용했을 때 **선택 구간만** 감싸지는지의 육안 확인은 하지 않았다 — `S4-8` 수동 검증으로 승계한다(`F4`, `D-S8-5` GUI 하네스 미도입).
+| 19 | 가상 행 높이 교체 | ✅ (코드) | 픽셀 추정(`idx * 32`)·고정 28/32px 더미 제거 → 행 인덱스 창(`window-first/last` = 행 높이 상한/하한 파생, 상위집합 보장) + `virtualize-min-lines`(2000) 이하 무가상화. 자리표시자 높이는 `Theme.line-height-*` 토큰 × 래핑 행 수. 표면 계약 테스트 2건 신설([`slint_smoke_test.rs`](../pgml_editor/tests/slint_smoke_test.rs)) |
+| 20 | 표시 전용 변환 명시 | ✅ | [`parse_color_to_slint()`](../pgml_editor/src/editor_adapter.rs:156) 폴백이 표시 전용임을 명시 + 복사 오염 경로 없음 확인(원문은 `raw-text`). `to_unicode_italic()` 은 `S4-2`/`WS6-2` 에서 이미 제거 |
 
-**잔여(이번 미착수):** 14~18번은 Sprint 6/6F/7 이 선행 흡수(`code_raw_line_count` 재귀화 · XDG 설정 경로 · 원자적 쓰기), 19~26번(가상 행 높이·Golden Image)과 `S6F-B`·`pgml-refactor-5-3`(lexer 모듈 분리)·Phase 6 FormatFlags 는 백로그로 유지한다.
+**미검증(완료 선언 아님):** ① 실제 창에서 드래그 선택 후 `[B]`/`[I]` 를 적용했을 때 **선택 구간만** 감싸지는지 ② 스크롤 점프가 실제로 사라졌는지 ③ 가상화 임계 초과 문서의 체감 성능 — 모두 육안/측정 대상이므로 `S4-8` 수동 검증으로 승계한다(`F4`, `D-S8-5` GUI 하네스 미도입).
+
+**잔여(이번 미착수):** 14~18번은 Sprint 6/6F/7 이 선행 흡수(`code_raw_line_count` 재귀화 · XDG 설정 경로 · 원자적 쓰기). 21~26번(UX1~UX5·Golden Image)과 `S6F-B`·`pgml-refactor-5-3`(lexer 모듈 분리)·Phase 6 FormatFlags 는 백로그로 유지한다.

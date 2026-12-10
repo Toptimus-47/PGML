@@ -156,6 +156,20 @@
 
 ---
 
+## WS6 — 표시 정밀도 (`plan_suggested` §10 19~20)
+
+> **출처:** [`plans/plan_suggested.md`](plan_suggested.md:592) §10 체크리스트 19·20번.
+> **게이트(실행 출력):** `cargo build --workspace` 성공 · `cargo test --workspace` **389 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` 경고 0. (착수 전 385 → **+4**: 표면 계약 2 + 표시 전용 색 변환 2)
+
+| ID | 항목 | 상태 | 완료 기록 |
+|:--:|---|:--:|---|
+| `WS6-19` | 가상 행 높이 교체 — 픽셀 추정 제거, 행 인덱스 창 도입 | `[Done]` | 종전 `estimated-y: idx * 32` + 고정 28/32px 더미는 (a) 헤더(30/25/20px)·래핑(행 수)·코드·표에서 실제 높이와 어긋나 줄이 사라지고 (b) `viewport-height` 가 스크롤 중에 변해 스크롤이 튀었다. 교체: `virtualize-min-lines`(2000) 이하 문서는 **가상화 없이 실제 레이아웃만** 사용(정확), 초과 시 **행 인덱스 창**(`window-first = floor(content-top / row-height-max)`, `window-last = ceil((content-top + height) / row-height-min)`, 여유 6행)을 쓴다 — 경계를 행 높이 상한/하한에서 파생하므로 창은 항상 보이는 행을 포함하는 **상위집합**(줄 소실 불가). 고속 스크롤 자리표시자 축 제거(코드 블록 높이가 스크롤 중에 변하지 않는다). 자리표시자 높이는 `line.wrapped-rows.length × Theme.line-height-{body,h1,h2,h3}` 토큰 파생. 신규 테스트 2건: `virtualization_uses_row_index_window_not_pixel_estimate`, `hidden_row_placeholder_heights_follow_wrapped_row_count` |
+| `WS6-20` | 표시 전용 변환 명시 | `[Done]` | `parse_color_to_slint()` 폴백이 **표시 전용**임을 문서화하고 복사 오염 경로가 없음을 확인(편집·복사는 `raw-text` 원문 사용, 색 변환은 Slint `Color` 변환에만 관여). `to_unicode_italic()` 은 Sprint 4 `S4-2`/`WS6-2` 에서 이미 제거됨 |
+
+**미검증(완료 선언 아님):** 실제 창에서 스크롤 점프 소거·가상화 임계 초과 문서의 체감 성능은 육안/측정 대상이다 — `S4-8` 수동 검증 승계(`F4`, `D-S8-5` GUI 하네스 미도입). 성능 기준선(1천/1만/10만 줄)도 미측정이다.
+
+---
+
 ## 원장 운영 규칙
 
 1. **추가만 한다.** 완료·기각된 행도 삭제하지 않는다(기각은 `[Blocked]` + 사유 1줄).
