@@ -28,6 +28,8 @@ pub mod pdf_renderer;
 pub mod editor_adapter;
 pub mod wrap;
 pub mod indent_ops;
+// WS7-22 (UX3): 블록 서식(제목·목록·인용·코드) 순수 변환 — GUI 없이 회귀 고정.
+pub mod block_ops;
 pub mod handlers;
 pub mod config;
 pub mod paths;

@@ -54,7 +54,7 @@ pub const RUST_ONLY_KEYS: [&str; 31] = [
 ];
 
 /// Slint `Strings` 필드와 1:1 인 키 — 순서가 `build()` 매핑 순서와 같다.
-pub const SLINT_KEYS: [&str; 66] = [
+pub const SLINT_KEYS: [&str; 70] = [
     // 기존 표면 라벨 (S8-3)
     "sidebar.workspace",
     "sidebar.explorer",
@@ -87,6 +87,11 @@ pub const SLINT_KEYS: [&str; 66] = [
     "toolbar.strike",
     "toolbar.highlight",
     "toolbar.color",
+    // WS7-22 (UX3) — 블록 서식 진입점
+    "toolbar.heading",
+    "toolbar.list",
+    "toolbar.quote",
+    "toolbar.code",
     "search.find_next",
     "search.replace",
     "search.replace_all",
@@ -129,8 +134,8 @@ pub const SLINT_KEYS: [&str; 66] = [
 ];
 
 /// 카탈로그 키 전량 — JSON·`KEYS` 가 1:1 로 유지된다.
-pub const KEYS: [&str; 97] = [
-    // ── Slint 표면 (66) ──
+pub const KEYS: [&str; 101] = [
+    // ── Slint 표면 (70) ──
     "sidebar.workspace",
     "sidebar.explorer",
     "sidebar.recent",
@@ -160,6 +165,10 @@ pub const KEYS: [&str; 97] = [
     "toolbar.strike",
     "toolbar.highlight",
     "toolbar.color",
+    "toolbar.heading",
+    "toolbar.list",
+    "toolbar.quote",
+    "toolbar.code",
     "search.find_next",
     "search.replace",
     "search.replace_all",
@@ -267,6 +276,10 @@ pub fn build(cat: &Catalog) -> crate::Strings {
         toolbar_strike: get("toolbar.strike"),
         toolbar_highlight: get("toolbar.highlight"),
         toolbar_color: get("toolbar.color"),
+        toolbar_heading: get("toolbar.heading"),
+        toolbar_list: get("toolbar.list"),
+        toolbar_quote: get("toolbar.quote"),
+        toolbar_code: get("toolbar.code"),
         search_find_next: get("search.find_next"),
         search_replace: get("search.replace"),
         search_replace_all: get("search.replace_all"),
@@ -405,6 +418,10 @@ mod tests {
             strings.toolbar_strike.to_string(),
             strings.toolbar_highlight.to_string(),
             strings.toolbar_color.to_string(),
+            strings.toolbar_heading.to_string(),
+            strings.toolbar_list.to_string(),
+            strings.toolbar_quote.to_string(),
+            strings.toolbar_code.to_string(),
             strings.search_find_next.to_string(),
             strings.search_replace.to_string(),
             strings.search_replace_all.to_string(),

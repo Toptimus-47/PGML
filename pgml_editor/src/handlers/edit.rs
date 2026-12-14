@@ -213,6 +213,92 @@ impl EditorHandlers {
         self.refresh_model();
     }
 
+    /// 라인 단위 변환 공통 경로 — 선행 태그/표식 토글(블록 서식) 전용 (WS7-22).
+    ///
+    /// Why 단일 경로인가: 제목·목록·인용은 **한 줄만** 바뀌므로 편집·이력·캐럿 복원 계약이
+    ///      완전히 같다. 각각 구현하면 IME 라이브 버퍼 우선 규칙이 한 곳만 어긋난다.
+    fn apply_line_transform<F>(&self, transform: F)
+    where
+        F: Fn(&str) -> Option<String>,
+    {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let idx = (ui.get_current_line() - 1).max(0) as usize;
+
+        // Why 라이브 버퍼 우선인가: 조합 중인 IME 문자열은 UI 버퍼에만 존재한다(V1-5).
+        let live = (ui.get_active_line_idx() == idx as i32)
+            .then(|| ui.get_active_line_text().to_string());
+        let source = match live {
+            Some(t) => t,
+            None => match self.raw_lines.borrow().get(idx) {
+                Some(t) => t.clone(),
+                None => return,
+            },
+        };
+
+        let Some(new_text) = transform(&source) else { return };
+        {
+            let mut lines = self.raw_lines.borrow_mut();
+            if idx >= lines.len() {
+                return;
+            }
+            lines[idx] = new_text.clone();
+        }
+        *self.is_dirty.borrow_mut() = true;
+        self.push_history(Some(idx));
+        self.request_refresh();
+
+        // 캐럿은 기존 위치를 보존하되 새 길이로 클램프한다(접두 삽입으로 오프셋이 밀린다).
+        let caret = (ui.get_active_cursor_position().max(0) as usize).min(new_text.len());
+        ui.set_active_line_idx(idx as i32);
+        ui.set_restore_cursor_idx(idx as i32);
+        ui.set_restore_cursor_pos(caret as i32);
+        ui.set_active_line_text(new_text.into());
+        self.sync_document();
+        self.refresh_model();
+    }
+
+    /// 제목 토글 — `[H1] → [H2] → [H3] → 해제` (WS7-22 / UX3).
+    pub(crate) fn handle_toggle_heading(&self) {
+        self.apply_line_transform(crate::block_ops::cycle_heading);
+    }
+
+    /// 목록 표식 토글 (WS7-22 / UX3).
+    pub(crate) fn handle_toggle_list(&self) {
+        self.apply_line_transform(crate::block_ops::toggle_list_marker);
+    }
+
+    /// 인용 표식 토글 (WS7-22 / UX3).
+    pub(crate) fn handle_toggle_quote(&self) {
+        self.apply_line_transform(crate::block_ops::toggle_quote_marker);
+    }
+
+    /// 코드 블록 토글 — **줄 수가 변한다**: `[CD]`/`[/CD]` 를 각각 한 줄로 삽입/제거하고,
+    /// 이력은 문서 전체 1스텝으로 남긴다(format 명령과 같은 규약).
+    pub(crate) fn handle_toggle_code_block(&self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let idx = (ui.get_current_line() - 1).max(0) as usize;
+        let snapshot = self.raw_lines.borrow().clone();
+        let Some(edit) = crate::block_ops::toggle_code_block(&snapshot, idx) else {
+            return;
+        };
+        let caret_line = edit.caret_line;
+        {
+            let mut lines = self.raw_lines.borrow_mut();
+            *lines = edit.lines;
+        }
+        *self.is_dirty.borrow_mut() = true;
+        self.push_history(None);
+        self.request_refresh();
+
+        let full = self.raw_lines.borrow().join("\n");
+        ui.set_document_text(full.into());
+        ui.set_active_line_idx(caret_line as i32);
+        ui.set_restore_cursor_idx(caret_line as i32);
+        ui.set_restore_cursor_pos(0);
+        self.sync_document();
+        self.refresh_model();
+    }
+
     pub(crate) fn handle_split_line(&self, idx: i32, cursor_offset: i32) {
         use crate::indent_ops::{split_line, SplitResult};
 

@@ -670,6 +670,24 @@ impl EditorHandlers {
             let this = this.clone();
             move || this.apply_tag("[C=red]", "[/C]")
         });
+        // Why (WS7-22): 제목·목록·인용·코드는 **블록** 태그다 — G1(라인 시작 전용) 때문에
+        //      인라인 토글로는 표현할 수 없다. 순수 변환(`block_ops`)으로 분리해 배선한다.
+        ui.on_heading_requested({
+            let this = this.clone();
+            move || this.handle_toggle_heading()
+        });
+        ui.on_list_requested({
+            let this = this.clone();
+            move || this.handle_toggle_list()
+        });
+        ui.on_quote_requested({
+            let this = this.clone();
+            move || this.handle_toggle_quote()
+        });
+        ui.on_code_block_requested({
+            let this = this.clone();
+            move || this.handle_toggle_code_block()
+        });
         // (제거) 링크 삽입 콜백 — PGML 명세에 링크 문법이 없어 미지원으로 확정 (Sprint 1 T7)
 
         // 테이블 편집

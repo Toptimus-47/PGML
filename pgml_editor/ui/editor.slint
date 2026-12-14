@@ -362,6 +362,11 @@ component TopBar inherits Rectangle {
     callback strike-clicked;
     callback highlight-clicked;
     callback color-clicked;
+    // WS7-22 (UX3) — 블록 서식 진입점
+    callback heading-clicked;
+    callback list-clicked;
+    callback quote-clicked;
+    callback code-block-clicked;
     callback array-clicked;
 
     height: Theme.toolbar-height;
@@ -438,6 +443,11 @@ component TopBar inherits Rectangle {
                 IconButton { icon: "~~"; tooltip-text: root.strings.toolbar-strike; clicked => { root.strike-clicked(); } }
                 IconButton { icon: "▮"; tooltip-text: root.strings.toolbar-highlight; clicked => { root.highlight-clicked(); } }
                 IconButton { icon: "Ａ"; tooltip-text: root.strings.toolbar-color; clicked => { root.color-clicked(); } }
+                // WS7-22 (UX3) — 블록 진입점: 제목은 H1→H2→H3 순환, 나머지는 표식 토글.
+                IconButton { icon: "H"; tooltip-text: root.strings.toolbar-heading; clicked => { root.heading-clicked(); } }
+                IconButton { icon: "≡"; tooltip-text: root.strings.toolbar-list; clicked => { root.list-clicked(); } }
+                IconButton { icon: "❝"; tooltip-text: root.strings.toolbar-quote; clicked => { root.quote-clicked(); } }
+                IconButton { icon: "{}"; tooltip-text: root.strings.toolbar-code; clicked => { root.code-block-clicked(); } }
                 // 링크(Link) 버튼 제거 — PGML 명세에 링크 문법 없음 (Sprint 1 T7)
                 IconButton { icon: "[]"; tooltip-text: root.strings.toolbar-array; clicked => { root.array-clicked(); } }
 
@@ -1410,6 +1420,10 @@ export component MainWindow inherits Window {
         toolbar-strike: "취소선",
         toolbar-highlight: "강조",
         toolbar-color: "색상(빨강)",
+        toolbar-heading: "제목(순환)",
+        toolbar-list: "목록",
+        toolbar-quote: "인용",
+        toolbar-code: "코드 블록",
         search-find-next: "다음 찾기",
         search-replace: "바꾸기",
         search-replace-all: "모두 바꾸기",
@@ -1472,6 +1486,11 @@ export component MainWindow inherits Window {
     callback strike-requested;
     callback highlight-requested;
     callback color-requested;
+    // WS7-22 (UX3) — 블록 서식
+    callback heading-requested;
+    callback list-requested;
+    callback quote-requested;
+    callback code-block-requested;
     callback array-requested;
 
     callback new-clicked();
@@ -1544,6 +1563,10 @@ export component MainWindow inherits Window {
                 strike-clicked => { root.strike-requested(); }
                 highlight-clicked => { root.highlight-requested(); }
                 color-clicked => { root.color-requested(); }
+                heading-clicked => { root.heading-requested(); }
+                list-clicked => { root.list-requested(); }
+                quote-clicked => { root.quote-requested(); }
+                code-block-clicked => { root.code-block-requested(); }
                 array-clicked => { root.array-requested(); }
             }
 
