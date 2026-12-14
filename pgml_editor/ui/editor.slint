@@ -288,10 +288,12 @@ component SearchBar inherits Rectangle {
             height: 28px;
             background: Theme.surface;
             border-radius: Theme.radius-sm;
-            border-width: 1px;
-            border-color: Theme.outline-variant;
+            // 포커스 링 (WS7 UX5 / X7) — 검색·치환 입력은 기본 1px 외곽선을 공유하므로
+            // 포커스 시에만 2px 실선 링으로 **두께를 올려** 키보드 포커스를 구분한다.
+            border-width: find-input.has-focus ? Theme.focus-ring-width : 1px;
+            border-color: find-input.has-focus ? Theme.focus-ring-color : Theme.outline-variant;
 
-            TextInput {
+            find-input := TextInput {
                 x: 6px;
                 width: parent.width - 12px;
                 height: parent.height;
@@ -315,10 +317,11 @@ component SearchBar inherits Rectangle {
             height: 28px;
             background: Theme.surface;
             border-radius: Theme.radius-sm;
-            border-width: 1px;
-            border-color: Theme.outline-variant;
+            // 포커스 링 (WS7 UX5 / X7) — 치환 입력도 동일 규칙(1px → 포커스 2px 링).
+            border-width: replace-input.has-focus ? Theme.focus-ring-width : 1px;
+            border-color: replace-input.has-focus ? Theme.focus-ring-color : Theme.outline-variant;
 
-            TextInput {
+            replace-input := TextInput {
                 x: 6px;
                 width: parent.width - 12px;
                 height: parent.height;

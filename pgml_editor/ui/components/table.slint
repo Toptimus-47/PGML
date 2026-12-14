@@ -101,6 +101,11 @@ export component PGMLTable inherits Rectangle {
             spacing: Theme.space-sm;
             if (title != "") : Rectangle {
                 horizontal-stretch: 1;
+                // 포커스 링 (WS7 UX5) — 제목 입력이 활성일 때만 그린다. wrapper 가 이미
+                // 존재하므로 레이아웃 변경 없이 테두리만 켠다(높이·폭 불변).
+                border-width: title-input.has-focus ? Theme.focus-ring-width : 0px;
+                border-color: Theme.focus-ring-color;
+                border-radius: 2px;
                 property <bool> is-title-focused: root.is-active && root.focused-row == -1;
                 changed is-title-focused => {
                     if (self.is-title-focused) { title-input.focus(); }
@@ -268,6 +273,12 @@ export component PGMLTable inherits Rectangle {
                             visible: self.is-cell-focused;
                             width: 100%;
                             height: 100%;
+                            // 포커스 링 (WS7 UX5 / X7) — 셀 입력 wrapper 안쪽에 2px 링을 그린다.
+                            // Why 안쪽인가: 폭/높이가 100% 로 고정돼 있어 border 를 켜도
+                            //      셀 그리드 좌표가 밀리지 않는다(외곽 여백 추가 없음).
+                            border-width: cell-input.has-focus ? Theme.focus-ring-width : 0px;
+                            border-color: Theme.focus-ring-color;
+                            border-radius: 2px;
 
                             property <bool> is-cell-focused: root.is-active && root.focused-row == row_idx && root.focused-col == col_idx;
 
