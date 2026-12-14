@@ -251,6 +251,32 @@ impl EditorHandlers {
         if let Some(handle) = self.ui.upgrade() {
             handle.set_total_lines(raw_lines.len() as i32);
         }
+        // Why 버퍼 동기화를 여기서 하지 않는가: 이 함수는 **타이핑 디바운스** 경로에서도 불린다.
+        //      한글 IME 조합 중에는 조합 문자열이 UI 버퍼에만 있어 raw_lines 와 잠시 다르므로,
+        //      디바운스 갱신이 버퍼를 덮으면 조합이 깨진다. 명시적 프로그램 편집 경로만
+        //      [`Self::sync_active_line_buffer()`] 를 직접 호출한다.
+    }
+
+    /// 포커스된 라인 편집 버퍼(`active-line-text`)를 현재 원문과 일치시킨다.
+    ///
+    /// Why 별도 함수인가: `refresh_model()` 은 디바운스(타이핑) 경로에서도 호출된다. 그 경로에서
+    ///      버퍼를 덮으면 한글 조합이 중단된다. **프로그램이 원문을 바꾼 경로**(태그 적용·Undo·
+    ///      포맷·치환·분할/병합·들여쓰기)에서만 호출해 화면을 즉시 동기화한다 (수동 검증 G1).
+    pub(crate) fn sync_active_line_buffer(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let cur = (ui.get_current_line() - 1).max(0) as usize;
+        // Why 인덱스 대조인가: 표/코드 등 포커스 대상이 편집 버퍼가 아닌 라인도 있다.
+        if ui.get_active_line_idx() != cur as i32 {
+            return;
+        }
+        let Some(line) = self.raw_lines.borrow().get(cur).cloned() else {
+            return;
+        };
+        if ui.get_active_line_text() != line {
+            ui.set_active_line_text(line.into());
+        }
     }
 
     /// 파싱 오류를 토스트로 표시한다. 동일 메시지 반복은 억제한다.
@@ -320,6 +346,10 @@ impl EditorHandlers {
         self.push_history(None);
         self.bump_version();
         self.sync_document();
+        // Why 동기 갱신: 치환은 활성 라인 원문도 바꾼다 — 편집 버퍼(active-line-text)를
+        //      디바운스 없이 맞춰야 화면에서 치환 결과가 즉시 보인다 (G1).
+        self.refresh_model();
+        self.sync_active_line_buffer();
         true
     }
 
@@ -333,6 +363,9 @@ impl EditorHandlers {
         self.push_history(None);
         self.bump_version();
         self.sync_document();
+        // Why 동기 갱신: 활성 라인 포함 모든 라인의 치환 결과를 즉시 반영한다 (G1).
+        self.refresh_model();
+        self.sync_active_line_buffer();
         count
     }
 
@@ -461,6 +494,7 @@ impl EditorHandlers {
         }
         // Why: 복원 직후 화면은 즉시 반영되어야 한다 → 디바운스 대신 동기 경로 사용 (SDD §2.2).
         self.refresh_model();
+        self.sync_active_line_buffer();
         // Why: Undo/Redo 는 디바운스를 우회하므로 편집 기록과 스냅샷 예약을 여기서 직접 남긴다 (S7-4c).
         self.note_edit();
         self.arm_autosave();
@@ -484,18 +518,19 @@ impl EditorHandlers {
         }
 
         let full_text = raw_lines.join("\n");
-        let doc = match parse_pgml(&full_text) {
+        let rendered = match parse_pgml(&full_text) {
             Ok(doc) => {
                 self.clear_parse_error();
-                doc
+                Rc::new(UIRenderer.render_with_raw_lines(&doc, raw_lines))
             }
             Err(e) => {
                 // Why: 무음 폴백 대신 사용자에게 한글 오류를 노출 (Sprint 1 T8)
                 self.notify_parse_error(&e.to_string());
-                pgml::ast::Document::new("".to_string())
+                // Why 원문 폴백인가: 빈 문서를 렌더하면 span 이 모두 사라져 **모든 라인의 표시가
+                //      소실**된다(수동 검증 G2). 편집 중 일시 문법 오류에도 화면·편집 경로는 유지한다.
+                Rc::new(UIRenderer.render_raw_fallback(raw_lines))
             }
         };
-        let rendered = Rc::new(UIRenderer.render_with_raw_lines(&doc, raw_lines));
         *self.render_cache.borrow_mut() = Some(RenderCache {
             version,
             rendered: rendered.clone(),
@@ -606,17 +641,19 @@ impl EditorHandlers {
         });
 
         // 툴바 스타일 버튼
+        // Why 속성별 닫기 태그인가: `[/TC]` 는 **모든** 서식을 한꺼번에 해제해 부분 해제·중첩이
+        //      불가능했다(V1-4). `[/B]`/`[/I]`/`[/UL]` 는 렉서의 개별 닫기 경로와 1:1 이다.
         ui.on_bold_requested({
             let this = this.clone();
-            move || this.apply_tag("[B]", "[/TC]")
+            move || this.apply_tag("[B]", "[/B]")
         });
         ui.on_italic_requested({
             let this = this.clone();
-            move || this.apply_tag("[I]", "[/TC]")
+            move || this.apply_tag("[I]", "[/I]")
         });
         ui.on_underline_requested({
             let this = this.clone();
-            move || this.apply_tag("[U]", "[/TC]")
+            move || this.apply_tag("[U]", "[/UL]")
         });
         // (제거) 링크 삽입 콜백 — PGML 명세에 링크 문법이 없어 미지원으로 확정 (Sprint 1 T7)
 

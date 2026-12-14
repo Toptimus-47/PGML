@@ -192,6 +192,74 @@ impl EditorHandlers {
         }
     }
 
+    /// 포커스된 표 셀에 인라인 서식을 **토글** 적용한다 (G1 / V2-5).
+    ///
+    /// Why 표 구조 라인에 태그를 넣지 않는가: `[TL(표)]` 앞뒤를 `[B]…[/B]` 로 감싸면 렉서가
+    ///      표 여는 태그를 라인 선두로 보지 못해 표가 사라지고, 남은 `[/TL]` 이 짝 없는 닫기
+    ///      태그가 되어 **문서 전체가 파싱 오류**로 소실된다(수동 검증 V2-5의 재현 경로).
+    ///      셀 내용만 바꾸면 구조는 그대로여서 파싱이 깨지지 않는다.
+    ///
+    /// Why refresh_model 을 부르지 않는가: 표 편집 중 모델을 다시 만들면 셀 표시가 원문 태그를
+    ///      잃어(clean text) 이어지는 타이핑이 태그를 지워 버린다 — 셀 편집 경로의 기존 계약과 같다.
+    pub(crate) fn apply_tag_to_table_cell(&self, line_idx: usize, open_tag: &str, close_tag: &str) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let row = ui.get_active_table_row();
+        let col = ui.get_active_table_col();
+        if row < 0 || col < 0 {
+            return;
+        }
+        let (row, col) = (row as usize, col as usize);
+
+        let result = {
+            let mut lines = self.raw_lines.borrow_mut();
+            match TableEditViewModel::from_raw_lines(&lines, line_idx) {
+                Some(mut model) => {
+                    let Some(cell) = model.rows.get(row).and_then(|r| r.get(col)).cloned() else {
+                        return;
+                    };
+                    let new_cell =
+                        crate::handlers::edit::toggle_cell_format(&cell, open_tag, close_tag);
+                    model.edit_cell(row, col, new_cell.clone());
+                    Some((model.apply_to_raw_lines(&mut lines), new_cell))
+                }
+                None => None,
+            }
+        };
+        let Some((apply_result, new_cell)) = result else {
+            return;
+        };
+        // Why 원본 보존: 직렬화 실패 시 raw_lines 는 이미 무변경이다 (D5).
+        if let Err(e) = apply_result {
+            self.toast(e);
+            return;
+        }
+
+        *self.is_dirty.borrow_mut() = true;
+        self.bump_version();
+        self.push_history(None); // 셀 서식도 이력 1스텝
+
+        if let Some(ui) = self.ui.upgrade() {
+            let full = self.raw_lines.borrow().join("\n");
+            ui.set_document_text(full.into());
+
+            // 포커스된 셀 TextInput 이 즉시 새 텍스트(태그 포함)를 보도록 모델 셀을 직접 갱신한다.
+            use slint::Model;
+            let line_data = self.lines_model.row_data(line_idx).unwrap_or_default();
+            if line_data.table_rows.row_count() > row {
+                let table_row = line_data.table_rows.row_data(row).unwrap_or_default();
+                if table_row.cells.row_count() > col {
+                    let mut cell = table_row.cells.row_data(col).unwrap_or_default();
+                    cell.text = new_cell.into();
+                    table_row.cells.set_row_data(col, cell);
+                }
+                line_data.table_rows.set_row_data(row, table_row);
+            }
+            self.lines_model.set_row_data(line_idx, line_data);
+        }
+    }
+
     pub(crate) fn handle_table_delete(&self, line_idx: i32) {
         let line_idx = line_idx as usize;
         let mut lines = self.raw_lines.borrow_mut();

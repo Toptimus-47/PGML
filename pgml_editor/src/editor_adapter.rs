@@ -137,12 +137,20 @@ fn span_to_slint(span: &pgml::span::SpanData) -> SpanData {
     } else {
         Color::default()
     };
+    let mut flags = span.flags;
+    // Why OBLIQUE 비트를 세우는가: 내장/시스템 한글 폰트에는 이탤릭 자형이 없어 `font-italic`
+    //      만으로는 한글이 기울지 않는다(수동 검증 V2-1). 비라틴 이탤릭만 표시 계층에
+    //      "합성 경사"로 위임한다 — 라틴은 실제 이탤릭 페이스가 있어 이중 기울임을 피한다.
+    //      데이터 계층은 무변형이다(ADR-004 G7: 표시 문제는 표시 계층에서 해결).
+    if span.flags.contains(pgml::span::FormatFlags::ITALIC) && !span.text.is_ascii() {
+        flags.insert(pgml::span::FormatFlags::OBLIQUE);
+    }
     SpanData {
         // Why: 원문 무변형 — 이탤릭은 Slint font-italic 에 위임한다 (S4-2 / ADR-004 G7).
         text: span.text.clone().into(),
         // Why 비트 정수 전달인가: 표면이 `flags & FormatFlags.*` 마스킹으로 단일 표현을
         //      유지한다 — bool 5필드 이중 표현 금지 (ADR-003 F4=A).
-        flags: span.flags.bits() as i32,
+        flags: flags.bits() as i32,
         has_color: span.has_color,
         color: slint_color,
         // Why: Slint SpanData 에는 optional int 가 없다 → 0 = 각주 참조 없음 (ADR-S5 §2.1).

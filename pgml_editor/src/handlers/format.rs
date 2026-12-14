@@ -64,6 +64,10 @@ impl EditorHandlers {
                 *self.is_dirty.borrow_mut() = true;
                 self.push_history(None); // 포맷 = 문서 전체 1스텝 (라인 병합 금지)
                 self.sync_document();
+                // Why 즉시 갱신인가: 포맷은 활성 라인 원문도 바꾼다 — 디바운스(150ms) 사이에
+                //      편집 버퍼(active-line-text)가 옛 텍스트를 유지하면 사용자는 미적용으로 본다.
+                self.refresh_model();
+                self.sync_active_line_buffer();
                 // i18n:S8 — 포맷 결과 토스트는 카탈로그가 소유한다 (S8-4)
                 ui.set_toast_message(self.tr("toast.format_done").into());
                 ui.set_show_toast(true);

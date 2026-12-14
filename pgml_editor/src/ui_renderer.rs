@@ -103,13 +103,58 @@ impl UIRenderer {
                 bi += 1;
             } else {
                 // 블록에 속하지 않는 라인 (빈 줄, 주석 등)
-                lines.push(empty_processed_line(&raw_lines[line_no]));
+                lines.push(unmapped_line(&raw_lines[line_no]));
                 line_no += 1;
             }
         }
 
         lines
     }
+
+    /// 파싱 실패 시 사용하는 **원문 보존 폴백** — 모든 라인을 평문 span 으로 유지한다.
+    ///
+    /// # 왜 필요한가
+    ///
+    /// 종전 실패 경로는 빈 `Document` 를 렌더했다. 그러면 `render_with_raw_lines()` 가 모든
+    /// 라인을 빈 `ProcessedLine` 으로 만들고, Slint 는 span 이 없는 라인을 아무것도 그리지 않아
+    /// **문서 전체가 화면에서 사라졌다**(수동 검증: "파싱 오류 시 전 라인 표시 소실").
+    /// 편집 중 일시적 문법 오류는 정상 상태이므로, 화면은 항상 원문을 보여 주고 편집 가능해야 한다.
+    pub fn render_raw_fallback(&self, raw_lines: &[String]) -> Vec<ProcessedLine> {
+        raw_lines.iter().map(|raw| mapped_raw_line(raw)).collect()
+    }
+}
+
+/// 원문 라인을 **평문 한 span** 으로 표현한다(태그 강조 없음).
+///
+/// Why: 파싱이 불가능한 상태에서도 사용자는 자신이 입력한 줄을 보고 수정할 수 있어야 한다 —
+///      표시 계층이 데이터를 버리면 편집 경로 자체가 끊긴다.
+fn mapped_raw_line(raw: &str) -> ProcessedLine {
+    let mut line = empty_processed_line(raw);
+    line.rich_text = raw.to_string();
+    if !raw.is_empty() {
+        line.spans = vec![SpanData {
+            text: raw.to_string(),
+            flags: FormatFlags::EMPTY,
+            has_color: false,
+            color: String::new(),
+            footnote: None,
+        }];
+    }
+    line
+}
+
+/// 블록 매핑이 없는 라인(빈 줄·주석)의 표시 표현.
+///
+/// Why 주석을 특별 취급하는가: 주석은 AST 블록을 만들지 않으므로 종전엔 span 이 비어
+///      화면에서 사라졌다. `is_comment` 를 세워야 Slint 의 주석 렌더 분기가 살아난다 (V2-6).
+fn unmapped_line(raw: &str) -> ProcessedLine {
+    if raw.trim_start().starts_with("//") {
+        let mut line = empty_processed_line(raw);
+        line.is_comment = true;
+        line.rich_text = raw.to_string();
+        return line;
+    }
+    mapped_raw_line(raw)
 }
 
 /// 블록이 raw_lines에서 차지하는 라인 수를 반환한다.
@@ -565,5 +610,43 @@ mod tests {
         ];
         let block = Block::new(BlockType::Table { name: None, rows });
         assert_eq!(block_raw_line_count(&block), 4); // 2 + 2 rows
+    }
+
+    /// 파싱 실패 폴백 — 모든 라인의 원문이 span 으로 남아 화면에서 사라지지 않는다.
+    #[test]
+    fn raw_fallback_keeps_every_line_visible() {
+        let raw = vec![
+            "[H1]제목".to_string(),
+            "[B]짝 없는 여는 태그".to_string(),
+            "".to_string(),
+            "[/TL]".to_string(),
+        ];
+        let lines = UIRenderer.render_raw_fallback(&raw);
+        assert_eq!(lines.len(), raw.len(), "라인 수가 보존되어야 한다");
+        for (i, line) in lines.iter().enumerate() {
+            assert_eq!(line.clean_text, raw[i], "{i}번 라인 원문이 보존되어야 한다");
+        }
+        // 빈 줄 외에는 span 이 있어야 Slint 가 아무것도 그리지 않는 상태(백지)를 피한다.
+        assert_eq!(lines[0].spans.len(), 1);
+        assert_eq!(lines[1].spans[0].text, raw[1]);
+        assert!(lines[2].spans.is_empty(), "빈 줄은 span 을 만들지 않는다");
+    }
+
+    /// 주석 라인은 AST 블록이 아니어도 `is_comment` 로 표시되어 렌더 분기가 살아난다 (V2-6).
+    #[test]
+    fn comment_lines_are_marked_for_rendering() {
+        let raw = vec![
+            "본문".to_string(),
+            "// 설명 주석".to_string(),
+            "   // 들여쓴 주석".to_string(),
+        ];
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph {
+            inline: make_inline("본문"),
+        })]);
+        let lines = UIRenderer.render_with_raw_lines(&doc, &raw);
+        assert!(!lines[0].is_comment);
+        assert!(lines[1].is_comment, "주석 라인은 is_comment 여야 화면에 보인다");
+        assert!(lines[2].is_comment, "선행 공백이 있는 주석도 인식한다");
+        assert_eq!(lines[1].clean_text, "// 설명 주석");
     }
 }

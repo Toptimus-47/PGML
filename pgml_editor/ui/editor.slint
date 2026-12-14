@@ -81,6 +81,10 @@ component PGMLSpanRun inherits Rectangle {
                    header-level == 3 ? Theme.font-size-h3 : Theme.font-size-body;
         font-weight: FormatFlags.has(run.flags, FormatFlags.bold) || header-level > 0 ? 700 : 400;
         font-italic: FormatFlags.has(run.flags, FormatFlags.italic);
+        // Why 회전인가: 내장 한글 폰트(NanumGothic)에는 이탤릭 자형이 없어 `font-italic` 만으로는
+        //      한글이 기울지 않는다. 어댑터가 비라틴 이탤릭 span 에 OBLIQUE 비트를 세우고
+        //      표시 계층에서 얕은 회전으로 합성 경사를 근사한다(ADR-003 F5 예약 비트 사용).
+        transform-rotation: FormatFlags.has(run.flags, FormatFlags.oblique) ? 10deg : 0deg;
         color: run.has-color ? run.color : Theme.on-surface;
     }
 
@@ -830,13 +834,21 @@ component EditorCanvas inherits Rectangle {
     // Why: 선택 서식의 시작점(WS4). 커서만 전파하면 Rust 가 앵커 0 을 읽어
     //      선택 구간이 아니라 줄 선두부터 태그가 감싸진다 — 조용한 원본 변조.
     in-out property <int> active-selection-anchor: 0;
+    // Why 양방향 편집 버퍼인가(수동 검증 G1): 활성 라인 TextInput 의 `text` 를 모델 행에
+    //      단방향으로 묶으면 사용자가 한 번 타이핑하는 순간 바인딩이 끊겨, Rust 가 태그를
+    //      삽입해도 화면은 옛 텍스트를 그대로 보여 준다(선택을 풀어야 반영되던 원인).
+    //      `<=>` 는 사용자 입력과 Rust 쓰기를 모두 전파해 즉시 반영된다.
+    //      함께 두는 `active-line-idx` 는 Rust 가 "이 버퍼가 현재 라인의 것인가"를 판정하는 근거다.
+    in-out property <string> active-line-text: "";
+    in-out property <int> active-line-idx: -1;
     in-out property <int> table-entry-direction: 1;
     in property <int> table-edit-mode: 0;
 
-    // Why: 라인이 바뀌면 이전 라인의 선택 구간은 의미가 없다. 잔존 앵커를 그대로 두면
+    // Why: 라인이 바뀌면 이전 라인의 선택 구간·편집 버퍼는 의미가 없다. 잔존 앵커를 그대로 두면
     //      다음 `[B]` 가 이전 라인 기준 오프셋으로 엉뚱한 구간을 감싼다 (WS4, stale anchor 방어).
     changed current-line => {
         root.active-selection-anchor = 0;
+        root.active-line-idx = -1;
     }
 
     callback line-changed(int, string);
@@ -946,8 +958,16 @@ component EditorCanvas inherits Rectangle {
                         // 편집 중인 라인은 투명한 텍스트 입력창 (raw text)
                         // - 표 구성요소 제외: Wysiwyg 모드(0)에서만 숨기고, Hybrid(1)/Text(2) 모드에서는 표시
                         if (idx + 1) == root.current-line && (root.table-edit-mode != 0 || (!line.is-table-start && !line.is-table-content)) : TextInput {
-                            text: line.raw-text;
-                            init => { self.focus(); }
+                            // Why `<=>` 인가: 사용자 입력과 Rust 의 프로그램적 쓰기(서식 태그 삽입)를
+                            //      모두 반영해야 한다 — 단방향 바인딩은 첫 타이핑에서 끊겼다 (G1).
+                            text <=> root.active-line-text;
+                            init => {
+                                // Why 여기서 버퍼를 채우나: 행이 재생성될 때마다 그 라인의 원문이
+                                //      편집 버퍼의 시작점이어야 한다(이전 라인 잔여 텍스트 방지).
+                                root.active-line-idx = idx;
+                                root.active-line-text = line.raw-text;
+                                self.focus();
+                            }
                             changed cursor-position-byte-offset => {
                                 root.active-cursor-position = self.cursor-position-byte-offset;
                             }
@@ -1314,6 +1334,9 @@ export component MainWindow inherits Window {
     in-out property <int>    active-cursor-position: 0;
     in-out property <int>    active-selection-anchor: 0;
     in-out property <int>    current-line: 1;
+    // 포커스된 라인 편집 버퍼 — Rust 의 서식 적용이 화면에 즉시 반영되는 통로 (G1).
+    in-out property <string> active-line-text: "";
+    in-out property <int>    active-line-idx: -1;
     in-out property <int>    total-lines: 30;
     in-out property <int>    table-entry-direction: 1;
     // Why 기본 false 인가: 시작 직후 아무 알림도 없는데 가짜 토스트를 띄우지 않는다 (S8-4).
@@ -1546,6 +1569,8 @@ export component MainWindow inherits Window {
                     // Why `<=>` 인가: Rust 가 쓰기도 한다 — 태그 적용/분할 후 캐럿과 함께
                     //      앵커를 되돌려야 다음 선택의 시작점이 남은 이전 값에 오염되지 않는다 (WS4).
                     active-selection-anchor <=> root.active-selection-anchor;
+                    active-line-text <=> root.active-line-text;
+                    active-line-idx <=> root.active-line-idx;
                     table-entry-direction <=> root.table-entry-direction;
                     table-edit-mode: root.table-edit-mode;
                     line-changed(idx, text) => {

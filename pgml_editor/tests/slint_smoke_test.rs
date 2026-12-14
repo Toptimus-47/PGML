@@ -359,8 +359,12 @@ fn slint_surface_delegates_format_checks_to_helper() {
         );
     }
     // 어댑터는 비트 정수를 전달한다(표면과 코어의 유일한 접점).
+    // Why 간접 확인인가: V2-1 합성 경사(OBLIQUE) 비트를 덧붙이면서 지역 변수 `flags` 를
+    //      경유하게 됐다 — 계약은 "SpanData.flags 에 FormatFlags 비트가 실린다"이므로
+    //      원천(`span.flags`)과 전달(`flags.bits()`)을 함께 확인한다.
     assert!(
-        EDITOR_ADAPTER.contains("flags: span.flags.bits() as i32"),
+        EDITOR_ADAPTER.contains("let mut flags = span.flags;")
+            && EDITOR_ADAPTER.contains("flags: flags.bits() as i32"),
         "editor_adapter 가 flags 비트를 전달하지 않는다"
     );
 }
@@ -391,13 +395,13 @@ fn selection_anchor_is_wired_from_text_input_to_rust_handler() {
         "active-selection-anchor in-out 선언이 {declared}건 — EditorCanvas·MainWindow 2건이어야 한다"
     );
 
-    // Rust 소비 지점: 앵커를 읽고(wrap_tag_range 로 위임) 커서와 함께 되쓴다.
+    // Rust 소비 지점: 앵커를 읽고(apply_inline_toggle 로 위임) 커서와 함께 되쓴다.
     assert!(
         EDIT_HANDLERS.contains("get_active_selection_anchor()"),
         "Rust 가 앵커를 읽지 않는다 — 선택 서식이 성립하지 않는다"
     );
     assert!(
-        EDIT_HANDLERS.contains("wrap_tag_range("),
+        EDIT_HANDLERS.contains("apply_inline_toggle("),
         "범위 판정이 순수 함수로 위임되지 않았다 — 앵커 회귀를 단위 테스트로 고정할 수 없다"
     );
 }
