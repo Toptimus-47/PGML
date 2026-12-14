@@ -73,6 +73,16 @@ parser/
 
 ## Task 5-3: `src/parser/lexer.rs` (809줄) → 토큰화 로직 모듈화
 
+> **✅ 구현 완료 (`pgml-refactor-5-3`, 실측 기준)**
+> - 실제 대상은 `pgml/src/lexer/mod.rs` **1099줄**로 커져 있었다(아래 구조 설명은 계획 시점의 809줄 기준 — 이력 보존).
+> - 결과: `lexer/{mod 322 · table 144 · code 80 · list 66 · inline 397 · tests 347}.rs` = 1356줄.
+>   `mod.rs`는 토큰 정의·`Lexer` 상태·`tokenize()` 루프·판정 순서 디스패치(`parse_tag`)만 보유하고,
+>   영역별 인식은 하위 모듈이 담당한다. **하위 모듈은 `mod`(비공개)이며 `pub use` 허브는 불필요**했다 —
+>   `Token`/`SpanAttr`/`ColorVal`/`Lexer` 가 처음부터 `mod.rs` 에 있었기 때문이다(§"중요: 기존 import 호환성" 충족).
+> - 계획 대비 차이: ①계획서의 `lexer.rs`(re-export shim)는 만들지 않았다(이미 `lexer/` 디렉터리 모듈이 정본). ②표 태그 술어를 주 경로와 WYSIWYG 복원 경로가 **공유**하도록 통합(N2 재발 경로 제거). ③테스트는 성격상 `lexer/tests.rs` 로 분리.
+> - 게이트: `cargo build --workspace` 성공 · `cargo test --workspace` **397 passed / 0 failed**(착수 전 동일) · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0**.
+> - **미검증:** `cargo fmt --all -- --check` 는 착수 전부터 실패(전역 276 diffs) — 이번 작업으로 새 실패 없음. 토큰 스트림 바이트 단위 차분 비교도 미수행(등가성 근거: 기계적 이동 + 397 테스트 + 판정 순서 보존).
+
 ### 현재 구조
 ```
 lexer.rs (809줄)
