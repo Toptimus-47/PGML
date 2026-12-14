@@ -818,7 +818,7 @@ graph TB
 | `pgml-refactor-5-3` | lexer 모듈 분리 (`lexer/{table,code,list,inline}.rs`) | **상** | `pgml/src/lexer/*` | `phase5_tasks_2_to_5_plan` Task 5-3 | 완료 ✅ |
 | `pgml-formatflags-000~004` | Phase 6 FormatFlags (ADR-003) | **상** | `pgml/…`, `ui/types.slint` | `italic_typestate_adr` | 완료 ✅ |
 | `pgml-hotfix-*` | hotfix 5종 (PDF×2 / UX×2 / perf×1) | 상·중 | `kanban_hotfix.md` | `kanban_hotfix.md` | 완료/흡수 완료 (A2 실측) |
-| `PERF-1` | **렉서 토큰화 O(n²) 제거** — A3 실측으로 발견(2배 규모 → 토큰화 4배) | **최상** | `pgml/src/lexer/{inline,code}.rs` | `plans/project_backlog.md` A3 절 | To-Do 📋 |
+| `PERF-1` | **렉서 토큰화 O(n²) 제거** — A3 실측으로 발견(2배 규모 → 토큰화 4배) | **최상** | `pgml/src/lexer/{inline,code}.rs` | `plans/project_backlog.md` A3 절 | 완료 ✅ (10k 26,570ms → 20.81ms · 선형 확인 · 410 passed/0 failed · clippy 0) |
 
 ### 🛠️ 상세 명세
 

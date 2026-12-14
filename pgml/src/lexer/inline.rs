@@ -330,17 +330,21 @@ impl<'a> Lexer<'a> {
             return None;
         }
 
-        let chars: Vec<char> = remaining.chars().collect();
-        if chars.len() > 1 {
-            let next_char = chars[1];
-            let char_len = next_char.len_utf8();
-            self.position += 1 + char_len; // 백틱 + escape된 문자 건너뛰기
-            return Some(Token::Escaped(next_char.to_string()));
+        // Why 이터레이터인가: 종전에는 첫 두 문자를 얻기 위해 **잔여 전체**를 Vec<char> 로
+        //      수집했다 — 백틱마다 O(잔여) 복사가 발생했다(O(n^2), PERF-1).
+        let mut chars = remaining.chars();
+        chars.next(); // 백틱 소비
+        match chars.next() {
+            Some(next_char) => {
+                self.position += 1 + next_char.len_utf8(); // 백틱 + escape된 문자 건너뛰기
+                Some(Token::Escaped(next_char.to_string()))
+            }
+            None => {
+                // 문자열 끝의 백틱은 일반 문자로 처리
+                self.position += 1;
+                Some(Token::Text("`".to_string()))
+            }
         }
-
-        // 문자열 끝의 백틱은 일반 문자로 처리
-        self.position += 1;
-        Some(Token::Text("`".to_string()))
     }
 
     /// 일반 텍스트 수집 — 태그 시작(`[`)이나 개행에서 멈춘다.
@@ -350,22 +354,26 @@ impl<'a> Lexer<'a> {
     pub(super) fn next_text_run(&mut self) -> Option<Token<'a>> {
         let remaining = &self.input[self.position..];
         let mut text_buf = String::new();
-        let mut idx = 0;
-        let chars: Vec<char> = remaining.chars().collect();
+        // Why 바이트 오프셋 누적인가: 종전에는 잔여 전체를 Vec<char> 로 복사한 뒤 인덱스로
+        //      셌다 — 텍스트 토큰마다 O(잔여) 복사 = O(n^2) (PERF-1). 스캔은 개행/`[` 에서
+        //      멈추므로 `char_indices()` 로 충분하다.
+        let mut consumed = 0usize;
 
-        while idx < chars.len() {
-            let c = chars[idx];
-
+        let mut chars = remaining.char_indices();
+        while let Some((i, c)) = chars.next() {
             // 이스케이프 백틱 (`)
             if c == '`' {
-                if idx + 1 < chars.len() {
-                    // 백틱 다음 문자 그대로 수집
-                    text_buf.push(chars[idx + 1]);
-                    idx += 2;
-                } else {
-                    // 문자열 끝의 백틱은 그냥 수집
-                    text_buf.push('`');
-                    idx += 1;
+                match chars.next() {
+                    Some((_, escaped)) => {
+                        // 백틱 다음 문자 그대로 수집
+                        text_buf.push(escaped);
+                        consumed = i + 1 + escaped.len_utf8();
+                    }
+                    None => {
+                        // 문자열 끝의 백틱은 그냥 수집
+                        text_buf.push('`');
+                        consumed = i + 1;
+                    }
                 }
                 continue;
             }
@@ -376,13 +384,12 @@ impl<'a> Lexer<'a> {
             }
 
             text_buf.push(c);
-            idx += 1;
+            consumed = i + c.len_utf8();
         }
 
         if !text_buf.is_empty() {
             // 소비한 바이트 크기만큼 position 증가
-            let consumed_bytes: usize = remaining.chars().take(idx).map(|c| c.len_utf8()).sum();
-            self.position += consumed_bytes;
+            self.position += consumed;
             return Some(Token::Text(text_buf));
         }
 

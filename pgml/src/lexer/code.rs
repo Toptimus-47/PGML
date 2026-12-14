@@ -5,6 +5,19 @@
 
 use super::{Lexer, Token};
 
+/// `[/CD]` 접두 판정 — ASCII 5바이트 대소문자 무시 비교.
+///
+/// Why 바이트 비교인가: 종전에는 문서 **잔여 전체**를 `to_uppercase()` 로 복사한 뒤 비교해
+///      코드 블록 라인마다 O(잔여) 비용이 들었다(O(n^2), PERF-1). `[/CD]` 는 ASCII 5바이트
+///      고정 패턴이므로 선두만 대소문자 무시 비교하면 판정 의미가 동일하다.
+fn code_close_at(bytes: &[u8], at: usize) -> bool {
+    const CLOSE: &[u8; 5] = b"[/CD]";
+    match bytes.get(at..at + CLOSE.len()) {
+        Some(window) => window.eq_ignore_ascii_case(CLOSE),
+        None => false,
+    }
+}
+
 impl<'a> Lexer<'a> {
     /// `in_code_block` 상태에서 한 토큰을 만든다.
     ///
@@ -12,37 +25,34 @@ impl<'a> Lexer<'a> {
     ///      텍스트는 개행 또는 `[/CD]` 까지 그대로 수집한다.
     pub(super) fn next_code_block_token(&mut self) -> Option<Token<'a>> {
         let remaining = &self.input[self.position..];
+        let bytes = remaining.as_bytes();
 
-        if remaining.starts_with("[/CD]") || remaining.to_uppercase().starts_with("[/CD]") {
+        if code_close_at(bytes, 0) {
             self.in_code_block = false;
             self.position += 5;
             return Some(Token::CodeBlockClose);
         }
 
-        let mut text_buf = String::new();
-        let mut idx = 0;
-        let chars: Vec<char> = remaining.chars().collect();
-        while idx < chars.len() {
-            let c = chars[idx];
-            if c == '\n' {
+        // Why 라인 슬라이스 한정인가: 스캔은 어차피 개행에서 멈춘다 — 잔여 전체를 Vec<char> 로
+        //      복사하는 대신 현재 라인만 보면 의미가 동일하면서 O(라인) 이 된다 (PERF-1).
+        let line_end = remaining.find('\n').unwrap_or(remaining.len());
+        let line = &remaining[..line_end];
+        let line_bytes = line.as_bytes();
+
+        // 닫는 태그 직전까지가 텍스트다 — 문자 경계를 유지하며 바이트 오프셋을 누적한다.
+        let mut cut = line.len();
+        for (i, _) in line.char_indices() {
+            if code_close_at(line_bytes, i) {
+                cut = i;
                 break;
             }
-            let rem_sub: String = chars[idx..].iter().collect();
-            if rem_sub.to_uppercase().starts_with("[/CD]") {
-                break;
-            }
-
-            text_buf.push(c);
-            idx += 1;
         }
 
-        if !text_buf.is_empty() {
-            let consumed_bytes: usize = remaining.chars().take(idx).map(|c| c.len_utf8()).sum();
-            self.position += consumed_bytes;
-            return Some(Token::Text(text_buf));
+        if cut == 0 {
+            return None;
         }
-
-        None
+        self.position += cut;
+        Some(Token::Text(line[..cut].to_string()))
     }
 
     /// `[CD]`/`[CD lang]` 여는 태그 판정 — 라인 시작(선행 공백 허용)에서만 유효하다 (§1.3 G1).
