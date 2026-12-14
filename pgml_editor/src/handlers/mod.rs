@@ -655,6 +655,21 @@ impl EditorHandlers {
             let this = this.clone();
             move || this.apply_tag("[U]", "[/UL]")
         });
+        // Why (WS7-22 / UX3): 취소선·강조·색상은 명세가 지원하는데 진입점이 없었다(X5).
+        //      닫기는 속성별 태그(`[/CL]`/`[/HL]`/`[/C]`)를 써서 부분 해제를 보존한다.
+        ui.on_strike_requested({
+            let this = this.clone();
+            move || this.apply_tag("[CL]", "[/CL]")
+        });
+        ui.on_highlight_requested({
+            let this = this.clone();
+            move || this.apply_tag("[HL]", "[/HL]")
+        });
+        // 색상은 값 선택 UI 가 없다 — 기본 `[C=red]` 한 색만 노출하고 값 변경은 원문 편집에 맡긴다.
+        ui.on_color_requested({
+            let this = this.clone();
+            move || this.apply_tag("[C=red]", "[/C]")
+        });
         // (제거) 링크 삽입 콜백 — PGML 명세에 링크 문법이 없어 미지원으로 확정 (Sprint 1 T7)
 
         // 테이블 편집

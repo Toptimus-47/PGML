@@ -358,6 +358,10 @@ component TopBar inherits Rectangle {
     callback bold-clicked;
     callback italic-clicked;
     callback underline-clicked;
+    // WS7-22 (UX3) — 인라인 서식 trio 진입점
+    callback strike-clicked;
+    callback highlight-clicked;
+    callback color-clicked;
     callback array-clicked;
 
     height: Theme.toolbar-height;
@@ -430,6 +434,10 @@ component TopBar inherits Rectangle {
                 IconButton { icon: "𝐁"; tooltip-text: root.strings.toolbar-bold; clicked => { root.bold-clicked(); } }
                 IconButton { icon: "𝘐"; tooltip-text: root.strings.toolbar-italic; clicked => { root.italic-clicked(); } }
                 IconButton { icon: "Ｕ"; tooltip-text: root.strings.toolbar-underline; clicked => { root.underline-clicked(); } }
+                // WS7-22 (UX3) — 취소선·강조·색상 진입점. 색상은 기본 `[C=red]` 한 색만 노출한다.
+                IconButton { icon: "~~"; tooltip-text: root.strings.toolbar-strike; clicked => { root.strike-clicked(); } }
+                IconButton { icon: "▮"; tooltip-text: root.strings.toolbar-highlight; clicked => { root.highlight-clicked(); } }
+                IconButton { icon: "Ａ"; tooltip-text: root.strings.toolbar-color; clicked => { root.color-clicked(); } }
                 // 링크(Link) 버튼 제거 — PGML 명세에 링크 문법 없음 (Sprint 1 T7)
                 IconButton { icon: "[]"; tooltip-text: root.strings.toolbar-array; clicked => { root.array-clicked(); } }
 
@@ -1399,6 +1407,9 @@ export component MainWindow inherits Window {
         toolbar-italic: "기울임",
         toolbar-underline: "밑줄",
         toolbar-array: "배열",
+        toolbar-strike: "취소선",
+        toolbar-highlight: "강조",
+        toolbar-color: "색상(빨강)",
         search-find-next: "다음 찾기",
         search-replace: "바꾸기",
         search-replace-all: "모두 바꾸기",
@@ -1457,6 +1468,10 @@ export component MainWindow inherits Window {
     callback bold-requested;
     callback italic-requested;
     callback underline-requested;
+    // WS7-22 (UX3) — 인라인 서식 trio
+    callback strike-requested;
+    callback highlight-requested;
+    callback color-requested;
     callback array-requested;
 
     callback new-clicked();
@@ -1526,6 +1541,9 @@ export component MainWindow inherits Window {
                 bold-clicked  => { root.bold-requested(); }
                 italic-clicked => { root.italic-requested(); }
                 underline-clicked => { root.underline-requested(); }
+                strike-clicked => { root.strike-requested(); }
+                highlight-clicked => { root.highlight-requested(); }
+                color-clicked => { root.color-requested(); }
                 array-clicked => { root.array-requested(); }
             }
 

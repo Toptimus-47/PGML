@@ -54,7 +54,7 @@ pub const RUST_ONLY_KEYS: [&str; 31] = [
 ];
 
 /// Slint `Strings` 필드와 1:1 인 키 — 순서가 `build()` 매핑 순서와 같다.
-pub const SLINT_KEYS: [&str; 63] = [
+pub const SLINT_KEYS: [&str; 66] = [
     // 기존 표면 라벨 (S8-3)
     "sidebar.workspace",
     "sidebar.explorer",
@@ -83,6 +83,10 @@ pub const SLINT_KEYS: [&str; 63] = [
     "toolbar.italic",
     "toolbar.underline",
     "toolbar.array",
+    // WS7-22 (UX3) — 인라인 서식 trio 진입점
+    "toolbar.strike",
+    "toolbar.highlight",
+    "toolbar.color",
     "search.find_next",
     "search.replace",
     "search.replace_all",
@@ -125,8 +129,8 @@ pub const SLINT_KEYS: [&str; 63] = [
 ];
 
 /// 카탈로그 키 전량 — JSON·`KEYS` 가 1:1 로 유지된다.
-pub const KEYS: [&str; 94] = [
-    // ── Slint 표면 (63) ──
+pub const KEYS: [&str; 97] = [
+    // ── Slint 표면 (66) ──
     "sidebar.workspace",
     "sidebar.explorer",
     "sidebar.recent",
@@ -153,6 +157,9 @@ pub const KEYS: [&str; 94] = [
     "toolbar.italic",
     "toolbar.underline",
     "toolbar.array",
+    "toolbar.strike",
+    "toolbar.highlight",
+    "toolbar.color",
     "search.find_next",
     "search.replace",
     "search.replace_all",
@@ -257,6 +264,9 @@ pub fn build(cat: &Catalog) -> crate::Strings {
         toolbar_italic: get("toolbar.italic"),
         toolbar_underline: get("toolbar.underline"),
         toolbar_array: get("toolbar.array"),
+        toolbar_strike: get("toolbar.strike"),
+        toolbar_highlight: get("toolbar.highlight"),
+        toolbar_color: get("toolbar.color"),
         search_find_next: get("search.find_next"),
         search_replace: get("search.replace"),
         search_replace_all: get("search.replace_all"),
@@ -392,6 +402,9 @@ mod tests {
             strings.toolbar_italic.to_string(),
             strings.toolbar_underline.to_string(),
             strings.toolbar_array.to_string(),
+            strings.toolbar_strike.to_string(),
+            strings.toolbar_highlight.to_string(),
+            strings.toolbar_color.to_string(),
             strings.search_find_next.to_string(),
             strings.search_replace.to_string(),
             strings.search_replace_all.to_string(),

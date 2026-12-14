@@ -481,17 +481,52 @@ fn attr_token_matches(token: &str, name: &str) -> bool {
         "B" => matches!(token, "B" | "굵게"),
         "I" => matches!(token, "I" | "기울임"),
         "UL" | "U" => matches!(token, "UL" | "U" | "밑줄"),
+        // Why 접두 판정인가 (WS7-22): 색상 여는 태그는 `[C=red]`·`[C(255,0,0)]`·`[RGB(…)]`·
+        //      `[HEX(…)]` 4형식이라 토큰 완전 일치로는 "열림"을 인식하지 못해, 캐럿 토글이
+        //      닫기 대신 새 여는 태그를 또 넣는다(부분 해제 불가).
+        "C" => {
+            token == "C"
+                || token.starts_with("C=")
+                || token.starts_with("C(")
+                || token.starts_with("RGB(")
+                || token.starts_with("HEX(")
+        }
         _ => token == name,
     }
 }
 
-/// 복합 속성 태그 본문(`B, I`, `B I`)에 해당 속성이 포함되는가.
+/// 복합 속성 태그 본문(`B, I`, `B I`, `C(255,0,0)`)에 해당 속성이 포함되는가.
+///
+/// Why 괄호 인식 분해인가 (WS7-22): `[RGB(255,0,0)]` 은 쉼표가 **색상 인자 구분자**다.
+///      단순 쉼표 분해로는 토큰이 `RGB(255`/`0`/`0)` 로 쪼개져 색상 속성을 인식하지 못하고,
+///      캐럿 토글이 닫기 대신 새 여는 태그를 또 삽입한다.
 fn attr_tokens_contain(upper_inner: &str, name: &str) -> bool {
-    upper_inner
-        .split([' ', ',', '\t'])
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-        .any(|t| attr_token_matches(t, name))
+    let mut tokens: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut depth = 0usize;
+    for ch in upper_inner.chars() {
+        match ch {
+            '(' => {
+                depth += 1;
+                cur.push(ch);
+            }
+            ')' => {
+                depth = depth.saturating_sub(1);
+                cur.push(ch);
+            }
+            ' ' | ',' | '\t' if depth == 0 => {
+                if !cur.trim().is_empty() {
+                    tokens.push(cur.trim().to_string());
+                }
+                cur.clear();
+            }
+            _ => cur.push(ch),
+        }
+    }
+    if !cur.trim().is_empty() {
+        tokens.push(cur.trim().to_string());
+    }
+    tokens.iter().any(|t| attr_token_matches(t, name))
 }
 
 /// 표 셀 텍스트 하나에 대한 토글 — 셀 전체를 감싸거나 감싼 태그를 제거한다.
@@ -511,6 +546,31 @@ pub(crate) fn toggle_cell_format(cell: &str, open: &str, close: &str) -> String 
 #[cfg(test)]
 mod tests {
     use super::{apply_inline_toggle, toggle_cell_format};
+
+    /// 색상 여는 태그 4형식을 모두 "열림"으로 인식해 캐럿 토글이 **닫기**로 동작한다 (WS7-22).
+    #[test]
+    fn color_open_forms_are_recognized_for_caret_toggle() {
+        // 캐럿은 항상 줄 끝(= 열린 구간 내부) — 닫는 태그가 끝에 붙어야 한다.
+        for text in ["[C=red]빨강", "[RGB(255,0,0)]x", "[C(0,100,100,0)]x", "[HEX(AABBCC)]x"] {
+            let caret = text.len();
+            let got = apply_inline_toggle(text, caret, caret, "[C=red]", "[/C]")
+                .expect("유효 범위");
+            assert_eq!(
+                got.text,
+                format!("{text}[/C]"),
+                "색상 여는 태그를 열림으로 인식하지 못했다 — '{text}'"
+            );
+        }
+    }
+
+    /// 취소선·강조도 속성별 닫기 태그로 선택 구간만 감싼다 (WS7-22).
+    #[test]
+    fn strike_and_highlight_wrap_selection_with_own_close_tags() {
+        let strike = apply_inline_toggle("가나다", 3, 6, "[CL]", "[/CL]").expect("유효 범위");
+        assert_eq!(strike.text, "가[CL]나[/CL]다");
+        let hl = apply_inline_toggle("가나다", 0, 3, "[HL]", "[/HL]").expect("유효 범위");
+        assert_eq!(hl.text, "[HL]가[/HL]나다");
+    }
 
     /// UTF-8 문자 경계 위반·범위 초과는 부분 변조 대신 `None` 으로 거부한다.
     #[test]
