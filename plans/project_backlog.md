@@ -66,13 +66,16 @@
 | `S7-3` | 포맷 명령(`D5=A` 보수적 정규화) — `S7-3a` 코어 + `S7-3b` 배선 | Sprint 7 | 분할 계획 §4 | `[Done]` (M4) |
 | `S7-4` | 자동 저장·복구(`D9=A`) — `S7-4a`/`S7-4b`/`S7-4c` | Sprint 7 | 분할 계획 §4 | `[Done]` (M5) |
 | `S7-5` | `settings-opened` Rust 배선 + 메뉴 잔여(`R8` 부분) | Sprint 7 | 분할 계획 §4 | `[Done]` (M6) |
-| `S8-1` | 최근 문서 저장소(`D6=A`) + Recent 패널(`R7`) | Sprint 8 | 분할 계획 §5 | `[Carried]` |
-| `S8-2` | 사이드바 잔여 패널(Explorer/Guide/Cloud) | Sprint 8 | 분할 계획 §5 | `[Carried]` |
-| `S8-3` | i18n 코어(`D8=B`) — `tr()` + 로케일 JSON + `Strings` 주입 | Sprint 8 | 분할 계획 §5 | `[Carried]` |
+| `S8-1` | 최근 문서 저장소(`D6=A`) + Recent 패널(`R7`) | Sprint 8 | 분할 계획 §5 | `[Done]` — 344 passed / clippy 0 |
+| `S8-2` | 사이드바 잔여 패널(Explorer/Guide/Cloud) | Sprint 8 | 분할 계획 §5 | `[Done]` — 346 passed / clippy 0 |
+| `S8-3` | i18n 코어(`D8=B`) — `tr()` + 로케일 JSON + `Strings` 주입 | Sprint 8 | 분할 계획 §5 | `[Done]` — 359 passed / clippy 0 |
 | `S8-4` | 전량 치환 sweep + 잔존 영어 검사 | Sprint 8 | 분할 계획 §5 | `[Done]` |
 | `S8-5` | Slint 최소 스모크(`D10=A`) | Sprint 8 | 분할 계획 §5 | `[Done]` |
 | `S6F-B` | 중첩 허용 블록 확장(`D1=B`) — **설계 보존·구현 보류**(사용자 지시). lexer 토큰 `indent` 확장 + `parse_nested_child` 4분기 확장. 착수 조건: `S6F-2`·`S6F-3` 완료 + `F11` 해소 + `S7-2` 계약 반영 + 사용자 승인 | S7 이후 후보 | [`plans/sprint6_followup_plan.md`](sprint6_followup_plan.md) §9 | `[Carried]` |
+| `pgml-refactor-5-3` | lexer 모듈 분리 — 1099줄 `lexer/mod.rs` → `lexer/{mod,table,code,list,inline,tests}.rs`. 공개 표면·외부 import 경로 불변, 표 태그 판정 술어 공용화(N2 재발 경로 1건 제거) | 리팩터링 백로그 | [`plans/phase5_tasks_2_to_5_plan.md`](phase5_tasks_2_to_5_plan.md) Task 5-3 | `[Done]` — 게이트 **397 passed / 0 failed · build·clippy 경고 0**(기준선 동일). `fmt --check` 는 착수 전부터 실패 상태 |
 | `S4-8` | GUI 수동 검증 47항목 — **완료 선언은 사용자만 가능**(`F4`) | 사용자 수행 | Sprint 4 결정 기록 | `[Carried]` |
+
+> **정합성 정정 기록 (2026-12-10, A1):** 승계 표의 `S8-1`~`S8-3` 이 `[Carried]` 로 남아 있었으나 Sprint 8 절은 이미 `[Done]` 이었다 — **원장 내부 불일치**였으므로 Sprint 8 완료 기록의 게이트 수치를 인용해 `[Done]` 으로 정정했다(수치 출처: 아래 Sprint 8 표 `S8-1`/`S8-2`/`S8-3` 행). 원장 운영 규칙 2("보드에서 행이 사라진 시점에 `[Done]`")를 사후 준수한 것이다.
 | `pgml-pdf-004` | 내장 압축 CJK 폰트 폴백 + 라이선스 고지 | Sprint 3 잔여 | [`kanban.md`](../kanban.md) 백로그 | `[Done]` — 게이트 **381 passed / 0 failed · build·clippy 경고 0** · 신규 6건(`pdf_renderer`) + 5 i18n 키 |
 
 ---
@@ -188,6 +191,44 @@
 
 > **계약 정정(실측):** **Slint 에는 비트 AND(`&`) 연산자가 없다**(파서 `expected ')'`) + 바인딩 호출 함수는 `pure` 필수(`Call of impure function`). 표면 판정은 `flags mod (2·bit) >= bit` 함수로 구현하고 ADR §6.2·API·MIGRATION 에 정정 기록.
 > **미검증(완료 선언 아님):** 서식 표시의 시각 동일성(이탤릭·밑줄·취소선·강조)은 GUI 육안 검증 대상 — `S4-8` 승계(`D-S8-5`).
+
+---
+
+## A1~A4 — 승인 불필요 후보 4건 (보드 정합성 · 성능 기준선 · 렉서 계약)
+
+> **범위:** 사용자 승인이 필요 없는 4건. 게이트(실행 출력): `cargo build --workspace` 성공 · `cargo test --workspace` **403 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0**. (직전 397 → **+6**: 렉서 계약 6)
+> **미검증:** `cargo fmt --all -- --check` 는 여전히 실패(전역 276 diffs, 착수 전부터). 이번 4건이 만든 실패가 아니다.
+> **수동 검증 인계:** 사용자 판정이 필요한 7영역 31항목을 [`plans/manual_verification_dashboard.html`](manual_verification_dashboard.html) 로 정리했다(체크·메모 로컬 저장 · 요약 복사 지원 · 자동 검증분은 상단에서 분리 표기).
+
+| ID | 항목 | 상태 | 완료 기록 |
+|:--:|---|:--:|---|
+| `A1` | 보드·원장 정합성 정정 | `[Done]` | ① 승계 표 `S8-1`~`S8-3` `[Carried]` → `[Done]`(Sprint 8 절 수치 인용: 344/346/359). ② [`kanban.md`](../kanban.md) 백로그 판 `pgml-formatflags-000~004` To-Do → 완료(Phase 6/ADR-003, 397 passed). ③ `.ai/kanban.md` "다음 후보 `S8-1`~`S8-3`" **오기 정정**(이미 완료 항목을 후보로 적었음) + 승인 여부별 후보 분리 |
+| `A2` | 핫픽스 보드 낡은 표기 정정 | `[Done]` | [`kanban_hotfix.md`](../kanban_hotfix.md) 4행의 `📋 To-Do` 를 코드 실측으로 교체: `pdf-002`(래핑 [`wrap_text_mm()`](../pgml_editor/src/pdf_renderer.rs:565) · 표 그리드 `build_table_layout()` · 폰트 폴백 토스트 [`toast.pdf_font_fallback`](../pgml_editor/src/handlers/file.rs:326)) · `ux-001`([`document_path`](../pgml_editor/src/handlers/mod.rs:92) + Save As 유도) · `ux-002`(WS6-2/ADR-003) · `perf-001`([`DEBOUNCE_MS = 150`](../pgml_editor/src/handlers/mod.rs) + [`request_refresh()`](../pgml_editor/src/handlers/mod.rs:527)). **남는 것:** PDF 육안 확인은 `S4-8` 수동 승계 |
+| `A3` | 성능 기준선 측정 하네스 + 실측 | `[Done]` — 단, **결과가 신규 결함을 드러냄**(아래 `PERF-1`) | 신설 [`perf_baseline_test.rs`](../pgml_editor/tests/perf_baseline_test.rs) — `#[ignore]` 계측 하네스(기본 게이트 시간 영향 0). 4단계 계측(tokenize/parse/render/model), `PERF_SIZES`·`PERF_REPEATS` 로 규모·반복 조절. 산출물은 워크스페이스 루트 `.local_data/perf/baseline.md`(패키지 CWD 회피 — 절대 경로 조립) |
+| `A4` | 렉서 계약 회귀 테스트 보강 | `[Done]` | [`lexer/tests.rs`](../pgml/src/lexer/tests.rs) 신규 6건: `table_tag_prefix_boundary_is_fixed`(`TBL`↔`TB` 접두 충돌·`[TBLX]` 비표) · `broken_table_tag_is_recovered_from_whole_line`(`]`/`[` 유실 복원) · `broken_table_tag_is_not_recovered_mid_line`(라인 시작 전용) · `footnote_tags_are_tokenized`(`[FN]`/`[FN 라벨]`/`[/FN]`) · `invalid_header_level_is_lexer_error`(`[H7]`/`[H0]` → `Token::Error`, 인라인은 리터럴) · `invalid_color_value_is_lexer_error`(`[C=#GGG]`). 실행: `cargo test -p pgml --lib lexer` → **28 passed** |
+
+### 📉 A3 실측 결과 — 토큰화가 문서 길이에 대해 **2차(O(n²))** 다
+
+측정 조건: **debug** 프로파일 · 반복 1회(중앙값 대신 단일 표본) · 워밍업 1회 선행. 절대 수치는 릴리스 성능이 아니며 **상대 지표**다.
+
+| 논리 라인 | 토큰화(ms) | 증가율 | 파싱(ms) | 렌더(ms) | 모델(ms) | 토큰 | 블록 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,010 | 290.58 | — | 308.36 | 1.75 | 9.05 | 2,355 | 505 |
+| 2,006 | 1,164.82 | **×4.01** | 1,190.40 | 2.58 | 16.27 | 4,679 | 1,003 |
+| 4,010 | 4,903.39 | **×4.21** | 4,959.32 | 4.87 | 31.17 | 9,355 | 2,005 |
+| 10,010 | 36,713.17 | **×7.49**(규모 ×2.5) | 37,849.12 | 26.43 | 141.75 | 23,355 | 5,005 |
+
+- **판정:** 라인 2배 → 토큰화 시간 **약 4배**. 렌더·모델은 2배(선형). 즉 지연은 **토큰화 단일 단계**에서 발생한다.
+- **100k 미측정(정직 기록):** 2차 증가율을 외삽하면 1회 계측에 **약 60분**(37s × 100). 이는 추정치이며 **측정값이 아니다.** 100k 기준선 확보는 `PERF-1` 해결 후로 미룬다.
+
+**코드로 특정한 원인 2곳** (둘 다 분할 전 원본과 **같은 코드** — 이번 리팩터링이 만든 결함이 아니다):
+
+1. [`next_text_run()`](../pgml/src/lexer/inline.rs:355) 등 — `remaining = &self.input[self.position..]` 는 **문서 잔여 전체**인데, 토큰마다 `remaining.chars().collect::<Vec<char>>()` 로 전체를 복사한다 → O(잔여) × 토큰 수 = **O(n²)**.
+2. [`next_code_block_token()`](../pgml/src/lexer/code.rs:15) — `remaining.to_uppercase()` 로 **문서 잔여 전체를 대문자화**한 뒤 `starts_with("[/CD]")` 를 비교한다(코드 블록 라인마다 반복).
+
+| ID | 항목 | 상태 | 비고 |
+|:--:|---|:--:|---|
+| `PERF-1` | 렉서 토큰화 O(n²) 제거 — 라인 경계 기반 스캔으로 교체 | `[To Do]` **최우선** | 접근(안): ①텍스트/코드 스캔을 `\n` 까지의 **현재 라인 슬라이스**로 한정(스캔이 이미 `\n`·`[`·`[/CD]` 에서 멈추므로 의미 동일) ②`[/CD]` 판정은 선두 5바이트만 ASCII 대소문자 무시 비교(`to_uppercase()` 제거). **선행 조건:** A3 하네스로 수정 전후 비교(1k/10k) + 렉서 28 테스트 + 전체 403 테스트 무변경 통과. 착수 시 사용자 승인 불필요(동작 무변경 최적화)하나 **변경 범위가 토큰화 핫패스 전체**라 리뷰 필요 |
 
 ---
 

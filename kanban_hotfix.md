@@ -9,10 +9,25 @@
 | ID | Task | 우선순위 | 수정 대상 파일 | 상태 |
 | :--- | :--- | :---: | :--- | :---: |
 | **pgml-hotfix-pdf-001** | PDF 내보내기 파이프라인 정합성 수정 (PdfRenderer 연동) | **최상** | [file.rs](../pgml_editor/src/handlers/file.rs) | ✅ 완료 (검증됨) |
-| **pgml-hotfix-pdf-002** | PDF 렌더링 레이아웃(줄바꿈, 테이블 그리드) 및 CJK 폰트 최적화 | **상** | [pdf_renderer.rs](../pgml_editor/src/pdf_renderer.rs) | 📋 To-Do → `hotfix-pdf-layout-001` |
-| **pgml-hotfix-ux-001** | Untitled.pgml 무제 문서 바로 저장 방지 (FileDialog 유도) | **중** | [file.rs](../pgml_editor/src/handlers/file.rs) | 🔀 통합 → `fs-save-path-001` |
-| **pgml-hotfix-ux-002** | Unicode Italic 우회 로직 제거 및 표준 Slint 이탤릭 복원 | **중** | [editor_adapter.rs](../pgml_editor/src/editor_adapter.rs) | 🔀 통합 → `WS6-2` |
-| **pgml-hotfix-perf-001** | 대용량 문서 편집 시 타이핑 렉 방지 최적화 (디바운싱/Dirty Check) | **상** | [handlers/mod.rs](../pgml_editor/src/handlers/mod.rs) | 📋 To-Do → `hotfix-perf-001` |
+| **pgml-hotfix-pdf-002** | PDF 렌더링 레이아웃(줄바꿈, 테이블 그리드) 및 CJK 폰트 최적화 | **상** | [pdf_renderer.rs](../pgml_editor/src/pdf_renderer.rs) | ✅ 구현 확인 (A2 실측) |
+| **pgml-hotfix-ux-001** | Untitled.pgml 무제 문서 바로 저장 방지 (FileDialog 유도) | **중** | [file.rs](../pgml_editor/src/handlers/file.rs) | ✅ 흡수 완료 → `fs-save-path-001` |
+| **pgml-hotfix-ux-002** | Unicode Italic 우회 로직 제거 및 표준 Slint 이탤릭 복원 | **중** | [editor_adapter.rs](../pgml_editor/src/editor_adapter.rs) | ✅ 흡수 완료 → `WS6-2` |
+| **pgml-hotfix-perf-001** | 대용량 문서 편집 시 타이핑 렉 방지 최적화 (디바운싱/Dirty Check) | **상** | [handlers/mod.rs](../pgml_editor/src/handlers/mod.rs) | ✅ 흡수 완료 (`S4-3`) |
+
+> ### 🔎 A2 정합성 정정 — 표기가 코드와 불일치였던 4행 (실측 근거)
+>
+> 이 표의 `📋 To-Do` 표기는 **2026-07-16 시점 리뷰 기준**이며, 이후 스프린트가 항목을 흡수했는데 상태만 갱신되지 않았다. 코드 대조 결과는 아래와 같다.
+>
+> | 항목 | 실측 근거(파일:기호) | 그때 상태 | 판정 |
+> |---|---|---|---|
+> | `pdf-002` ①줄바꿈 | [`wrap_text_mm()`](../pgml_editor/src/pdf_renderer.rs:565) + `test_block_to_pdf_lines_wraps_long_paragraph`(절단 없음 단언) | 📋 To-Do | **구현됨** |
+> | `pdf-002` ②표 그리드 | `build_table_layout()` (탭 조인 대신 셀 그리드 배치) | 📋 To-Do | **구현됨** |
+> | `pdf-002` ③폰트 실패 토스트 | [`FontStatus::FallbackBuiltin`](../pgml_editor/src/pdf_renderer.rs:36) → [`toast.pdf_font_fallback`](../pgml_editor/src/handlers/file.rs:326) 분기 | 📋 To-Do | **구현됨** (`pgml-pdf-004`, 내장 압축 폰트 폴백까지 완료) |
+> | `ux-001` | [`document_path`](../pgml_editor/src/handlers/mod.rs:92) 분리 + 저장 시 [`Save As` 유도](../pgml_editor/src/handlers/file.rs:215) (`fs-save-path-001`/WS1) | 🔀 통합 예정 | **흡수 완료** — Untitled 뿐 아니라 "다른 디렉터리 파일 열고 저장"까지 상위 호환으로 해결 |
+> | `ux-002` | `to_unicode_italic()` 제거, Slint `font-italic` 직접 사용 (`WS6-2` → ADR-003 `M5`) | 🔀 통합 예정 | **흡수 완료** |
+> | `perf-001` | [`DEBOUNCE_MS = 150`](../pgml_editor/src/handlers/mod.rs) + [`request_refresh()`](../pgml_editor/src/handlers/mod.rs:527)·`run_deferred_refresh()` (S4-3) | 📋 To-Do | **흡수 완료** — 임계 150ms 는 테스트(`debounce_threshold_is_150ms`)로 고정 |
+>
+> **남는 것:** 위 6개 근거 중 "실제 PDF를 열어 줄바꿈·표 그리드를 눈으로 확인"은 자동 검증 범위 밖이다 — `S4-8` GUI 수동 검증으로 승계한다(완료 선언은 사용자만, `F4`).
 
 > ## ⚠️ 보드 정리 기록 (ADR-004 확정 시점)
 >

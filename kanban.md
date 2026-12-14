@@ -815,15 +815,24 @@ graph TB
 
 | ID | Task | 우선순위 | 대상 | 출처 | 상태 |
 |:---|:---|:---:|:---|:---|:---:|
-| `pgml-refactor-5-3` | lexer 모듈 분리 (`lexer/{table,code,list,inline}.rs`) | **상** | `pgml/src/lexer/mod.rs` | `phase5_tasks_2_to_5_plan` Task 5-3 | To-Do 📋 |
-| `pgml-formatflags-000~004` | Phase 6 FormatFlags (ADR-003) | **상** | `pgml/…`, `ui/types.slint` | `italic_typestate_adr` | To-Do 📋 |
-| `pgml-hotfix-*` | hotfix 5종 (PDF×2 / UX×2 / perf×1) | 상·중 | `kanban_hotfix.md` | `kanban_hotfix.md` | To-Do 📋 |
+| `pgml-refactor-5-3` | lexer 모듈 분리 (`lexer/{table,code,list,inline}.rs`) | **상** | `pgml/src/lexer/*` | `phase5_tasks_2_to_5_plan` Task 5-3 | 완료 ✅ |
+| `pgml-formatflags-000~004` | Phase 6 FormatFlags (ADR-003) | **상** | `pgml/…`, `ui/types.slint` | `italic_typestate_adr` | 완료 ✅ |
+| `pgml-hotfix-*` | hotfix 5종 (PDF×2 / UX×2 / perf×1) | 상·중 | `kanban_hotfix.md` | `kanban_hotfix.md` | 완료/흡수 완료 (A2 실측) |
+| `PERF-1` | **렉서 토큰화 O(n²) 제거** — A3 실측으로 발견(2배 규모 → 토큰화 4배) | **최상** | `pgml/src/lexer/{inline,code}.rs` | `plans/project_backlog.md` A3 절 | To-Do 📋 |
 
 ### 🛠️ 상세 명세
 
-#### `pgml-refactor-5-3`: lexer 모듈 분리
-- **작업:** `plans/phase5_tasks_2_to_5_plan.md` Task 5-3 사양대로 `lexer/{mod,table,code,list,inline}.rs`로 분리, `mod.rs`는 re-export 허브화.
-- **검증:** `cd pgml && cargo test`.
+#### `pgml-refactor-5-3`: lexer 모듈 분리 — ✅ 완료
+- **작업(완료):** 1099줄 단일 `lexer/mod.rs`를 `lexer/{mod,table,code,list,inline,tests}.rs`로 분리. `mod.rs`(322줄)는 토큰 정의(`Token`/`SpanAttr`/`ColorVal`)·`Lexer` 상태·`tokenize()` 루프·영역별 디스패치(`parse_tag`)만 보유.
+  - `table.rs`(144) — `extract_table_name` + 여는/닫는 태그 술어(`is_table_open_tag`/`is_table_close_tag`) + WYSIWYG 복원 경로(`next_broken_table_tag`). 주 경로와 복원 경로가 **같은 술어를 공유**(N2 규칙 불일치 제거).
+  - `code.rs`(80) — 코드 블록 리터럴 본문 수집 + `[CD lang]` 여는 태그(라인 시작 게이트).
+  - `list.rs`(66) — `leading_indent()` + 목록·인용 표식(`next_list_marker`).
+  - `inline.rs`(397) — 개별/일괄 닫기 태그, 복합 span 분해, 색상 4형식 파서, 텍스트 수집, 백틱 이스케이프.
+  - `tests.rs`(347) — 기존 렉서 테스트 23건 **이동만**(단언 무변경).
+- **호환성:** 공개 표면·외부 import 경로(`crate::parser::lexer::{Token, SpanAttr, ColorVal, Lexer}`) **불변**. 로직 무변경 이동.
+- **검증(실행 출력):** `cargo build --workspace` 성공 · `cargo test --workspace` **397 passed / 0 failed**(기준선과 동일, `pgml` lib 127건 유지) · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0**.
+- **미검증/주의:** `cargo fmt --all -- --check` 는 **기준선부터 실패**(저장소 전역 276 diffs). 이번 작업으로 새로 생긴 실패가 아니며, 렉서 영역 diff는 34 → 28로 감소. fmt 정합화는 별도 결정 대상.
+- **동작 등가성 한계(정직 기록):** 토큰 스트림의 바이트 단위 차분 비교는 수행하지 않았다. 등가성 근거는 ①기계적 이동 ②전체 397 테스트 통과 ③디스패치 판정 순서 보존이다.
 
 ---
 
@@ -1205,7 +1214,7 @@ graph TB
 | 1 | `pgml-pdf-004` (S3-5 잔여) | 내장 압축 CJK 폰트 폴백 + 라이선스 고지 — 구 `hotfix-pdf-layout-001`의 폰트 축(래핑·표 그리드는 이미 구현) | P2 | D11=A 분리 확정 | ✅ 완료(동일 카드 · 중복 행) |
 | 2 | `WS4` ([`plan_suggested.md`](plans/plan_suggested.md:592) §10 12~13) | 선택 서식 앵커 결선 — **✅ 구현 완료**(385 passed / 0 failed · build·clippy 경고 0) | P1 | §4.3 최종 순위 3위(S2·빈도 상·원본 변조) | 완료(육안 검증은 `S4-8` 승계) |
 | 3 | §10 #19 가상 행 높이 · #20 표시 전용 변환 | 픽셀 추정(`idx * 32`)·고정 더미 제거 → **행 인덱스 창** + 자리표시자 토큰 파생 · `parse_color_to_slint()` 표시 전용 계약 명시 — **✅ 구현 완료**(389 passed / 0 failed · build·clippy 경고 0) | P2 | §4.3 12위 | 완료(스크롤 육안 비교는 `S4-8` 승계) |
-| 4 | `pgml-refactor-5-3` | lexer 모듈 분리(`lexer/{table,code,list,inline}.rs`) — `mod.rs` re-export 허브화 | 상 | `phase5_tasks_2_to_5_plan` Task 5-3 | To-Do 📋 |
+| 4 | `pgml-refactor-5-3` | lexer 모듈 분리(`lexer/{table,code,list,inline,tests}.rs`) — `mod.rs`는 토큰 정의·상태·디스패치만 보유 — **✅ 구현 완료**(397 passed / 0 failed · build·clippy 경고 0) | 상 | `phase5_tasks_2_to_5_plan` Task 5-3 | 완료 ✅ |
 | 5 | `pgml-formatflags-000~004` | Phase 6 FormatFlags(ADR-003) · `WS6-2`(Synthetic Oblique) 단일화 — **✅ 구현 완료**(397 passed / 0 failed · build·clippy 경고 0) | 상 | `adr003_formatflags_decision_record` | 완료(`OBLIQUE` 비트 예약 · 시각 확인은 `S4-8` 승계) |
 
 **Phase 6(FormatFlags)와의 관계:** `pgml-formatflags-000`(Unicode Italic 제거)은 ADR-004 G7로 방향이 확정되어 `WS6-2`로 흡수한다. Phase 6의 나머지 4건은 별도 ADR-003 범위로 유지한다.
