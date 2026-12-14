@@ -38,15 +38,15 @@ PGML (PilGi Markup Language) 명세를 기반으로 작성된 문서를 실시�
 
 ---
 
-## 📚 프로젝트 문서 (Documents)
+## 📚 프로젝트 문서
 
-프로젝트에 대한 세부 명세 및 SDLC(소프트웨어 개발 생명주기)에 따른 모든 문서는 `Documents/` 디렉토리 하위에서 관리됩니다.
+**커밋되는 정본은 두 디렉터리에만 있습니다.** 아래 표의 링크는 체크아웃에서 실제로 열립니다.
 
-- [SDLC 1단계: 기획 및 백로그 (01_planning.md)](file:///home/toptimus47/PGML_Editor/Documents/01_planning.md)
-- [SDLC 2단계: 환경 및 툴체인 (02_environment.md)](file:///home/toptimus47/PGML_Editor/Documents/02_environment.md)
-- [SDLC 3단계: 아키텍처 및 디자인 (03_architecture.md)](file:///home/toptimus47/PGML_Editor/Documents/03_architecture.md)
-- [SDLC 4단계: 구현 및 실행 (04_execution.md)](file:///home/toptimus47/PGML_Editor/Documents/04_execution.md)
-- [SDLC 5단계: 품질 보증 및 테스트 (05_qa.md)](file:///home/toptimus47/PGML_Editor/Documents/05_qa.md)
-- [SDLC 6단계: 빌드 및 배포 (06_deployment.md)](file:///home/toptimus47/PGML_Editor/Documents/06_deployment.md)
+| 위치 | 성격 | 주요 파일 |
+|---|---|---|
+| [`docs/`](docs) | 명세·아키텍처 정본 (SSOT) | [`API.md`](docs/API.md) · [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`LANGUAGE_SPEC.md`](docs/LANGUAGE_SPEC.md) · [`MIGRATION_GUIDE.md`](docs/MIGRATION_GUIDE.md) |
+| [`plans/`](plans) | 스프린트 결정 기록(ADR)·회고·상태 원장 | [`project_backlog.md`](plans/project_backlog.md)(상태 원장 · 정본) · [`sprint8_decision_record.md`](plans/sprint8_decision_record.md) · [`sprint8_retrospective.md`](plans/sprint8_retrospective.md) |
 
-> **참고:** PGML 마크업 언어 자체에 대한 스펙(문법) 문서는 [Documents/PGML_Specification.md](file:///home/toptimus47/PGML_Editor/Documents/PGML_Specification.md)를 확인하세요.
+> **`Documents/` 는 저장소에 존재하지 않는다.** SDLC 단계 문서(`01_planning.md`~`06_deployment.md`)·SDD·일부 회고는 **로컬 전용 작업 디렉터리**로 관리되며 [`.gitignore`](.gitignore:43) 로 커밋 대상에서 제외된다. 따라서 커밋되는 문서에서 이 경로를 **클릭 링크로 쓰지 않는다**(경로 위생 규칙: [`plans/project_backlog.md`](plans/project_backlog.md) 원장 운영 규칙 5).
+>
+> **PGML 문법 정본은** [`docs/LANGUAGE_SPEC.md`](docs/LANGUAGE_SPEC.md) 이다. 구 `Documents/PGML_Specification.md` 는 로컬 전용이며 커밋본이 아니다.

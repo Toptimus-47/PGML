@@ -104,7 +104,7 @@
 | # | 항목 | 결과 | 근거 |
 |---|------|:----:|------|
 | T1 | config.rs 진단 검증 | ✅ 오탐 | `cargo check --workspace` exit 0 → 코드 변경 없음 |
-| T2 | 정책 SDD 기록 | ✅ | [`Documents/SDD_Sprint1_Stabilization.md`](../Documents/SDD_Sprint1_Stabilization.md), [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) |
+| T2 | 정책 SDD 기록 | ✅ | `Documents/SDD_Sprint1_Stabilization.md` (로컬 전용 · 저장소 미수록), [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) |
 | T3 | NodeId 카운터 동기화 | ✅ | [`ast.rs`](../pgml/src/ast.rs) 수동 `Deserialize`(`fetch_max`) + 회귀 테스트 |
 | T4 | 개행 정규화 | ✅ | `normalize_newlines()` + [`handle_open_file`](../pgml_editor/src/handlers/file.rs) + 라운드트립 테스트 |
 | T5 | HTML caption 위치 | ✅ | [`html_renderer.rs`](../pgml_editor/src/html_renderer.rs) — `<table>` 첫 자식 + 테스트 |

@@ -146,7 +146,7 @@ span 들을 하나의 `Text` 로 병합하고 Slint 래핑에 위임한다. 서�
 | 산출물 | 위치 | 성격 |
 |------|------|------|
 | 결정 기록(ADR-S5) | [`plans/sprint5_decision_record.md`](sprint5_decision_record.md) | Sprint 5 SSOT (시그니처·상수·불변식 동결) |
-| Sprint 5 SDD | `Documents/SDD_Sprint5_Expression_Completeness.md` | 정책·계약·리스크·완료 기준 |
+| Sprint 5 SDD | `Documents/SDD_Sprint5_Expression_Completeness.md` (로컬 전용 · 저장소 미수록) | 정책·계약·리스크·완료 기준 — 커밋본 계약은 결정 기록이 정본 |
 | 작업 보드 | [`kanban.md`](../kanban.md) | WIP=1, 완료 시 vaporize |
 
 **응답 형식:** 아래 한 줄을 그대로 회신하면 확정된다.

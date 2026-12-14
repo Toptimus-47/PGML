@@ -42,7 +42,7 @@
 > - 게이트: `cargo build --workspace` 성공 · `cargo test --workspace` **225 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0**
 > - 테스트 증가: 209 → 225 (**+16**: indent_ops 9 · 래핑 예산 3 · F11 1 · F1/F2·F3 픽스처 3)
 > - 계약: [`plans/sprint6_followup_decision_record.md`](sprint6_followup_decision_record.md) — `S6F D1=A D2=A D3=A D4=B D5=A D6=B`
-> - **회고:** [`Documents/Sprint6_Retrospective.md`](../Documents/Sprint6_Retrospective.md) — 원인 분석 P1~P7 + 규칙 승격 R-A~R-F
+> - **회고:** `Documents/Sprint6_Retrospective.md` (**로컬 전용 · 저장소 미수록**) — 원인 분석 P1~P7 + 규칙 승격 R-A~R-F. 커밋본 회고 정본은 [`plans/sprint7_retrospective.md`](sprint7_retrospective.md)·[`plans/sprint8_retrospective.md`](sprint8_retrospective.md)
 > - **미검증:** 16px 시각 렌더·표식 복구의 실제 화면 확인(사용자 수동, `S4-8` 승계) · F4 px 오버플로 크기(폰트 의존)
 > - 이월: `S6F-6`(D1=B) **미발생** — 설계는 계획서 §9 보존
 
@@ -133,7 +133,7 @@
 
 | ID | 마일스톤 | 계약 단위 항목 | 상태 | 게이트 |
 |:--:|:--:|---|:--:|---|
-| `S8-0` | `N0` | ADR-S8 동결(문자열 단일 테이블·최근 문서 저장 위치·패널 범위) + 보드 시드 | `[Done]` | 문서 링크 점검 — ① 사용자 승인으로 `D-S8-1`~`D-S8-5` **전부 A 동결**(ADR §1 상단에 동결 사실 기록) ② 링크 실측 정정: `editor.slint:526`(HorizontalLayout) → **`:492`**(Sidebar 컴포넌트 선언), `main.rs:12`(주석) → **`startup.rs:153`**(`load_configuration` = 로케일 삽입 지점). `paths.rs:22/26/76`·`types.slint:4`·분할계획 `:101` 은 유효 ③ 보드 시드: [`.ai/kanban.md`](../.ai/kanban.md) 신규(직전 파일은 빈 상태) — `S8-1` 만 `[In Progress]`(WIP=1) |
+| `S8-0` | `N0` | ADR-S8 동결(문자열 단일 테이블·최근 문서 저장 위치·패널 범위) + 보드 시드 | `[Done]` | 문서 링크 점검 — ① 사용자 승인으로 `D-S8-1`~`D-S8-5` **전부 A 동결**(ADR §1 상단에 동결 사실 기록) ② 링크 실측 정정: `editor.slint:526`(HorizontalLayout) → **`:492`**(Sidebar 컴포넌트 선언), `main.rs:12`(주석) → **`startup.rs:153`**(`load_configuration` = 로케일 삽입 지점). `paths.rs:22/26/76`·`types.slint:4`·분할계획 `:101` 은 유효 ③ 보드 시드: `.ai/kanban.md` 신규(직전 파일은 빈 상태 · **로컬 전용 · 저장소 미수록**) — `S8-1` 만 `[In Progress]`(WIP=1) |
 | `S8-1` | `N1` | 최근 문서 저장소(`D6=A`) + Recent 패널 — `recent.rs`(최대 개수·중복 제거·실패 무시) + 열기/저장 시 기록 + 클릭 열기 | `[Done]` | 전체 게이트 **344 passed / 0 failed · clippy 경고 0 · build 경고 0**(S7 종료 334 → **+10**). 신규 10건: `recent` 7(기록·중복 병합·상한 10·파일 부재·깨진 JSON·정렬+상한 재강제·`clear` 멱등) + `paths` 1(`recent_path` 오버라이드) + `editor_adapter` 2(파일명 파생·빈 모델). 구현: `PgmlPaths::recent_path()`(`cache_dir/recent.json`, 문자열 조립 0) · `RecentStore::{load,record,clear}`(`fs_atomic::write_atomic` 재사용) · `EditorHandlers::with_stores()` 신설(`with_autosave` 는 위임 유지) · `open_document_from()` 로 열기 경로 단일화(파일 대화상자·Recent 클릭 공유) · `recent-activated` 콜백 배선. 패널은 **사이드바 내부**에 배치(본문 영역을 덮으면 편집 불가) — 목록 0건이면 빈 상태 문구. `editor.slint` Slint 경고(padding on Text) 3건 실측 후 제거 |
 | `S8-2` | `N2` | 사이드바 잔여 패널(Explorer/Guide/Cloud) 최소 구현 — 빈 Placeholder 제거 | `[Done]` | 전체 게이트 **346 passed / 0 failed · clippy 경고 0 · build 경고 0**(S8-1 344 → **+2**). 신규 2건: `document_path_label` (전체 경로 / "저장되지 않음"). 구현: **Explorer** = 표시명 + 전체 경로 + `total-lines` + 수정 여부(수정됨/저장됨) + "다른 파일 열기"(기존 `open-requested` 승격 — 콜백 신설 0) · **Guide** = PGML 문법 정적 요약 8줄(`LANGUAGE_SPEC.md` §1 실측 기준: `[H1]~[H6]`·목록·`>`인용·`[TL(제목)]`·`[CD]`·`[B]/[I]/[U]`·`[HL]`·`[fn]`) · **Cloud** = "미구현" 배지 + 사유 문구(가짜 동기화 동작 0, `R5`). 패널 데이터는 `refresh_explorer_ui()` 1곳에서 배포(생성·`sync_document`·`apply_startup_state`·저장 성공 2곳). Slint 실측 정정 1건: `Sidebar` 에 `file-name` 속성 부재 → 컴파일 오류 확인 후 주입 |
 | `S8-3` | `N3` | i18n 코어(`D8=B`) — `tr()` + 로케일 JSON(`ko`/`en`) + `Strings` 구조체 + `Preferences.language` + 로딩 실패 폴백 | `[Done]` | 전체 게이트 **359 passed / 0 failed · clippy 경고 0 · build 경고 0**(S8-2 346 → **+13**: i18n 9 · catalog 3 · config 1). 구현: `i18n/mod.rs`(`Locale`·`parse_catalog`·`embedded`·`lookup` 3단 폴백·`tr()`·`load_strings`/`load_strings_in`) · `i18n/catalog.rs`(`KEYS` 20개 정본 + `build()`) · `assets/locales/{ko,en}.json`(20키 1:1) · `types.slint` `Strings`(20필드) + `MainWindow.in-out property <Strings> strings`(ko 기본값 완전 초기화) · `Preferences.language`(`#[serde(default)]`, 기본 `Ko`). 폴백 위치 = [`startup.rs`](../pgml_editor/src/startup.rs:255) `load_configuration()` **직후 1곳**(`S7-4b` 가 남긴 지점). 검사 고정 4종: ko/en 키 집합 동일 · 빈 값 0 · ko 한글 존재/en 한글 0 · `KEYS`↔JSON 양방향 일치. 이미 바인딩한 표면: 사이드바 nav 5종·WORKSPACE·Explorer(제목/줄/수정여부/열기)·Guide 제목·Recent(제목/빈 상태)·Cloud(제목/사유)·설정 화면 제목·표 편집 모드 — 나머지 문자열은 `S8-4` sweep 대상 |
@@ -170,6 +170,26 @@
 | `WS6-20` | 표시 전용 변환 명시 | `[Done]` | `parse_color_to_slint()` 폴백이 **표시 전용**임을 문서화하고 복사 오염 경로가 없음을 확인(편집·복사는 `raw-text` 원문 사용, 색 변환은 Slint `Color` 변환에만 관여). `to_unicode_italic()` 은 Sprint 4 `S4-2`/`WS6-2` 에서 이미 제거됨 |
 
 **미검증(완료 선언 아님):** 실제 창에서 스크롤 점프 소거·가상화 임계 초과 문서의 체감 성능은 육안/측정 대상이다 — `S4-8` 수동 검증 승계(`F4`, `D-S8-5` GUI 하네스 미도입). 성능 기준선(1천/1만/10만 줄)도 미측정이다.
+
+---
+
+## WS7 — 제품 정체성 기반 UX (`plan_suggested` §10 체크리스트 21~26)
+
+> **출처:** [`plans/plan_suggested.md`](plan_suggested.md:592) §10 · 결함 인벤토리 `X1`~`X9`(§WS7).
+> **WIP = 1:** 한 번에 한 축(`UX1`~`UX5`)만 `[In Progress]` 로 올린다.
+> **보드 정합 (2026-12-11, 이슈 2 해소):** 잔여 5건(`WS7-22`·`WS7-23`·`WS7-21`·`WS7-25`·`WS7-26`)을 실행 보드 `.ai/kanban.md` 의 `[To Do]` 카드로 **전부 등록**했다. 종전 보드에는 `WS7-21` 1건만 있어 "다음 후보가 1건"으로 오독될 수 있었고, 원장과 보드의 작업 범위가 일치하지 않았다. WIP=1 은 "동시 `[In Progress]` 1건"을 뜻하며 **To Do 카드 수를 1로 제한하지 않는다**. 보드 자체는 로컬 전용 경로다(규칙 5).
+> **게이트(실행 출력, `WS7-24` 시점):** `cargo build --workspace` 성공 · `cargo test --workspace` **414 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0**. (착수 전 410 → **+4**)
+
+| ID | 축 | 항목 | 상태 | 완료 기록 |
+|:--:|:--:|---|:--:|---|
+| `WS7-24` | `UX5` | 포커스 링 토큰 신설 + WCAG AA 대비 측정 자동화 (`X7`) | `[Done]` | `Theme.focus-ring-{color,width,offset}` 신설([`theme.slint`](../pgml_editor/ui/theme.slint:48) — `#426745`·2px·2px). 적용 **4지점**: 검색 `find-input`·치환 `replace-input`([`editor.slint`](../pgml_editor/ui/editor.slint:286)), 표 셀 `cell-input`·제목 `title-input`([`table.slint`](../pgml_editor/ui/components/table.slint:267)) — 모두 **기존 wrapper 의 border 만 조건부로 켜서** 레이아웃 불변(폭·높이 diff 0, 신규 중첩 Rectangle 없음). 신설 [`theme_contrast_test.rs`](../pgml_editor/tests/theme_contrast_test.rs) 4건: ① 불투명 토큰 **12쌍** 텍스트 4.5:1 ② UI·링 **6쌍** 3:1(실측 `outline`/surface 4.27 · `focus-ring` surface 6.14 · canvas 5.06 · `#fff` 6.45 · `surface-container` 5.54) ③ 링 토큰 존재 + 두께 하한 2px ④ 4개 입력의 `has-focus` 결선 실재(`rgba()` 는 알파 합성 대상이라 계약에서 제외). **파서 실패 모드 2건을 실측으로 잡았다** — ① 선언 라인 뒤 `// 주석` 이 값을 오염 ② `export global Theme {` 들여쓰기. 둘 다 *테스트가 먼저 실패*해 드러났고 가드가 없으면 "토큰 0개 = 통과"로 조용히 새는 구조였다 |
+| `WS7-21` | `UX1`·`UX2` | 편집·프리뷰 타이포·줄 높이·wrap 정합 (`X1`·`X3`) | `[To Do]` | 미착수 — `TextInput` preferred-height ↔ `PGMLRichLine` preferred-height 델타(0~1px) 측정이 선행 조건이고, GUI 하네스 미도입(`D-S8-5`)이라 `S4-8` 승계 대상 |
+| `WS7-22` | `UX3` | 서식 진입점 확충 (`X5`) | `[To Do]` | **부분 완료 이력:** 속성별 닫기 태그(`X4`)는 `[/B]`/`[/I]`/`[/UL]` 로 이미 결선([`handlers/mod.rs`](../pgml_editor/src/handlers/mod.rs:644)). 남은 것 = 취소선·강조·색상·제목·목록·인용·코드의 툴바 진입점 |
+| `WS7-23` | `UX4` | 사이드바·툴바 접기, 본문 최대 폭, 상태바 정보 (`X8`·`X9`) | `[To Do]` | 미착수 |
+| `WS7-25` | `UX1`~`UX5` | 레이아웃 불변·타이포 일치 측정(100회 전환 델타 0) | `[To Do]` | 미착수 — 측정 자체가 GUI 대상 |
+| `WS7-26` | `UX5` | Golden Image 3해상도 회귀 기준 생성 | `[To Do]` | 미착수 — 회귀 탐지 전용(픽셀 유사도를 미적 지표로 쓰지 않는다, §WS7) |
+
+**미검증(완료 선언 아님):** `WS7-24` 는 토큰·결선·대비 **수치**까지 검증했으나, 실제 창에서 링이 지각되는지(해상도·DPI 별)는 육안 대상이다 — `S4-8` 수동 승계(`F4`, `D-S8-5`).
 
 ---
 
@@ -233,9 +253,27 @@
 
 ---
 
+## CMT — 완료 기록 ↔ 커밋 경계 정합 (이슈 1)
+
+> **문제(2026-12-11 실측):** `WS7-24` 는 원장에서 `[Done]`(414 passed)로 올라갔으나 그 산출물이 **커밋되지 않은 채 작업 트리에만** 남아 있었다 — 완료 기록은 존재하나 **되돌리기 경계(커밋)** 가 없다. 원장 규칙 2는 "보드에서 행이 사라지는 시점에 `[Done]`" 만 규정했고 커밋 경계는 규정하지 않았다.
+> **해소 방식:** 아래 2커밋으로 분리 커밋한다(코드 → 문서). 각 커밋은 **독립 revert** 가 성립해야 하며, 실행은 code 모드 소관이다. 게이트 재실행 결과를 완료 기록에 1줄 남긴 뒤 `[Done]` 으로 전이한다(규칙 3).
+
+| ID | 커밋 | 포함 파일 | 계약 | 상태 |
+|:--:|:--|:--|:--|:--:|
+| `CMT-1a` | 코드 — WS7-24 UX5 포커스 링 | `pgml_editor/ui/theme.slint` · `pgml_editor/ui/editor.slint` · `pgml_editor/ui/components/table.slint` · `pgml_editor/tests/theme_contrast_test.rs`(미추적 → 신규 추가) | 커밋 `595875d` — `feat(ui): WS7-24 포커스 링 토큰 + WCAG AA 대비 계약 (UX5 접근성)`. 4 files changed / +266 −6. revert 만으로 링 도입 이전 상태 복원 | `[Done]` |
+| `CMT-1b` | 문서 — 원장·계획·보드 동기화 + 링크 위생 | `plans/project_backlog.md` · `plans/plan_suggested.md` · `README.md` · `docs/ARCHITECTURE.md` · `kanban.md` · `plans/sprint1_stabilization.md` · `plans/sprint5_decision_record.md` · `plans/sprint5_decision_dashboard.md` (보드 `.ai/kanban.md` 는 로컬 전용이므로 커밋 제외) | 이슈 2(보드 정합)·이슈 3(링크 위생, 규칙 5) 정정을 함께 담았다. 코드 변경 0 | `[Done]` |
+
+**완료 기록 (실행 출력):** 게이트 재실행 — `cargo build --workspace` 성공 · `cargo test --workspace` **414 passed / 0 failed**(133+220+5+3+8+10+3+3+11+10+4+4, ignore 2) · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0**. WS7-24 시점 기준선(414)과 **정확히 일치** → 커밋 진행. 링크 위생 검증: `\]\([^)\s]*(Documents/|\.ai/|\.serena/|\.local_data)` 스윕 결과 **0건**(커밋 대상 md 전체).
+
+**선행 조건:** 두 커밋 직전에 `cargo build --workspace && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings` 를 실행해 **414 passed / 0 failed / 경고 0**(WS7-24 시점 기준선) 유지 여부를 확인한다. 수치가 다르면 커밋하지 않고 실측값을 이 절에 기록한다.
+
+---
+
 ## 원장 운영 규칙
 
 1. **추가만 한다.** 완료·기각된 행도 삭제하지 않는다(기각은 `[Blocked]` + 사유 1줄).
 2. **상태 변경은 즉시.** 보드에서 행이 사라지는 시점(완료)에 원장 상태를 `[Done]` 으로 올린다 — 두 파일이 어긋나면 원장이 정본이다.
 3. **수치 위조 금지.** 게이트 결과는 실제 실행 출력만 기록한다(미실행이면 `미검증` 표기).
 4. **스프린트 마감 시** 해당 스프린트 절 상단에 마감 요약(테스트 수치·미검증 항목·이월 목록)을 1블록 추가한다.
+5. **링크 위생.** 커밋 대상 문서에서 **git-ignored 경로를 클릭 가능한 링크로 쓰지 않는다** — 인라인 코드 + `로컬 전용 · 저장소 미수록` 표기로만 참조하고, 해석 가능한 정본(`docs/`, `plans/`)을 함께 링크한다. 대상 경로 인벤토리(근거 [`.gitignore`](../.gitignore)): `Documents/`(`:43`) · `.ai/`(`:38`) · `.serena/`(`:40`) · `.local_data`(`:17`). 위반은 "문서가 가리키는 파일이 체크아웃에 없다"는 형태로만 드러나므로 마감 링크 점검에 이 항목을 포함한다. 정본 서술: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) Document Directory Policy.
+6. **커밋 경계 = 완료 경계.** `[Done]` 은 그 산출물이 **커밋으로 확정된 시점**에만 올린다. 커밋 전 산출물은 `[To Do]`/`[In Progress]` 로 두고, 분할 커밋 계약은 `CMT` 절에 적는다 — 완료 표기와 실제 이력이 어긋나면 되돌리기 경계가 사라진다.

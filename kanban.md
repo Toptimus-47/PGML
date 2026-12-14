@@ -853,7 +853,7 @@ graph TB
 
 **검증:** `cargo build/test/clippy --workspace --all-targets` → 전구간 통과, 경고 0.
 
-**회고:** [`Documents/Sprint1_Retrospective.md`](Documents/Sprint1_Retrospective.md)
+**회고:** `Documents/Sprint1_Retrospective.md` (**로컬 전용 · 저장소 미수록**) — 커밋본 대체 정본은 본 절의 결과 표이며, 회고 형식 참조는 [`plans/sprint8_retrospective.md`](plans/sprint8_retrospective.md)
 
 ---
 
@@ -953,18 +953,18 @@ graph TB
 >
 > **S4-8 (신규, [To Do])** — GUI 수동 검증 체크리스트: ① Ctrl+Z/Shift+Z/Ctrl+Y 복원·재실행, ② 한 줄 타이핑 후 Ctrl+Z 1회 복원(병합 규칙), ③ 표 편집 되돌리기, ④ Ctrl+F 검색 바 표시·Esc 닫기, ⑤ 다중 매치 순회와 선택 강조, ⑥ 모두 바꾸기 후 Ctrl+Z 1회 복원, ⑦ 방향키 이동 시 렉 소거, ⑧ 디바운스 후 미저장 상태 유지.
 
-> **S4-8 실행 자료(제출 완료):** [`Documents/Sprint4_GUI_Test_Scenarios.md`](Documents/Sprint4_GUI_Test_Scenarios.md) — 7개 스위트 47항목, 샘플 문서 3종, 구현 단계 식별 위험 W1~W5, 결함 보고 템플릿, 판정 요약 시트. **사용자 수행 대기.**
+> **S4-8 실행 자료(제출 완료):** `Documents/Sprint4_GUI_Test_Scenarios.md` (**로컬 전용 · 저장소 미수록**) — 7개 스위트 47항목, 샘플 문서 3종, 구현 단계 식별 위험 W1~W5, 결함 보고 템플릿, 판정 요약 시트. **커밋본 실행 대장은 [`plans/manual_verification_dashboard.html`](plans/manual_verification_dashboard.html)**(7영역 31항목). **사용자 수행 대기.**
 
 > **범위 제외(D11=A):** Sprint 3 SDD의 S3-5(내장 압축 CJK 폰트 + 라이선스 고지)는 이번 스프린트에서 착수하지 않는다. 잔여는 아래 `pgml-pdf-004`로 유지.
 
 ### 🔒 Sprint 4 마감 기록
 
-> 회고: [`Documents/Sprint4_Retrospective.md`](Documents/Sprint4_Retrospective.md) · 마감 방식: **코드·테스트 기준 완료 / GUI 실동작 미검증 승계**
+> 회고: `Documents/Sprint4_Retrospective.md` (**로컬 전용 · 저장소 미수록**) · 마감 방식: **코드·테스트 기준 완료 / GUI 실동작 미검증 승계** · 커밋본 근거는 아래 판정 표와 [`plans/project_backlog.md`](plans/project_backlog.md)
 
 | 항목 | 판정 |
 |---|:--:|
 | `S4-1`~`S4-7` | ✅ 완료 (`cargo build/test/clippy --workspace --all-targets` 통과, 경고 0) |
-| `S4-8` GUI 수동 검증(47항목) | ⛔ **미수행 — Sprint 5와 분리된 백로그로 승계** ([`Documents/Sprint4_GUI_Test_Scenarios.md`](Documents/Sprint4_GUI_Test_Scenarios.md)) |
+| `S4-8` GUI 수동 검증(47항목) | ⛔ **미수행 — Sprint 5와 분리된 백로그로 승계** (대장: [`plans/manual_verification_dashboard.html`](plans/manual_verification_dashboard.html) · 원 시나리오는 로컬 전용 `Documents/Sprint4_GUI_Test_Scenarios.md`) |
 | 검증 수치 | Sprint 4 종료 161 → L2 정합 후 169 통과, 회귀 0 |
 
 **Sprint 4 = 종료(closed).** `S4-8`은 완료로 선언하지 않는다(검증 주체 = 사용자, 미검증 항목은 회고 §3에 열거).
@@ -974,13 +974,13 @@ graph TB
 ## ✅ Sprint 5 — 표현 완성 (완료)
 
 > 출처: [`plans/sprint_roadmap.md`](plans/sprint_roadmap.md:129) Sprint 5 · 결정 대시보드: [`plans/sprint5_decision_dashboard.html`](plans/sprint5_decision_dashboard.html) (Markdown 사본: [`plans/sprint5_decision_dashboard.md`](plans/sprint5_decision_dashboard.md))
-> **확정(ADR-S5):** `Sprint5 D1=A D2=A` — `D1` 코어 `SpanData` 확장, `D2` Rust 사전 계산 래핑(`WrappedRow`). 나머지 4건(내보내기 배선, Markdown 정확성, UIRenderer 단일화, 표시 우선순위)은 A안 고정. 계약 원문: [`plans/sprint5_decision_record.md`](plans/sprint5_decision_record.md) · SDD: [`Documents/SDD_Sprint5_Expression_Completeness.md`](Documents/SDD_Sprint5_Expression_Completeness.md)
+> **확정(ADR-S5):** `Sprint5 D1=A D2=A` — `D1` 코어 `SpanData` 확장, `D2` Rust 사전 계산 래핑(`WrappedRow`). 나머지 4건(내보내기 배선, Markdown 정확성, UIRenderer 단일화, 표시 우선순위)은 A안 고정. 계약 원문: [`plans/sprint5_decision_record.md`](plans/sprint5_decision_record.md) · SDD: `Documents/SDD_Sprint5_Expression_Completeness.md` (**로컬 전용 · 저장소 미수록**, 커밋본 계약은 결정 기록이 정본)
 > **WIP=1** — 아래는 백로그이며 착수 시 1건만 `[In Progress]`, 완료 시 보드에서 삭제(Vaporization).
 
 | ID | Task | 우선순위 | 대상 | 상태 |
 |:---|:---|:---:|:---|:---:|
-| `S5-0` | Sprint 4 마감 기록 (회고 + 보드 전환) | 상 | [`Documents/Sprint4_Retrospective.md`](Documents/Sprint4_Retrospective.md) | ✅ Done |
-| `S5-1` | ADR-S5 확정 + Sprint 5 SDD (`D1`/`D2` 동결) | 상 | [`sprint5_decision_record.md`](plans/sprint5_decision_record.md), [`SDD_Sprint5_Expression_Completeness.md`](Documents/SDD_Sprint5_Expression_Completeness.md) | ✅ Done |
+| `S5-0` | Sprint 4 마감 기록 (회고 + 보드 전환) | 상 | `Documents/Sprint4_Retrospective.md` (로컬 전용 · 저장소 미수록) | ✅ Done |
+| `S5-1` | ADR-S5 확정 + Sprint 5 SDD (`D1`/`D2` 동결) | 상 | [`sprint5_decision_record.md`](plans/sprint5_decision_record.md), `Documents/SDD_Sprint5_Expression_Completeness.md` (로컬 전용 · 저장소 미수록) | ✅ Done |
 | `S5-2` | UIRenderer 단일 경로화 — AST-only 경로 삭제, `render_with_raw_lines` 단일 진입점 | 상 | [`ui_renderer.rs`](pgml_editor/src/ui_renderer.rs), [`ui/mod.rs`](pgml_editor/src/ui/mod.rs) | ✅ Done |
 | `S5-3` | SpanData 계약 개정 (`highlight`/`footnote` + serde 기본값, 전파 5지점) | 상 | [`span.rs`](pgml/src/span.rs:7), [`editor_adapter.rs`](pgml_editor/src/editor_adapter.rs), [`types.slint`](pgml_editor/ui/types.slint:4) | ✅ Done |
 | `S5-4` | 하이라이트(HL) UI — 배경 사각형 렌더(본문 + 표 셀) | 중 | [`editor.slint`](pgml_editor/ui/editor.slint:53), [`table.slint`](pgml_editor/ui/components/table.slint:212), [`theme.slint`](pgml_editor/ui/theme.slint:79) | ✅ Done |
@@ -997,9 +997,9 @@ graph TB
 
 ### 🔒 Sprint 5 마감 기록
 
-> 회고: [`Documents/Sprint5_Retrospective.md`](Documents/Sprint5_Retrospective.md) · 마감 방식: **코드·테스트 기준 완료 / GUI 실동작 미검증 승계**
+> 회고: `Documents/Sprint5_Retrospective.md` (**로컬 전용 · 저장소 미수록**) · 마감 방식: **코드·테스트 기준 완료 / GUI 실동작 미검증 승계**
 >
-> ⚠️ **링크 상태 정정:** 위 회고 파일과 `Sprint4_Retrospective.md` 는 저장소에 **존재하지 않는다**(`Documents/` 디렉터리 부재). Sprint 6 회고 R-F 규칙(문서 배치 고정 + 마감 시 링크 점검)에 따라 **후속 작성 대상**으로 표시한다 — 내용을 추정해 채우지 않는다.
+> ⚠️ **링크 상태 정정(근본 원인 확정):** `Sprint4_Retrospective.md`·`Sprint5_Retrospective.md` 등이 저장소에 없는 이유는 **`Documents/` 가 [`.gitignore`](.gitignore:43) 로 커밋 제외된 로컬 전용 경로**이기 때문이다(디렉터리 부재가 아니라 규칙에 의한 제외). 따라서 본 보드에서 이 경로들은 **클릭 링크가 아닌 인라인 코드 + 로컬 전용 표기**로만 참조한다. Sprint 6 R-F 규칙(문서 배치 고정 + 마감 시 링크 점검)과 Sprint 8 이후 정본 배치(`plans/`)를 따르며, **커밋본 회고는 [`plans/sprint7_retrospective.md`](plans/sprint7_retrospective.md)·[`plans/sprint8_retrospective.md`](plans/sprint8_retrospective.md)** 이다. 내용을 추정해 채우지 않는다.
 
 | 항목 | 판정 |
 |---|:--:|
@@ -1038,7 +1038,7 @@ graph TB
 > 출처: [`plans/sprint_roadmap.md`](plans/sprint_roadmap.md) Sprint 6 · **결정 기록(SSOT):** [`plans/sprint6_decision_record.md`](plans/sprint6_decision_record.md) · **분할 계약:** [`plans/sprint6_7_8_split_plan.md`](plans/sprint6_7_8_split_plan.md) · **상태 원장:** [`plans/project_backlog.md`](plans/project_backlog.md)
 > **확정(ADR-S6):** `Sprint6 D1=A D2=A D3=A D4=A D5=A D6=A D7=B D8=B D9=A D10=A` — **D1 개정**(전체 7항목 → ADR 선행 + 코어 한정 + 7·8 분할), **D8=B**(Rust `tr()` + 로케일 JSON).
 > **게이트 결과(실행 출력 기준):** `cargo build --workspace` 성공 · `cargo test --workspace` **209 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` 경고 0.
-> **회고:** [`Documents/Sprint6_Retrospective.md`](Documents/Sprint6_Retrospective.md) — S6 결함 11건(F1~F11)이 초록 게이트 뒤에 남은 원인 분석과 규칙 승격(R-A~R-F) 포함.
+> **회고:** `Documents/Sprint6_Retrospective.md` (**로컬 전용 · 저장소 미수록**) — S6 결함 11건(F1~F11)이 초록 게이트 뒤에 남은 원인 분석과 규칙 승격(R-A~R-F) 포함. 커밋본 회고 형식 정본은 [`plans/sprint8_retrospective.md`](plans/sprint8_retrospective.md).
 > **Vaporization 완료:** `S6-1`~`S6-4` 는 보드에서 제거되었고, 이력·게이트 수치는 [`plans/project_backlog.md`](plans/project_backlog.md) 원장이 정본이다.
 
 **산출 요약**
@@ -1069,7 +1069,7 @@ graph TB
 > **계약(SSOT):** [`plans/sprint6_followup_decision_record.md`](plans/sprint6_followup_decision_record.md) · **계획·결함 인벤토리:** [`plans/sprint6_followup_plan.md`](plans/sprint6_followup_plan.md) · **대시보드(mockup):** [`plans/sprint6_followup_dashboard.html`](plans/sprint6_followup_dashboard.html)
 > **확정 코드:** `S6F D1=A D2=A D3=A D4=B D5=A D6=B` (D1 은 **A 구현 + B 설계 보존** → 원장 `S6F-B` `[Carried]`)
 > **게이트 결과(실행 출력 기준):** `cargo build --workspace` 성공 · `cargo test --workspace` **225 passed / 0 failed** · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0**
-> **회고:** [`Documents/Sprint6_Retrospective.md`](Documents/Sprint6_Retrospective.md) (S6 + S6F 통합 회고 · 마감 DoD 에 회고를 포함하는 R-E 규칙 신설)
+> **회고:** `Documents/Sprint6_Retrospective.md` (**로컬 전용 · 저장소 미수록** · S6 + S6F 통합 회고 · 마감 DoD 에 회고를 포함하는 R-E 규칙 신설)
 
 **산출 요약**
 

@@ -638,8 +638,11 @@ WS6의 행 높이 교체가 선행되어야 X1·X6 검증이 의미를 가진다
 
 | 19 | 가상 행 높이 교체 | ✅ (코드) | 픽셀 추정(`idx * 32`)·고정 28/32px 더미 제거 → 행 인덱스 창(`window-first/last` = 행 높이 상한/하한 파생, 상위집합 보장) + `virtualize-min-lines`(2000) 이하 무가상화. 자리표시자 높이는 `Theme.line-height-*` 토큰 × 래핑 행 수. 표면 계약 테스트 2건 신설([`slint_smoke_test.rs`](../pgml_editor/tests/slint_smoke_test.rs)) |
 | 20 | 표시 전용 변환 명시 | ✅ | [`parse_color_to_slint()`](../pgml_editor/src/editor_adapter.rs:156) 폴백이 표시 전용임을 명시 + 복사 오염 경로 없음 확인(원문은 `raw-text`). `to_unicode_italic()` 은 `S4-2`/`WS6-2` 에서 이미 제거 |
+| 24 | UX5 접근성 — 포커스 링 토큰·대비 측정 | ✅ (코드) | `Theme.focus-ring-{color,width,offset}` 신설([`theme.slint`](../pgml_editor/ui/theme.slint:48) — `#426745`·2px·2px). 적용 **4지점**(검색 `find-input`·치환 `replace-input`·표 셀 `cell-input`·표 제목 `title-input`) — 모두 **기존 wrapper 의 border 만 조건부**로 켜 레이아웃 불변(중첩 Rectangle 0). 신설 [`theme_contrast_test.rs`](../pgml_editor/tests/theme_contrast_test.rs) 4건: 텍스트 12쌍 4.5:1 · UI·링 6쌍 3:1(실측 focus-ring surface 6.14 · canvas 5.06) · 링 두께 하한 2px · 4개 입력의 `has-focus` 결선 실재. 게이트 **414 passed / clippy 0** |
 
 **미검증(완료 선언 아님):** ① 실제 창에서 드래그 선택 후 `[B]`/`[I]` 를 적용했을 때 **선택 구간만** 감싸지는지 ② 스크롤 점프가 실제로 사라졌는지 ③ 가상화 임계 초과 문서의 체감 성능 — 모두 육안/측정 대상이므로 `S4-8` 수동 검증으로 승계한다(`F4`, `D-S8-5` GUI 하네스 미도입).
 
-**잔여(이번 미착수):** 14~18번은 Sprint 6/6F/7 이 선행 흡수(`code_raw_line_count` 재귀화 · XDG 설정 경로 · 원자적 쓰기). 21~26번(UX1~UX5·Golden Image)과 `S6F-B`·`pgml-refactor-5-3`(lexer 모듈 분리)는 백로그로 유지한다.
+**잔여(이번 미착수):** 14~18번은 Sprint 6/6F/7 이 선행 흡수(`code_raw_line_count` 재귀화 · XDG 설정 경로 · 원자적 쓰기). **21~23·25·26번**(UX1~UX4 · Golden Image)과 `S6F-B` 는 백로그로 유지한다. `pgml-refactor-5-3`(lexer 모듈 분리)은 완료됐고, **24번은 `WS7-24` 로 완료**(위 표).
+
+**보드 등록·커밋 경계 정합 (2026-12-11):** 잔여 21~23·25·26번은 실행 보드 `.ai/kanban.md`(로컬 전용)의 `[To Do]` 카드로 **전량 등록**되어 원장과 범위가 일치한다(이슈 2 해소). `WS7-24` 산출물의 **미커밋 상태**는 원장 `CMT` 절의 2커밋(`CMT-1a` 코드 / `CMT-1b` 문서)으로 해소한다(이슈 1). 커밋 대상 문서에서 git-ignored 경로(`Documents/`·`.ai/`)를 클릭 링크로 쓰지 않는 **경로 위생 규칙**은 원장 운영 규칙 5에 신설했다(이슈 3).
 **완료로 이동:** 19·20번(WS6 표시 정밀도)과 Phase 6 FormatFlags(ADR-003)는 2026-12-10 완료 — 계약은 [`plans/adr003_formatflags_decision_record.md`](adr003_formatflags_decision_record.md), 게이트 397 passed / clippy 0.

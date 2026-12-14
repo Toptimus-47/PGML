@@ -165,9 +165,12 @@ i18n/catalog.rs (KEYS / SLINT_KEYS / RUST_ONLY_KEYS)
 
 ## Document Directory Policy
 
-Documentation is split by role (see `Documents/SDD_Sprint1_Stabilization.md`):
+Documentation is split by role:
 
-- `Documents/` — rule-mandated SSOT for SDD/specs and the runtime start document (`PGML_Specification.PGML`); git-ignored (local only).
+- `Documents/` — rule-mandated SSOT for SDD/specs and the runtime start document (`PGML_Specification.PGML`); **git-ignored (local only)**, see [`.gitignore`](../.gitignore:43). It is **absent in a fresh clone**, so committed documents must never link into it as if it were part of the repository.
 - `docs/` — committed API/architecture docs only (`API.md`, `ARCHITECTURE.md`, `LANGUAGE_SPEC.md`, `MIGRATION_GUIDE.md`).
+- `plans/` — committed decision records (ADR), retrospectives and the status ledger (`project_backlog.md`). This is the resolvable replacement for anything formerly referenced under `Documents/`.
+
+**Link hygiene rule:** a committed markdown file must not use a clickable link to a git-ignored path (`Documents/`, `.ai/`, `.local_data/`). Reference such paths as inline code plus the local-only marker, and link the resolvable committed equivalent (`docs/` or `plans/`) instead. Canonical statement: [`plans/project_backlog.md`](../plans/project_backlog.md) ledger operating rule 5.
 
 The startup document falls back to the committed embedded asset `pgml_editor/assets/welcome.pgml` when `Documents/` is absent, surfacing a toast instead of silently starting empty.

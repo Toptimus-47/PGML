@@ -204,12 +204,12 @@ flowchart TD
 
 | ID | Task | 상태 | 검증 |
 |:--|------|:--:|------|
-| `S5-1` | ADR-S5 + Sprint 5 SDD | ✅ | 본 문서, [`Documents/SDD_Sprint5_Expression_Completeness.md`](../Documents/SDD_Sprint5_Expression_Completeness.md) |
+| `S5-1` | ADR-S5 + Sprint 5 SDD | ✅ | 본 문서, `Documents/SDD_Sprint5_Expression_Completeness.md` (로컬 전용 · 저장소 미수록 — 커밋본 계약 정본은 본 문서) |
 | `S5-2` | UIRenderer 단일 경로화 | ✅ | `cargo test --workspace` 169 통과, `clippy -D warnings` 경고 0 |
 | `S5-6` | 미리보기 줄바꿈(D2=A) | ✅ | `wrap.rs` 단위 7 + `wrap_rows_test` 4, [`S5-6 기록`](#26-s5-6-구현-기록) |
 | `S5-7` | HTML/Markdown 내보내기 배선(F2) | ✅ | `export_document()` 순수 코어 + 단위 3, 메뉴/콜백 2항목 |
 | `S5-8` | Markdown 정확성(F3) | ✅ | 각주 순번 라벨·최소 이스케이프·HL/Color 인라인 HTML, 단위 6 신규 |
-| `S5-9` | Sprint 5 검증 + 문서 동기화 | ✅ | `docs/API.md`(SpanData·WrappedRow·내보내기·Markdown 규칙), `docs/ARCHITECTURE.md`(래스터·데이터흐름), `Documents/Sprint5_Retrospective.md` |
+| `S5-9` | Sprint 5 검증 + 문서 동기화 | ✅ | `docs/API.md`(SpanData·WrappedRow·내보내기·Markdown 규칙), `docs/ARCHITECTURE.md`(래스터·데이터흐름), `Documents/Sprint5_Retrospective.md` (로컬 전용 · 저장소 미수록) |
 
 ### 2.6 S5-6 구현 기록 (D2=A 확정 구현)
 
@@ -217,4 +217,4 @@ flowchart TD
 - **Slint:** `types.slint` 에 `WrappedRow` 추가, `LineData.wrapped-rows` 추가, `PGMLRichLine` 을 `PGMLSpanRun` + `PGMLWrappedRichLine`(VerticalLayout × 행별 HorizontalLayout) 로 대체.
 - **어댑터:** `span_to_slint()` 헬퍼로 본문·래핑 행·표 셀 변환을 단일화(필드 누락 불가). 처리 정보가 없는 라인은 행을 만들지 않아 기존 빈-라인 렌더 경로를 보존.
 - **표 셀:** 래핑 미적용(리스크 R4 초기 결정 유지).
-- **검증:** `cargo build/test/clippy --workspace --all-targets` 통과, 경고 0 (S5-6 시점 183 테스트, 신규 11). GUI 실동작(래핑 폭 체감)은 미검증 — `S4-8` 수동 검증 항목에 승계. Sprint 최종 수치는 [`Documents/Sprint5_Retrospective.md`](../Documents/Sprint5_Retrospective.md) §3 참조(191).
+- **검증:** `cargo build/test/clippy --workspace --all-targets` 통과, 경고 0 (S5-6 시점 183 테스트, 신규 11). GUI 실동작(래핑 폭 체감)은 미검증 — `S4-8` 수동 검증 항목에 승계. Sprint 최종 수치는 `Documents/Sprint5_Retrospective.md` §3 (로컬 전용 · 저장소 미수록) 기준 **191 테스트**이며, 커밋본 수치는 [`plans/project_backlog.md`](project_backlog.md) Sprint 5 절을 따른다.
