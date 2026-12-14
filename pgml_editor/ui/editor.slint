@@ -369,6 +369,10 @@ component TopBar inherits Rectangle {
     callback code-block-clicked;
     callback array-clicked;
 
+    // Why 로컬 상태인가 (WS7-23 / UX4): 서식 묶음 접기는 **표시 상태**일 뿐 문서·이력과
+    //   무관하다. Rust 콜백을 신설하면 등록 1:1 계약만 늘고 얻는 것이 없다.
+    in-out property <bool> format-collapsed: false;
+
     height: Theme.toolbar-height;
     background: Theme.glass-surface;
     border-color: Theme.outline-variant.with-alpha(0.2);
@@ -436,6 +440,15 @@ component TopBar inherits Rectangle {
 
                 Rectangle { width: 1px; height: 24px; background: Theme.outline-variant; }
 
+                // WS7-23 (UX4) — 캔버스 우선: 서식 버튼 묶음을 접어 툴바 밀도를 낮춘다.
+                IconButton {
+                    icon: root.format-collapsed ? "▸" : "▾";
+                    tooltip-text: root.strings.toolbar-collapse;
+                    clicked => { root.format-collapsed = !root.format-collapsed; }
+                }
+                if !root.format-collapsed : HorizontalLayout {
+                    spacing: Theme.space-xs;
+                    alignment: center;
                 IconButton { icon: "𝐁"; tooltip-text: root.strings.toolbar-bold; clicked => { root.bold-clicked(); } }
                 IconButton { icon: "𝘐"; tooltip-text: root.strings.toolbar-italic; clicked => { root.italic-clicked(); } }
                 IconButton { icon: "Ｕ"; tooltip-text: root.strings.toolbar-underline; clicked => { root.underline-clicked(); } }
@@ -450,6 +463,7 @@ component TopBar inherits Rectangle {
                 IconButton { icon: "{}"; tooltip-text: root.strings.toolbar-code; clicked => { root.code-block-clicked(); } }
                 // 링크(Link) 버튼 제거 — PGML 명세에 링크 문법 없음 (Sprint 1 T7)
                 IconButton { icon: "[]"; tooltip-text: root.strings.toolbar-array; clicked => { root.array-clicked(); } }
+                }
 
                 // Save 버튼
                 Rectangle {
@@ -917,6 +931,12 @@ component EditorCanvas inherits Rectangle {
     border-color: Theme.glass-border;
     border-width: 1px;
 
+    // Why (WS7-23 / UX4): 본문 최대 폭 — 남는 폭을 좌우 여백으로 돌린다.
+    //   사전 계산 래핑(wrap.rs)은 문자 셀 예산 기준이라 여백을 늘려도 행 분할이 변하지 않고,
+    //   행 높이·가상화 창 계산식도 손대지 않는다(구조 무변경).
+    property <length> content-gutter:
+        max(Theme.space-sm, (flickable.width - Theme.content-max-width) / 2);
+
     flickable := Flickable {
         width: 100%;
         height: 100%;
@@ -924,8 +944,11 @@ component EditorCanvas inherits Rectangle {
         viewport-height: lines-layout.preferred-height + Theme.space-md * 2;
 
         lines-layout := VerticalLayout {
-            width: parent.width - Theme.space-sm * 2;
-            padding: Theme.space-sm;
+            width: parent.width - root.content-gutter * 2;
+            padding-left: root.content-gutter;
+            padding-right: root.content-gutter;
+            padding-top: Theme.space-sm;
+            padding-bottom: Theme.space-sm;
             spacing: 2px;
             alignment: start;
 
@@ -1424,6 +1447,7 @@ export component MainWindow inherits Window {
         toolbar-list: "목록",
         toolbar-quote: "인용",
         toolbar-code: "코드 블록",
+        toolbar-collapse: "서식 버튼 접기/펼치기",
         search-find-next: "다음 찾기",
         search-replace: "바꾸기",
         search-replace-all: "모두 바꾸기",
@@ -1542,6 +1566,12 @@ export component MainWindow inherits Window {
             // Why: 찾기 바 토글 (S4-6). 닫기는 Esc 또는 바의 닫기 버튼.
             if (event.modifiers.control && event.text == Key.F) {
                 root.show-search = true;
+                return accept;
+            }
+            // Why (WS7-23 / UX4): 캔버스 우선 — 사이드바 접기/펼치기를 키보드로도 노출한다
+            //      (Ctrl+B, VS Code 관례). 툴바 좌상단 로고 클릭이 펼침, 사이드바 X 가 접힘이다.
+            if (event.modifiers.control && event.text == Key.B) {
+                root.show-sidebar = !root.show-sidebar;
                 return accept;
             }
             if sidebar.active-item == 3 && (event.text == Key.Escape || event.text == Key.Backspace) {

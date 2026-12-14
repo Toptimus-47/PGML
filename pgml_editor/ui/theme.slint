@@ -87,6 +87,9 @@ export global Theme {
     out property <length> sidebar-width: 256px;
     out property <length> line-number-width: 48px;
     out property <length> status-bar-height: 40px;
+    // Why (WS7-23 / UX4): 캔버스 우선 원칙 — 넓은 창에서 본문 줄 길이가 과도해지면
+    //   읽기 흐름과 눈의 리턴 지점이 무너진다. 본문 폭의 상한을 토큰 하나로 고정한다.
+    out property <length> content-max-width: 960px;
 
     // --- Sprint 5: 표현 완성 ---
     // [HL] 강조 배경. 텍스트 색 대비를 유지하도록 반투명 노랑을 쓴다 (S5-4).

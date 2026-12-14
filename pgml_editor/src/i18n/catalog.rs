@@ -54,7 +54,7 @@ pub const RUST_ONLY_KEYS: [&str; 31] = [
 ];
 
 /// Slint `Strings` 필드와 1:1 인 키 — 순서가 `build()` 매핑 순서와 같다.
-pub const SLINT_KEYS: [&str; 70] = [
+pub const SLINT_KEYS: [&str; 71] = [
     // 기존 표면 라벨 (S8-3)
     "sidebar.workspace",
     "sidebar.explorer",
@@ -92,6 +92,8 @@ pub const SLINT_KEYS: [&str; 70] = [
     "toolbar.list",
     "toolbar.quote",
     "toolbar.code",
+    // WS7-23 (UX4) — 서식 묶음 접기 툴팁
+    "toolbar.collapse",
     "search.find_next",
     "search.replace",
     "search.replace_all",
@@ -134,8 +136,8 @@ pub const SLINT_KEYS: [&str; 70] = [
 ];
 
 /// 카탈로그 키 전량 — JSON·`KEYS` 가 1:1 로 유지된다.
-pub const KEYS: [&str; 101] = [
-    // ── Slint 표면 (70) ──
+pub const KEYS: [&str; 102] = [
+    // ── Slint 표면 (71) ──
     "sidebar.workspace",
     "sidebar.explorer",
     "sidebar.recent",
@@ -169,6 +171,7 @@ pub const KEYS: [&str; 101] = [
     "toolbar.list",
     "toolbar.quote",
     "toolbar.code",
+    "toolbar.collapse",
     "search.find_next",
     "search.replace",
     "search.replace_all",
@@ -280,6 +283,7 @@ pub fn build(cat: &Catalog) -> crate::Strings {
         toolbar_list: get("toolbar.list"),
         toolbar_quote: get("toolbar.quote"),
         toolbar_code: get("toolbar.code"),
+        toolbar_collapse: get("toolbar.collapse"),
         search_find_next: get("search.find_next"),
         search_replace: get("search.replace"),
         search_replace_all: get("search.replace_all"),
@@ -422,6 +426,7 @@ mod tests {
             strings.toolbar_list.to_string(),
             strings.toolbar_quote.to_string(),
             strings.toolbar_code.to_string(),
+            strings.toolbar_collapse.to_string(),
             strings.search_find_next.to_string(),
             strings.search_replace.to_string(),
             strings.search_replace_all.to_string(),

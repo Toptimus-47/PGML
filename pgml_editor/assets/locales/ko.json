@@ -36,6 +36,7 @@
   "toolbar.list": "목록",
   "toolbar.quote": "인용",
   "toolbar.code": "코드 블록",
+  "toolbar.collapse": "서식 버튼 접기/펼치기",
   "search.find_next": "다음 찾기",
   "search.replace": "바꾸기",
   "search.replace_all": "모두 바꾸기",
