@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "store_key": "pgml.manual-verify.v2",
+  "domains": [
+    { "code": "ED", "label": "편집 동작" },
+    { "code": "RD", "label": "렌더·타이포" },
+    { "code": "SC", "label": "스크롤·레이아웃" },
+    { "code": "IO", "label": "파일·세션" },
+    { "code": "EX", "label": "내보내기" },
+    { "code": "SF", "label": "표면·접근성" },
+    { "code": "PF", "label": "성능" },
+    { "code": "MS", "label": "측정 자산" }
+  ],
+  "items": [],
+  "gaps": [
+    {
+      "source": "TS-1",
+      "missing": 13,
+      "reason": "대시보드 v1 재편성 시 스위트 전체가 탈락 (Undo/Redo, TS-1-1~TS-1-13)",
+      "plan": "Sprint 9 Track A 복원 — TS-1-7 은 기대 결과가 현행 계약([B][/B])과 어긋나므로 정정 후 복원"
+    },
+    {
+      "source": "TS-2",
+      "missing": 3,
+      "reason": "V7-3 이 TS-2-1(타이핑 렉)만 부분 대응. TS-2-2~TS-2-4 미커버",
+      "plan": "Sprint 9 Track A 복원 — TS-2-2(오류 토스트 1회)·TS-2-3(억제 해제)·TS-2-4(닫기 시 dirty 판정)"
+    },
+    {
+      "source": "TS-3",
+      "missing": 5,
+      "reason": "대시보드 v1 재편성 시 스위트 전체가 탈락 (네비게이션 응답성, TS-3-1~TS-3-5)",
+      "plan": "Sprint 9 Track A 복원 — TS-3-1·TS-3-2 는 PF(성능), TS-3-3~TS-3-5 는 SC(스크롤·레이아웃) 로 분리"
+    },
+    {
+      "source": "TS-4",
+      "missing": 8,
+      "reason": "대시보드 v1 재편성 시 스위트 전체가 탈락 (찾기, TS-4-1~TS-4-8)",
+      "plan": "Sprint 9 Track A 복원 — ED 도메인"
+    },
+    {
+      "source": "TS-5",
+      "missing": 7,
+      "reason": "대시보드 v1 재편성 시 스위트 전체가 탈락 (치환, TS-5-1~TS-5-7)",
+      "plan": "Sprint 9 Track A 복원 — ED 도메인"
+    },
+    {
+      "source": "TS-6",
+      "missing": 2,
+      "reason": "V2-1 이 TS-6-1(기울임 표시)·TS-6-2(복사 원문)만 커버. TS-6-3·TS-6-4 미커버. TS-6-3 은 기대 결과(한글 이탤릭 기울지 않음)가 ADR-003 OBLIQUE 비트로 반전됨",
+      "plan": "Sprint 9 Track A — TS-6-3 은 계약 반전 확인 후 retired 또는 재기준화, TS-6-4(검색 매치) 는 복원"
+    },
+    {
+      "source": "TS-7",
+      "missing": 2,
+      "reason": "V4-1·V4-2·V5-*·V2-3·V2-4 가 TS-7-1·2·3·5 를 부분 커버. TS-7-4(표 편집 모드 전환)·TS-7-6(시작 문서 로드) 미커버",
+      "plan": "Sprint 9 Track A 복원 — TS-7-4 는 SF, TS-7-6 은 IO"
+    }
+  ]
+}

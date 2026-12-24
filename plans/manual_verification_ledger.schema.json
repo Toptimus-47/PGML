@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PGML Editor 검사 대장 (Manual Verification Ledger) v2",
+  "type": "object",
+  "required": ["schema_version", "store_key", "domains", "items", "gaps"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 2 },
+    "store_key": { "const": "pgml.manual-verify.v2" },
+    "domains": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/domain" }
+    },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item" }
+    },
+    "gaps": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/gap" }
+    }
+  },
+  "$defs": {
+    "domainCode": {
+      "enum": ["ED", "RD", "SC", "IO", "EX", "SF", "PF", "MS"]
+    },
+    "domain": {
+      "type": "object",
+      "required": ["code", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/domainCode" },
+        "label": { "type": "string", "minLength": 1 }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "domain",
+        "title",
+        "source",
+        "risk",
+        "measure",
+        "env",
+        "steps",
+        "expect",
+        "fail_if",
+        "evidence",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^MV-(ED|RD|SC|IO|EX|SF|PF|MS)-[0-9]{2}$"
+        },
+        "domain": { "$ref": "#/$defs/domainCode" },
+        "title": { "type": "string", "minLength": 1 },
+        "source": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "ledger_ref": { "type": "string", "minLength": 1 },
+        "legacy": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "risk": { "enum": ["verify", "defect"] },
+        "measure": { "enum": ["manual", "harness", "auto"] },
+        "env": {
+          "type": "object",
+          "required": ["profile"],
+          "additionalProperties": false,
+          "properties": {
+            "profile": { "enum": ["debug", "release", "both"] },
+            "viewport": { "type": "string", "minLength": 1 },
+            "dpi": { "type": "string", "minLength": 1 },
+            "locale": { "type": "string", "minLength": 1 },
+            "fonts": { "type": "string", "minLength": 1 }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "expect": { "type": "string", "minLength": 1 },
+        "fail_if": { "type": "string", "minLength": 1 },
+        "threshold": {
+          "type": "object",
+          "required": ["value", "unit", "tolerance"],
+          "additionalProperties": false,
+          "properties": {
+            "value": { "type": "number" },
+            "unit": { "type": "string", "minLength": 1 },
+            "tolerance": { "type": "number", "minimum": 0 }
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "status": { "enum": ["active", "retired"] },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "required": ["source", "missing", "reason", "plan"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "missing": { "type": "integer", "minimum": 1 },
+        "reason": { "type": "string", "minLength": 1 },
+        "plan": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
