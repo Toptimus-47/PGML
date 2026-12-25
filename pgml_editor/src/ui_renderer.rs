@@ -146,7 +146,7 @@ fn mapped_raw_line(raw: &str) -> ProcessedLine {
 /// 블록 매핑이 없는 라인(빈 줄·주석)의 표시 표현.
 ///
 /// Why 주석을 특별 취급하는가: 주석은 AST 블록을 만들지 않으므로 종전엔 span 이 비어
-///      화면에서 사라졌다. `is_comment` 를 세워야 Slint 의 주석 렌더 분기가 살아난다 (V2-6).
+///      화면에서 사라졌다. `is_comment` 를 세워야 Slint 의 주석 렌더 분기가 살아난다 (MV-RD-06).
 fn unmapped_line(raw: &str) -> ProcessedLine {
     if raw.trim_start().starts_with("//") {
         let mut line = empty_processed_line(raw);
@@ -632,7 +632,7 @@ mod tests {
         assert!(lines[2].spans.is_empty(), "빈 줄은 span 을 만들지 않는다");
     }
 
-    /// 주석 라인은 AST 블록이 아니어도 `is_comment` 로 표시되어 렌더 분기가 살아난다 (V2-6).
+    /// 주석 라인은 AST 블록이 아니어도 `is_comment` 로 표시되어 렌더 분기가 살아난다 (MV-RD-06).
     #[test]
     fn comment_lines_are_marked_for_rendering() {
         let raw = vec![

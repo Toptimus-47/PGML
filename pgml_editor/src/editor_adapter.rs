@@ -139,7 +139,7 @@ fn span_to_slint(span: &pgml::span::SpanData) -> SpanData {
     };
     let mut flags = span.flags;
     // Why OBLIQUE 비트를 세우는가: 내장/시스템 한글 폰트에는 이탤릭 자형이 없어 `font-italic`
-    //      만으로는 한글이 기울지 않는다(수동 검증 V2-1). 비라틴 이탤릭만 표시 계층에
+    //      만으로는 한글이 기울지 않는다(수동 검증 MV-RD-01). 비라틴 이탤릭만 표시 계층에
     //      "합성 경사"로 위임한다 — 라틴은 실제 이탤릭 페이스가 있어 이중 기울임을 피한다.
     //      데이터 계층은 무변형이다(ADR-004 G7: 표시 문제는 표시 계층에서 해결).
     if span.flags.contains(pgml::span::FormatFlags::ITALIC) && !span.text.is_ascii() {

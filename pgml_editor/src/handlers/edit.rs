@@ -92,7 +92,7 @@ impl EditorHandlers {
             ui.set_document_text(full_restore.into());
             // Why 편집 버퍼까지 미는가: 활성 라인 TextInput 은 `active-line-text` 양방향
             //      버퍼로 텍스트를 유지한다 — 모델 갱신(150ms) 전에 눌러 주지 않으면
-            //      Tab 문자와 캐럿 이동이 화면에 보이지 않는다 (G1).
+            //      Tab 문자와 캐럿 이동이 화면에 보이지 않는다.
             ui.set_active_line_idx(idx as i32);
             ui.set_restore_cursor_idx(idx as i32);
             ui.set_restore_cursor_pos(caret as i32);
@@ -135,13 +135,13 @@ impl EditorHandlers {
     ///
     /// # 계약
     ///
-    /// - 선택이 이미 `open…close` 로 감싸져 있으면 태그를 **제거**한다(V1-4 부분 해제).
+    /// - 선택이 이미 `open…close` 로 감싸져 있으면 태그를 **제거**한다(MV-ED-04 부분 해제).
     /// - 캐럿이 해당 속성이 열린 구간 안이면 닫는 태그만 삽입해 서식을 끝낸다.
     /// - 표 구조 라인에는 절대 태그를 넣지 않는다 — 표 여는 태그를 감싸면 파서가 표를
-    ///   잃고 `[/TL]` 이 짝 없는 닫기 태그가 되어 문서 전체가 파싱 오류로 번진다(V2-5).
+    ///   잃고 `[/TL]` 이 짝 없는 닫기 태그가 되어 문서 전체가 파싱 오류로 번진다(MV-RD-05).
     ///   포커스된 셀이 있으면 셀 내용에 서식을 적용한다(위임).
     /// - 포커스된 TextInput 버퍼가 있으면 그 버퍼를 원본으로 쓴다 — 한글 IME 조합 중에는
-    ///   `raw_lines` 가 아직 조합 문자를 반영하지 못한다(V1-5).
+    ///   `raw_lines` 가 아직 조합 문자를 반영하지 못한다(MV-ED-05).
     pub(crate) fn apply_tag(&self, open_tag: &str, close_tag: &str) {
         let Some(ui) = self.ui.upgrade() else {
             return;
@@ -224,7 +224,7 @@ impl EditorHandlers {
         let Some(ui) = self.ui.upgrade() else { return };
         let idx = (ui.get_current_line() - 1).max(0) as usize;
 
-        // Why 라이브 버퍼 우선인가: 조합 중인 IME 문자열은 UI 버퍼에만 존재한다(V1-5).
+        // Why 라이브 버퍼 우선인가: 조합 중인 IME 문자열은 UI 버퍼에만 존재한다(MV-ED-05).
         let live = (ui.get_active_line_idx() == idx as i32)
             .then(|| ui.get_active_line_text().to_string());
         let source = match live {
@@ -318,7 +318,7 @@ impl EditorHandlers {
                         self.sync_document();
                         // Why 동기 모델 갱신인가: `current-line` 이 바뀌면 새 TextInput 이 생성되며
                         //      `init` 에서 모델의 `raw-text` 를 편집 버퍼로 복사한다. 디바운스에
-                        //      맡기면 새 줄 버퍼가 낡은 행 텍스트로 시작해 입력이 유실된다 (G1).
+                        //      맡기면 새 줄 버퍼가 낡은 행 텍스트로 시작해 입력이 유실된다.
                         self.refresh_model();
 
                         ui.set_current_line((idx + 1) as i32);
@@ -384,7 +384,7 @@ impl EditorHandlers {
                 self.push_history(Some(idx - 1)); // S4-5: 라인 병합 훅
                 self.sync_document();
                 // Why 동기 갱신: 병합으로 줄 수가 줄어든다 — 디바운스 전에 모델을 맞춰야
-                //      새 활성 줄 TextInput 이 올바른 원문으로 시작한다 (G1).
+                //      새 활성 줄 TextInput 이 올바른 원문으로 시작한다.
                 self.refresh_model();
 
                 ui.set_current_line(idx as i32);
@@ -409,7 +409,7 @@ pub(crate) struct TagApply {
 /// # 왜 순수 함수인가
 ///
 /// `apply_tag()` 는 Slint 핸들에 의존해 GUI 없이 검증할 수 없다. 토글 규칙(감싸기/해제/부분
-/// 해제)을 분리해야 수동 검증 G1(V1-2~V1-4)의 회귀를 단위 테스트로 고정할 수 있다.
+/// 해제)을 분리해야 수동 검증 MV-ED-02~MV-ED-04 의 회귀를 단위 테스트로 고정할 수 있다.
 ///
 /// # 토글 규칙
 ///
@@ -667,7 +667,7 @@ mod tests {
         assert_eq!(apply_inline_toggle("한글", 0, 7, "[B]", "[/B]"), None);
     }
 
-    /// 역방향 선택도 min/max 로 정규화되어 선택 구간만 감싸진다 (V1-2).
+    /// 역방향 선택도 min/max 로 정규화되어 선택 구간만 감싸진다 (MV-ED-02).
     #[test]
     fn toggle_wraps_reversed_selection() {
         let got = apply_inline_toggle("abc", 3, 1, "[B]", "[/B]").expect("유효 범위");
@@ -675,7 +675,7 @@ mod tests {
         assert_eq!((got.selection_start, got.selection_end), (4, 6));
     }
 
-    /// 선택이 이미 감싸져 있으면 태그를 제거한다 (V1-4 부분 해제).
+    /// 선택이 이미 감싸져 있으면 태그를 제거한다 (MV-ED-04 부분 해제).
     #[test]
     fn toggle_removes_wrapping_tags_on_selection() {
         let got = apply_inline_toggle("[B]abc[/B]", 0, 10, "[B]", "[/B]").expect("유효 범위");
@@ -706,7 +706,7 @@ mod tests {
         assert_eq!(got.caret, 15, "캐럿은 새 여는 태그 직후");
     }
 
-    /// 캐럿만 있을 때는 빈 쌍을 삽입하고 캐럿을 두 태그 사이에 둔다 (V1-3).
+    /// 캐럿만 있을 때는 빈 쌍을 삽입하고 캐럿을 두 태그 사이에 둔다 (MV-ED-03).
     #[test]
     fn toggle_at_caret_inserts_empty_pair() {
         let got = apply_inline_toggle("abc", 1, 1, "[I]", "[/I]").expect("유효 범위");

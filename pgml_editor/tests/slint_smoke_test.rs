@@ -359,7 +359,7 @@ fn slint_surface_delegates_format_checks_to_helper() {
         );
     }
     // 어댑터는 비트 정수를 전달한다(표면과 코어의 유일한 접점).
-    // Why 간접 확인인가: V2-1 합성 경사(OBLIQUE) 비트를 덧붙이면서 지역 변수 `flags` 를
+    // Why 간접 확인인가: MV-RD-01 합성 경사(OBLIQUE) 비트를 덧붙이면서 지역 변수 `flags` 를
     //      경유하게 됐다 — 계약은 "SpanData.flags 에 FormatFlags 비트가 실린다"이므로
     //      원천(`span.flags`)과 전달(`flags.bits()`)을 함께 확인한다.
     assert!(

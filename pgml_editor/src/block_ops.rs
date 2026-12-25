@@ -170,7 +170,7 @@ mod tests {
         assert_eq!(cycle_heading("[H3]제목").as_deref(), Some("제목"));
         // 범위 밖 레벨(H4~H6)은 H1 로 복귀한다.
         assert_eq!(cycle_heading("[H5]제목").as_deref(), Some("[H1]제목"));
-        // 들여쓴 라인은 접두를 보존한다(G1: 선행 공백 허용).
+        // 들여쓴 라인은 접두를 보존한다(ADR-004 G1: 선행 공백 허용).
         assert_eq!(cycle_heading("\t  본문").as_deref(), Some("\t  [H1]본문"));
     }
 

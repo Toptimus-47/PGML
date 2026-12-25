@@ -20,7 +20,7 @@ fn serialize_error_message(err: SerializeError) -> String {
 }
 
 /// 표 종료 태그 별칭(`[/TBL]`, `[/TL]`, `[/TB]`)을 인식한다.
-/// Why: 별칭 판정이 multiple 위치에 중복되면 규칙이 어긋난다 → 단일 술어로 통일 (WS2-a, G4).
+/// Why: 별칭 판정이 multiple 위치에 중복되면 규칙이 어긋난다 → 단일 술어로 통일 (WS2-a, ADR-004 G4).
 pub fn is_table_close_tag(line: &str) -> bool {
     let t = line.trim().to_uppercase();
     t.starts_with("[/TBL]") || t.starts_with("[/TL]") || t.starts_with("[/TB]")
@@ -45,7 +45,7 @@ pub struct TableEditViewModel {
     pub line_idx: usize,
     pub title: String,
     pub rows: Vec<Vec<String>>,
-    /// 원본 여는 태그 별칭(`TBL`/`TL`/`TB`). 직렬화 시 사용자 표기를 보존한다 (D1, G4).
+    /// 원본 여는 태그 별칭(`TBL`/`TL`/`TB`). 직렬화 시 사용자 표기를 보존한다 (D1, ADR-004 G4).
     pub tag: String,
     /// 제목 구분자(`(` / `:` / `;`). 제목이 없으면 `None`.
     pub title_delim: Option<char>,
@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn test_is_table_close_tag_aliases() {
-        // 세 별칭 모두 인식 (G4).
+        // 세 별칭 모두 인식 (ADR-004 G4).
         assert!(is_table_close_tag("[/TBL]"));
         assert!(is_table_close_tag("[/TL]"));
         assert!(is_table_close_tag("[/TB]"));

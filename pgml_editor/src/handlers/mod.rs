@@ -261,7 +261,7 @@ impl EditorHandlers {
     ///
     /// Why 별도 함수인가: `refresh_model()` 은 디바운스(타이핑) 경로에서도 호출된다. 그 경로에서
     ///      버퍼를 덮으면 한글 조합이 중단된다. **프로그램이 원문을 바꾼 경로**(태그 적용·Undo·
-    ///      포맷·치환·분할/병합·들여쓰기)에서만 호출해 화면을 즉시 동기화한다 (수동 검증 G1).
+    ///      포맷·치환·분할/병합·들여쓰기)에서만 호출해 화면을 즉시 동기화한다.
     pub(crate) fn sync_active_line_buffer(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
@@ -347,7 +347,7 @@ impl EditorHandlers {
         self.bump_version();
         self.sync_document();
         // Why 동기 갱신: 치환은 활성 라인 원문도 바꾼다 — 편집 버퍼(active-line-text)를
-        //      디바운스 없이 맞춰야 화면에서 치환 결과가 즉시 보인다 (G1).
+        //      디바운스 없이 맞춰야 화면에서 치환 결과가 즉시 보인다.
         self.refresh_model();
         self.sync_active_line_buffer();
         true
@@ -363,7 +363,7 @@ impl EditorHandlers {
         self.push_history(None);
         self.bump_version();
         self.sync_document();
-        // Why 동기 갱신: 활성 라인 포함 모든 라인의 치환 결과를 즉시 반영한다 (G1).
+        // Why 동기 갱신: 활성 라인 포함 모든 라인의 치환 결과를 즉시 반영한다.
         self.refresh_model();
         self.sync_active_line_buffer();
         count
@@ -527,7 +527,7 @@ impl EditorHandlers {
                 // Why: 무음 폴백 대신 사용자에게 한글 오류를 노출 (Sprint 1 T8)
                 self.notify_parse_error(&e.to_string());
                 // Why 원문 폴백인가: 빈 문서를 렌더하면 span 이 모두 사라져 **모든 라인의 표시가
-                //      소실**된다(수동 검증 G2). 편집 중 일시 문법 오류에도 화면·편집 경로는 유지한다.
+                //      소실**된다. 편집 중 일시 문법 오류에도 화면·편집 경로는 유지한다.
                 Rc::new(UIRenderer.render_raw_fallback(raw_lines))
             }
         };
@@ -642,7 +642,7 @@ impl EditorHandlers {
 
         // 툴바 스타일 버튼
         // Why 속성별 닫기 태그인가: `[/TC]` 는 **모든** 서식을 한꺼번에 해제해 부분 해제·중첩이
-        //      불가능했다(V1-4). `[/B]`/`[/I]`/`[/UL]` 는 렉서의 개별 닫기 경로와 1:1 이다.
+        //      불가능했다(MV-ED-04 · retired). `[/B]`/`[/I]`/`[/UL]` 는 렉서의 개별 닫기 경로와 1:1 이다.
         ui.on_bold_requested({
             let this = this.clone();
             move || this.apply_tag("[B]", "[/B]")
@@ -670,7 +670,7 @@ impl EditorHandlers {
             let this = this.clone();
             move || this.apply_tag("[C=red]", "[/C]")
         });
-        // Why (WS7-22): 제목·목록·인용·코드는 **블록** 태그다 — G1(라인 시작 전용) 때문에
+        // Why (WS7-22): 제목·목록·인용·코드는 **블록** 태그다 — ADR-004 G1(라인 시작 전용) 때문에
         //      인라인 토글로는 표현할 수 없다. 순수 변환(`block_ops`)으로 분리해 배선한다.
         ui.on_heading_requested({
             let this = this.clone();

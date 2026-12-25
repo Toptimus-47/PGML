@@ -118,7 +118,7 @@ mod tests {
         assert_eq!(format_lines(&raw), FormatOutcome::Unchanged);
     }
 
-    /// 예외 구간 — 표 말미 빈 셀 보존: 후행 탭 트리밍 금지(§1.6.2·G3).
+    /// 예외 구간 — 표 말미 빈 셀 보존: 후행 탭 트리밍 금지(§1.6.2·ADR-004 G3).
     #[test]
     fn preserves_table_trailing_empty_cell() {
         let raw = lines(&["[TL]", "A\tB\t", "[/TL]"]);
