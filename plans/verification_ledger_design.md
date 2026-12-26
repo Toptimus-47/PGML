@@ -38,7 +38,7 @@
 1. **`V1-4` 는 이미 해소된 항목이다.** 대시보드는 "UI 가 항상 `[/TC]` 만 생성하면 결함 후보"라고 적어 두었으나, 현재 툴바는 속성별 닫기 태그를 쓴다 — [`on_bold_requested`](../pgml_editor/src/handlers/mod.rs:646) 가 `[/B]`, 이어서 `[/UL]`·`[/CL]`·`[/HL]`·`[/C]` 를 각각 사용한다([`handlers/mod.rs`](../pgml_editor/src/handlers/mod.rs:644)).
 2. **`TS` 쪽도 낡았다.** `TS-1-7` 의 기대 결과는 `[B][/TC]` 삽입인데 현행 계약은 `[B][/B]` 다([`handlers/edit.rs`](../pgml_editor/src/handlers/edit.rs:711) `toggle_at_caret_inserts_empty_pair`). 따라서 복원은 "그대로 되살리기"가 아니라 **계약 정합 후 복원**이다.
 3. **완료 기록이 없는 승계처를 가리킨다.** `WS7-22`·`WS7-23`·`WS7-24` 는 완료 기록에 "`S4-8` 승계"라고 적었지만, 대시보드에는 서식 진입점 7종·본문 최대 폭·서식 묶음 접기·`Ctrl+B` 토글에 해당하는 항목이 없다(포커스 링만 `V6-5` 가 부분 커버).
-4. **`TS-6-3` 은 기대 결과가 계약과 정반대다.** Sprint 4 시나리오는 한글 이탤릭이 "기울지 않음"을 기대하지만, 현행 표시 계층은 비라틴 이탤릭에 합성 경사(`OBLIQUE`)를 적용한다([`editor_adapter.rs`](../pgml_editor/src/editor_adapter.rs:142)). 이 항목은 복원 대상이 아니라 **재기준화 또는 `retired`** 판정 대상이다.
+4. **`TS-6-3` 은 기대 결과가 계약과 정반대다.** Sprint 4 시나리오는 한글 이탤릭이 "기울지 않음"을 기대하지만, 현행 표시 계층은 비라틴 이탤릭에 합성 경사(`OBLIQUE`)를 적용한다([`editor_adapter.rs`](../pgml_editor/src/editor_adapter.rs:142)). 이 항목은 복원 대상이 아니라 **재기준화 또는 `retired`** 판정 대상이다. — **판정 확정(S9A-3):** `재기준화 + 병합`. 반전된 계약(한글 합성 경사)을 이미 판정하는 `MV-RD-01` 에 `TS-6-3` 을 병합해 `legacy` 에 남겼다 — 별도 `retired` 레코드를 만들면 같은 판정이 두 레코드에 중복된다(원칙 1).
 
 ### 1.2 왜 "기준서 신설"만으로는 부족한가
 
@@ -66,7 +66,7 @@ MV-<DOMAIN>-<NN>         예: MV-ED-03
 
 - `NN` 은 도메인별 2자리 일련번호. **재사용 금지**(폐기해도 번호를 다시 쓰지 않는다).
 - 정규식: `^MV-(ED|RD|SC|IO|EX|SF|PF|MS)-\d{2}$`
-- **번호 예약 (append 전용):** 이관이 도메인별 번호를 단조 증가시키므로, 후속 카드는 각 도메인의 **다음 빈 번호부터 append** 만 한다. v1 31항목 이관 종료 시점의 예약 시작점은 `ED-06` · `RD-07` · `SC-04` · `IO-06` · `EX-05` · `SF-06` · `PF-04` · `MS-01` 이다.
+- **번호 예약 (append 전용):** 이관이 도메인별 번호를 단조 증가시키므로, 후속 카드는 각 도메인의 **다음 빈 번호부터 append** 만 한다. `S9A-3`(TS 47항목 복원) 종료 시점의 예약 시작점은 `ED-37` · `RD-09` · `SC-07` · `IO-07` · `EX-05` · `SF-07` · `PF-06` · `MS-01` 이다(v1 이관 종료 시점은 `ED-06` · `RD-07` · `SC-04` · `IO-06` · `EX-05` · `SF-06` · `PF-04` · `MS-01` 이었다).
 
 ### 3.2 도메인 (판정 대상의 귀속 — 스프린트 아님)
 
@@ -317,7 +317,11 @@ flowchart TD
 
 1. `ledger.json` 골격 + 스키마 작성, `gaps` 에 **40항목 결손**을 실측 기록한다. — **완료:** [`manual_verification_ledger.json`](manual_verification_ledger.json) `gaps` 7건 합계 40, [`manual_verification_ledger.schema.json`](manual_verification_ledger.schema.json) 로 검증 통과(`jsonschema.validate` PASS)
 2. 기존 31항목을 `MV-ID` 로 이관하고 `legacy` 에 구 ID 를 남긴다. `V1-4` 는 `retired` 처리하고 사유를 `note` 에 적는다. — **완료:** `items` 31건(`MV-ED-01`~`MV-PF-03`) · `legacy` 31개 전역 유일 · `MV-ED-04`(`V1-4`) `retired` · `MV-SF-05` `risk` `defect`→`verify` 재판정 · 검사 1·2·5 PASS
-3. `TS` 47항목 중 미매핑분을 복원한다. **`TS-1-7` 처럼 현행 계약과 어긋난 기대 결과는 정정 후 복원**한다(정정 사실을 `note` 에 남긴다).
+3. `TS` 47항목 중 미매핑분을 복원한다. **`TS-1-7` 처럼 현행 계약과 어긋난 기대 결과는 정정 후 복원**한다(정정 사실을 `note` 에 남긴다). — **완료:** `items` 31 → **71건**(신규 40건 · `legacy` 78개 전역 유일 · `gaps` 40 → **0**). 신규 배분은 `ED` 31(`MV-ED-06`~`36`) · `SC` 3 · `PF` 2 · `RD` 2 · `SF` 1 · `IO` 1 이고, 부분 대응 7항목(`TS-2-1`↔`MV-PF-03` · `TS-6-1`/`6-2`/`6-3`↔`MV-RD-01` · `TS-7-1`↔`MV-IO-01` · `TS-7-2`↔`MV-IO-02` · `TS-7-3`↔`MV-EX-01`·`MV-EX-04`)은 기존 레코드의 `source`·`legacy` 확장으로 병합했다. 검사 1·2·3·5 PASS · TS-1-1~TS-7-6 47항목 매핑 누락 0.
+   - **정정 3건:** ① `TS-1-7` 기대 결과 `[B][/TC]` → `[B][/B]`([`handlers/edit.rs`](../pgml_editor/src/handlers/edit.rs:711)) ② `TS-7-4` 2모드 → **3모드**(`Wysiwyg`·`Hybrid`·`Text`, [`config.rs`](../pgml_editor/src/config.rs:17)) ③ `TS-7-5`(목록·인용·수평선)는 기존 레코드가 목록·코드블록만 커버해 **신규 `MV-RD-08`** 로 복원(인용·수평선 판정 공백 해소).
+   - **결함 등재 2건(`risk: defect`):** `MV-ED-14`(구 `TS-1-9`) — 표 행·열 추가 경로가 `push_history` 를 호출하지 않아 Undo 대상이 아니다([`handlers/table.rs`](../pgml_editor/src/handlers/table.rs:151)). `MV-ED-15`(구 `TS-1-10`) — 행 삭제 UI 진입점이 없고 `delete-requested` 는 표 전체 삭제다([`handlers/table.rs`](../pgml_editor/src/handlers/table.rs:263) · 모델 [`delete_row`](../pgml_editor/src/table_editor.rs:220) 미배선). 후속 결함 카드로 승계한다.
+   - **범위 밖 관찰 1건:** 검색·치환 토스트 문구가 i18n 키가 아니라 하드코딩이다([`handlers/mod.rs`](../pgml_editor/src/handlers/mod.rs:804)) — `locale=en` 에서 한국어가 잔존한다.
+   - **실측 정정:** 계획 단계의 "신규 39건 · 총 70건" 은 오산이다 — `TS-6-3` 병합(−1)과 `TS-7-5` 신규 레코드(+1)가 상쇄되어 **신규 40건 · 총 71건**이 실측값이다.
 4. `WS7-22`/`WS7-23`/`WS7-24` 신규 표면과 `WS7-21`/`WS7-25`/`WS7-26` 측정 항목을 추가한다.
 5. 생성기로 대시보드 v2 를 만들고 검사 5종을 통과시킨다.
 6. 기준서(`criteria.md`)를 작성한다 — 어휘·환경·증거·승격 절차.
