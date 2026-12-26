@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<!--
+  생성물 템플릿 — 이 파일은 **표현(셸·CSS·JS)** 만 담는다. **항목 사실은 0건**이다.
+  항목 사실 정본: plans/manual_verification_ledger.json (스키마: manual_verification_ledger.schema.json)
+  재생성: cargo test -p pgml_editor --test manual_verification_dashboard_test -- --ignored --nocapture
+  결과물: plans/manual_verification_dashboard.html (손으로 편집하지 않는다 — 검사 4 가 대장과 바이트 비교한다)
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PGML Editor — 수동 검증 대시보드 (v2)</title>
+<style>
+  /* 디자인 토큰은 제품 UI(theme.slint)에서 차용 — 캔버스 #d6e6f5 · 서피스 #f9faf4 · 액센트 #426745 */
+  :root{
+    --canvas:#d6e6f5;
+    --surface:#f9faf4;
+    --ink:#1f2a24;
+    --ink-soft:#4c5a52;
+    --line:#c7d6cf;
+    --accent:#426745;
+    --accent-soft:#a3cca3;
+    --warn:#8a5a12;
+    --warn-soft:#f6e7c6;
+    --danger:#8c2f2f;
+    --danger-soft:#f7d9d9;
+    --ok:#2f6b3a;
+    --ok-soft:#dcefdc;
+    --mute:#6b6f73;
+    --mute-soft:#eceef0;
+    --space-1:4px; --space-2:8px; --space-3:16px; --space-4:24px; --space-5:32px;
+    --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--canvas);
+    color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Nanum Gothic",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:var(--space-4) var(--space-3) 96px}
+
+  header.hero{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:var(--space-4);
+    margin-bottom:var(--space-3);
+  }
+  header.hero h1{margin:0 0 var(--space-2);font-size:26px;letter-spacing:-.01em}
+  header.hero p.lede{margin:0 0 var(--space-3);color:var(--ink-soft)}
+  .meta{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;
+    border:1px solid var(--line);background:#fff;border-radius:999px;
+    padding:3px 10px;font-size:13px;color:var(--ink-soft);white-space:nowrap;
+  }
+  .chip b{color:var(--ink);font-weight:600}
+  .chip.ok{background:var(--ok-soft);border-color:var(--accent-soft)}
+  .chip.warn{background:var(--warn-soft);border-color:#e3cf9f}
+  .chip.danger{background:var(--danger-soft);border-color:#e6b8b8}
+  .chip.mute{background:var(--mute-soft);border-color:#d4d8dc}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--space-2);margin-bottom:var(--space-3)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--space-3)}
+  .card .k{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft)}
+  .card .v{font-size:24px;font-weight:700;margin-top:2px}
+  .card .s{font-size:12px;color:var(--ink-soft)}
+
+  .toolbar{
+    position:sticky;top:0;z-index:20;
+    display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;
+    background:rgba(249,250,244,.94);backdrop-filter:blur(6px);
+    border:1px solid var(--line);border-radius:var(--radius);
+    padding:var(--space-2) var(--space-3);margin-bottom:var(--space-3);
+  }
+  .toolbar .grow{flex:1 1 auto}
+  button{
+    font:inherit;font-size:14px;cursor:pointer;
+    border:1px solid var(--accent);background:var(--accent);color:#fff;
+    padding:6px 12px;border-radius:8px;
+  }
+  button.ghost{background:#fff;color:var(--accent)}
+  button:focus-visible,label.switch:focus-within,input:focus-visible,textarea:focus-visible{
+    outline:3px solid var(--accent-soft);outline-offset:2px;
+  }
+  label.switch{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-soft)}
+
+  section.group{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    margin-bottom:var(--space-3);overflow:hidden;
+  }
+  section.group > h2{
+    margin:0;padding:var(--space-3);
+    font-size:17px;display:flex;gap:var(--space-2);align-items:baseline;flex-wrap:wrap;
+    border-bottom:1px solid var(--line);background:#fff;
+  }
+  section.group > h2 .code{font-family:var(--mono);font-size:13px;color:var(--ink-soft)}
+  section.group > h2 .count{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent)}
+
+  .item{
+    display:grid;grid-template-columns:34px 1fr;gap:var(--space-3);
+    padding:var(--space-3);border-bottom:1px solid var(--line);
+  }
+  .item:last-child{border-bottom:0}
+  .item.failed{background:var(--danger-soft)}
+  .item.passed{background:var(--ok-soft)}
+  .item.blocked{background:var(--mute-soft)}
+  .item.retired{background:#f4f4f2;color:var(--mute)}
+  .item.retired h3{text-decoration:line-through}
+  .item input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--accent)}
+  .item h3{margin:0 0 var(--space-1);font-size:16px;display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
+  .id{font-family:var(--mono);font-size:12px;color:var(--ink-soft);background:#eef3ef;border-radius:6px;padding:1px 6px}
+  .badge{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--ink-soft);background:#fff}
+  .badge.risk{background:var(--warn-soft);border-color:#e3cf9f;color:var(--warn)}
+  .badge.src{background:#eaf1ec;border-color:var(--accent-soft);color:var(--accent)}
+  .badge.blocked{background:var(--mute-soft);border-color:#d4d8dc;color:var(--mute)}
+  .badge.retired{background:#f4f4f2;border-color:#dcdcd8;color:var(--mute)}
+  .badge.auto{background:#e8eef7;border-color:#c2d2e8;color:#2f4e6b}
+  .badge.thr{background:#fff;border-color:var(--line);color:var(--ink)}
+  ol.steps{margin:var(--space-1) 0 var(--space-2);padding-left:20px}
+  ol.steps li{margin:2px 0}
+  .expect,.failif{font-size:14px;background:#fff;padding:var(--space-2) var(--space-3);border-radius:0 8px 8px 0}
+  .expect{border-left:3px solid var(--accent-soft)}
+  .failif{border-left:3px solid #e6b8b8;margin-top:var(--space-1)}
+  .expect b{color:var(--accent)}
+  .failif b{color:var(--danger)}
+  .facts{margin-top:var(--space-2);font-size:12.5px;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:var(--space-2)}
+  .facts code{font-family:var(--mono);font-size:12px;background:#eef3ef;padding:1px 5px;border-radius:5px}
+  .ledger-note{margin-top:var(--space-2);font-size:12.5px;color:var(--ink-soft);background:#fff;border:1px dashed var(--line);border-radius:8px;padding:var(--space-2) var(--space-3)}
+  .result{display:flex;gap:var(--space-2);align-items:center;margin-top:var(--space-2);flex-wrap:wrap}
+  .verdict{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+  .verdict label{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:13px;cursor:pointer;border-right:1px solid var(--line)}
+  .verdict label:last-child{border-right:0}
+  .verdict input{accent-color:var(--accent)}
+  .verdict.disabled label{color:var(--mute);cursor:not-allowed}
+  textarea.noteInput{
+    width:100%;min-height:38px;resize:vertical;font:inherit;font-size:13px;
+    border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;color:var(--ink);
+  }
+  .hidden{display:none !important}
+
+  .cmd{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:var(--space-3);margin-bottom:var(--space-3)}
+  .cmd h2{margin:0 0 var(--space-2);font-size:16px}
+  .cmd pre{margin:6px 0 var(--space-2);overflow:auto;background:#eef3ef;border-radius:8px;padding:var(--space-2) var(--space-3);font-family:var(--mono);font-size:12.5px;line-height:1.5}
+  table.grid{width:100%;border-collapse:collapse;font-size:14px}
+  table.grid th,table.grid td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  table.grid th{background:#fff;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft)}
+  table.grid td.num{text-align:right;font-family:var(--mono)}
+  footer{color:var(--ink-soft);font-size:13px;border-top:1px solid var(--line);padding-top:var(--space-3);margin-top:var(--space-4)}
+
+  @media print{
+    body{background:#fff}
+    .toolbar,.verdict,textarea.noteInput{display:none !important}
+    section.group,.card,header.hero,.cmd{border-color:#bbb;break-inside:avoid}
+    .item{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>PGML Editor — 수동 검증 대시보드</h1>
+  <p class="lede">
+    <b>이 문서의 목적은 하나입니다.</b> 자동 테스트로 <b>증명할 수 없는</b> 항목만 모아 두었습니다.
+    화면·인쇄물·체감 성능은 코드가 단정할 수 없으므로, 완료 선언 권한은 사용자에게 있습니다(<code>F4</code> 원칙).
+    판정과 메모는 이 브라우저에만 저장되며(로컬 전용 · 저장소 산출물 아님), 상단의 “요약 복사”로 결과를 그대로 전달하실 수 있습니다.
+  </p>
+  <div class="meta" id="meta"></div>
+</header>
+
+<div class="cards" id="cards"></div>
+
+<div class="toolbar">
+  <label class="switch"><input type="checkbox" id="onlyOpen"> 미완료만 보기</label>
+  <label class="switch"><input type="checkbox" id="onlyRisk"> 결함 후보만 보기</label>
+  <label class="switch"><input type="checkbox" id="onlyBlocked"> 판정 불가만 보기</label>
+  <span class="grow"></span>
+  <button class="ghost" id="btnReset" type="button">기록 초기화</button>
+  <button class="ghost" id="btnCopy" type="button">요약 복사</button>
+  <button id="btnPrint" type="button">인쇄 / PDF 저장</button>
+</div>
+
+<div class="cmd">
+  <h2>대장에서 읽어 온 사실 — 손으로 관리하지 않습니다</h2>
+  <table class="grid">
+    <thead><tr><th>항목</th><th>값</th><th>출처</th></tr></thead>
+    <tbody>
+      <tr><td>정본</td><td class="num"><code>plans/manual_verification_ledger.json</code></td><td>항목 사실은 이 파일에만 있다</td></tr>
+      <tr><td>형식 계약</td><td class="num"><code>plans/manual_verification_ledger.schema.json</code></td><td>필수 필드·어휘·ID 정규식</td></tr>
+      <tr><td>저장 키</td><td class="num"><code id="storeKeyCell"></code></td><td>대장의 <code>store_key</code> (하드코딩 금지)</td></tr>
+      <tr><td>이 대시보드</td><td class="num">생성물</td><td><code>manual_verification_dashboard.template.html</code> + 대장 → 생성기</td></tr>
+    </tbody>
+  </table>
+  <p style="margin:var(--space-2) 0 0;font-size:13px;color:var(--ink-soft)">
+    <b>판정 불가(하네스 미도입) 항목</b>은 판정 입력이 잠깁니다 — GUI 하네스를 도입하지 않은 상태(<code>D-S8-5</code>)에서는
+    측정 자체가 불가능하므로, 통과/실패로 세면 기록이 거짓이 됩니다. <b>폐기(<code>retired</code>)** 항목도 판정 대상에서 빠집니다.
+  </p>
+</div>
+
+<div id="gaps"></div>
+
+<div id="groups"></div>
+
+<!-- 주입 지점 — 생성기가 이 자리에 대장 JSON 을 넣는다. 템플릿 자체에는 항목 데이터가 0건이다. -->
+<script type="application/json" id="ledger-data">/*__LEDGER_PAYLOAD__*/</script>
+
+<footer>
+  <p><b>정직성 고지.</b> 이 대시보드의 모든 항목은 “자동 테스트로 판정 불가”로 분류된 것입니다. 통과로 표시하시면 그 판단의 근거는 사용자 관찰이며, 실패로 표시하시면 해당 항목은 결함으로 승격되어 원장(<code>plans/project_backlog.md</code>)에 등재해야 합니다.</p>
+  <p><b>생성물입니다.</b> 이 HTML 을 손으로 편집하면 검사 4(대장 → 대시보드 재생성 비교)가 실패합니다. 항목을 고치려면 대장을 고치고 생성기를 다시 실행하세요.</p>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* 데이터는 JS 리터럴이 아니라 <script type="application/json"> 블록으로 주입된다 —
+     리터럴 파싱(문자열 이스케이프·행 구분자) 리스크를 없애기 위해서다.
+     주입 형식: { store_key, domains:[], items:[], gaps:[], legacy:{} } */
+  var LEDGER = JSON.parse(document.getElementById("ledger-data").textContent);
+
+  /* v1 저장 키 — 이행 전용으로만 읽는다(삭제하지 않는다: 되돌리기 보존 · D5=A). */
+  var LEGACY_STORE_KEY = "pgml.manual-verify.v1";
+
+  var storeKey = LEDGER.store_key;
+  var domains = LEDGER.domains || [];
+  var items = LEDGER.items || [];
+  var gaps = LEDGER.gaps || [];
+  var legacyMap = LEDGER.legacy || {};
+
+  var state = load();
+
+  function readKey(k){
+    try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; }
+    catch(e){ return {}; }
+  }
+  function writeKey(k, v){
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){ /* 사생활 모드 등 */ }
+  }
+  function load(){
+    var cur = readKey(storeKey);
+    if(Object.keys(cur).length === 0){
+      var old = readKey(LEGACY_STORE_KEY);
+      if(Object.keys(old).length > 0){
+        cur = migrate(old);
+        writeKey(storeKey, cur);
+      }
+    }
+    return cur;
+  }
+  /* 구 판정을 대장의 legacy 맵으로 MV-ID 에 옮긴다. 맵은 전역 유일(검사 2)이라 이행이 결정적이다. */
+  function migrate(old){
+    var out = {};
+    Object.keys(old).forEach(function(oldId){
+      var newId = legacyMap[oldId];
+      if(!newId) return;
+      var e = old[oldId] || {};
+      out[newId] = { verdict: e.verdict || "", note: e.note || "" };
+    });
+    return out;
+  }
+  function save(){ writeKey(storeKey, state); }
+  function entry(id){
+    if(!state[id]) state[id] = { verdict:"", note:"" };
+    return state[id];
+  }
+
+  // Why \u0026 표기인가: 이 파일은 편집 과정에서 HTML 엔티티가 문자로 디코드되므로,
+  //      엔티티 문자열을 소스에 직접 쓰면 속성이 깨진다. 코드포인트로 조립해 그 문제를 피한다.
+  function esc(s){
+    return String(s)
+      .replace(/&/g, "\u0026amp;")
+      .replace(/</g, "\u0026lt;")
+      .replace(/>/g, "\u0026gt;")
+      .replace(/"/g, "\u0026quot;");
+  }
+
+  function isBlocked(it){ return it.measure === "harness"; }
+  function isRetired(it){ return it.status === "retired"; }
+  function isJudgeable(it){ return !isBlocked(it) && !isRetired(it); }
+
+  function itemsOf(code){
+    return items.filter(function(it){ return it.domain === code; });
+  }
+
+  function itemHtml(it){
+    var e = entry(it.id);
+    var blocked = isBlocked(it);
+    var retired = isRetired(it);
+
+    var badges = '<span class="badge src">' + esc((it.source || []).join(" · ")) + '</span>';
+    if(it.risk === "defect") badges += '<span class="badge risk">결함 후보</span>';
+    if(blocked) badges += '<span class="badge blocked">판정 불가 — 하네스 미도입</span>';
+    if(retired) badges += '<span class="badge retired">폐기 (retired)</span>';
+    if(it.measure === "auto") badges += '<span class="badge auto">자동 판정</span>';
+    if(it.threshold){
+      badges += '<span class="badge thr">임계 ' + esc(it.threshold.value + " " + it.threshold.unit) +
+                ' (±' + esc(it.threshold.tolerance) + ')</span>';
+    }
+
+    var steps = (it.steps || []).map(function(s){ return "<li>" + esc(s) + "</li>"; }).join("");
+
+    var env = it.env || {};
+    var facts = '<div class="facts">' +
+      '<span>환경 <code>' + esc(env.profile || "-") + '</code>' +
+      '<code>' + esc(env.viewport || "-") + '</code>' +
+      '<code>dpi ' + esc(env.dpi || "-") + '</code>' +
+      '<code>' + esc(env.locale || "-") + '</code>' +
+      '<code>fonts ' + esc(env.fonts || "-") + '</code></span>' +
+      '<span>판정 수단 <code>' + esc(it.measure) + '</code></span>' +
+      (it.ledger_ref ? '<span>원장 <code>' + esc(it.ledger_ref) + '</code></span>' : '') +
+      ((it.legacy && it.legacy.length) ? '<span>구 ID <code>' + esc(it.legacy.join(" · ")) + '</code></span>' : '') +
+      '</div>';
+
+    var evidence = '<div class="facts"><span>요구 증거 <code>' +
+      esc((it.evidence || []).join(" · ")) + '</code></span></div>';
+
+    var result;
+    if(blocked){
+      result = '<div class="result"><span class="badge blocked">판정 불가 — GUI 하네스 미도입(<code>D-S8-5</code>)</span></div>';
+    } else if(retired){
+      result = '<div class="result"><span class="badge retired">폐기된 항목 — 판정 대상이 아닙니다</span></div>';
+    } else {
+      result = '<div class="result">' +
+        '<span class="verdict" role="group" aria-label="' + it.id + ' 판정">' +
+          '<label><input type="radio" name="v-' + it.id + '" value="pass" data-id="' + it.id + '" ' + (e.verdict === "pass" ? "checked" : "") + '> 통과</label>' +
+          '<label><input type="radio" name="v-' + it.id + '" value="fail" data-id="' + it.id + '" ' + (e.verdict === "fail" ? "checked" : "") + '> 실패</label>' +
+          '<label><input type="radio" name="v-' + it.id + '" value="" data-id="' + it.id + '" ' + (!e.verdict ? "checked" : "") + '> 미판정</label>' +
+        '</span>' +
+        '</div>' +
+        '<div style="margin-top:var(--space-2)"><textarea class="noteInput" data-id="' + it.id +
+        '" placeholder="관찰 메모 (예: 2번째 열 입력이 3번째로 밀림 · 1440x900 기준)" aria-label="' + it.id +
+        ' 메모">' + esc(e.note || "") + '</textarea></div>';
+    }
+
+    var cls = "item";
+    if(!blocked && !retired){
+      var v = (state[it.id] || {}).verdict || "";
+      if(v === "pass") cls += " passed";
+      if(v === "fail") cls += " failed";
+    }
+    if(blocked) cls += " blocked";
+    if(retired) cls += " retired";
+
+    return '<article class="' + cls + '" id="item-' + it.id + '" data-risk="' + esc(it.risk) +
+           '" data-verdict="' + esc(e.verdict || "") + '" data-blocked="' + (blocked ? "1" : "0") +
+           '" data-judgeable="' + (isJudgeable(it) ? "1" : "0") + '">' +
+      '<input type="checkbox" class="toggle" data-id="' + it.id + '" aria-label="' + it.id + ' 검증 완료" ' +
+        (isJudgeable(it) && e.verdict ? "checked" : "") + (isJudgeable(it) ? "" : " disabled") + '>' +
+      '<div>' +
+        '<h3><span class="id">' + it.id + '</span> ' + esc(it.title) + ' ' + badges + '</h3>' +
+        '<ol class="steps">' + steps + '</ol>' +
+        '<div class="expect"><b>기대 결과 —</b> ' + esc(it.expect) + '</div>' +
+        '<div class="failif"><b>실패 판정 —</b> ' + esc(it.fail_if) + '</div>' +
+        facts + evidence +
+        (it.note ? '<div class="ledger-note">' + esc(it.note) + '</div>' : '') +
+        result +
+      '</div>' +
+    '</article>';
+  }
+
+  function render(){
+    document.getElementById("storeKeyCell").textContent = storeKey;
+
+    var meta = '<span class="chip"><b>항목</b> ' + items.length + '건</span>' +
+      '<span class="chip"><b>도메인</b> ' + domains.length + '개</span>' +
+      '<span class="chip ' + (gaps.length ? "warn" : "ok") + '"><b>결손(gaps)</b> ' + gaps.length + '건</span>' +
+      '<span class="chip ' + (items.filter(isBlocked).length ? "mute" : "ok") + '"><b>판정 불가</b> ' +
+        items.filter(isBlocked).length + '건</span>' +
+      '<span class="chip mute"><b>저장 키</b> ' + esc(storeKey) + '</span>';
+    document.getElementById("meta").innerHTML = meta;
+
+    var gapsEl = document.getElementById("gaps");
+    gapsEl.innerHTML = gaps.length
+      ? '<div class="cmd"><h2>결손 목록 — 대장에 매핑되지 않은 출처</h2><pre>' +
+        esc(JSON.stringify(gaps, null, 2)) + '</pre></div>'
+      : '';
+
+    var groupsEl = document.getElementById("groups");
+    var html = "";
+    domains.forEach(function(d){
+      var list = itemsOf(d.code);
+      if(list.length === 0) return;
+      html += '<section class="group" data-domain="' + d.code + '">';
+      html += '<h2><span class="code">' + esc(d.code) + '</span> — ' + esc(d.label) +
+              ' <span class="count" id="cnt-' + d.code + '"></span></h2>';
+      list.forEach(function(it){ html += itemHtml(it); });
+      html += '</section>';
+    });
+    groupsEl.innerHTML = html;
+    wire();
+    refreshCounts();
+  }
+
+  function wire(){
+    document.querySelectorAll("input.toggle").forEach(function(cb){
+      cb.addEventListener("change", function(){
+        if(cb.disabled) return;
+        var e = entry(cb.dataset.id);
+        e.verdict = cb.checked ? (e.verdict || "pass") : "";
+        save();
+        var y = document.querySelector('input[name="v-' + cb.dataset.id + '"][value="' + (e.verdict || "") + '"]');
+        if(y) y.checked = true;
+        paint(cb.dataset.id);
+        refreshCounts();
+      });
+    });
+    document.querySelectorAll('input[type=radio]').forEach(function(r){
+      r.addEventListener("change", function(){
+        var e = entry(r.dataset.id);
+        e.verdict = r.value;
+        save();
+        var t = document.querySelector('input.toggle[data-id="' + r.dataset.id + '"]');
+        if(t) t.checked = !!r.value;
+        paint(r.dataset.id);
+        refreshCounts();
+      });
+    });
+    document.querySelectorAll("textarea.noteInput").forEach(function(t){
+      t.addEventListener("input", function(){
+        entry(t.dataset.id).note = t.value;
+        save();
+      });
+    });
+  }
+
+  function paint(id){
+    var el = document.getElementById("item-" + id);
+    if(!el) return;
+    var v = entry(id).verdict;
+    el.dataset.verdict = v;
+    el.classList.toggle("passed", v === "pass");
+    el.classList.toggle("failed", v === "fail");
+  }
+
+  function refreshCounts(){
+    var judgeable = items.filter(isJudgeable);
+    var blocked = items.filter(isBlocked);
+    var retired = items.filter(isRetired);
+    var done = 0, pass = 0, fail = 0;
+    judgeable.forEach(function(it){
+      var v = (state[it.id] || {}).verdict || "";
+      if(v) done++;
+      if(v === "pass") pass++;
+      if(v === "fail") fail++;
+    });
+
+    document.getElementById("cards").innerHTML =
+      card("총 항목", items.length, "도메인 " + domains.length + "개") +
+      card("판정 가능", judgeable.length, "판정 불가 " + blocked.length + " · 폐기 " + retired.length) +
+      card("판정 완료", done, "통과 " + pass + " · 실패 " + fail) +
+      card("남은 항목", judgeable.length - done, "미판정") +
+      card("결함 후보", items.filter(function(i){ return i.risk === "defect"; }).length, "실패가 정상일 수 있음") +
+      card("판정 불가", blocked.length, "하네스 미도입 · D-S8-5");
+
+    domains.forEach(function(d){
+      var el = document.getElementById("cnt-" + d.code);
+      if(!el) return;
+      var list = itemsOf(d.code);
+      var judged = list.filter(isJudgeable);
+      var d2 = judged.filter(function(i){ return ((state[i.id] || {}).verdict || "") !== ""; }).length;
+      el.textContent = d2 + " / " + judged.length + " (전체 " + list.length + ")";
+    });
+    applyFilters();
+  }
+
+  function card(k, v, s){
+    return '<div class="card"><div class="k">' + esc(k) + '</div><div class="v">' + v +
+           '</div><div class="s">' + esc(s || "") + '</div></div>';
+  }
+
+  function applyFilters(){
+    var onlyOpen = document.getElementById("onlyOpen").checked;
+    var onlyRisk = document.getElementById("onlyRisk").checked;
+    var onlyBlocked = document.getElementById("onlyBlocked").checked;
+    document.querySelectorAll("article.item").forEach(function(el){
+      var v = el.dataset.verdict || "";
+      var hide = (onlyOpen && v !== "") ||
+                 (onlyRisk && el.dataset.risk !== "defect") ||
+                 (onlyBlocked && el.dataset.blocked !== "1");
+      el.classList.toggle("hidden", hide);
+    });
+    document.querySelectorAll("section.group").forEach(function(g){
+      var visible = g.querySelectorAll("article.item:not(.hidden)").length;
+      g.classList.toggle("hidden", visible === 0);
+    });
+  }
+
+  document.getElementById("onlyOpen").addEventListener("change", applyFilters);
+  document.getElementById("onlyRisk").addEventListener("change", applyFilters);
+  document.getElementById("onlyBlocked").addEventListener("change", applyFilters);
+
+  document.getElementById("btnReset").addEventListener("click", function(){
+    if(!confirm("모든 판정과 메모를 지웁니다. 계속할까요?")) return;
+    state = {};
+    save();
+    render();
+  });
+
+  document.getElementById("btnPrint").addEventListener("click", function(){ window.print(); });
+
+  document.getElementById("btnCopy").addEventListener("click", function(){
+    var labelOf = {};
+    domains.forEach(function(d){ labelOf[d.code] = d.label; });
+    var lines = ["# PGML Editor 수동 검증 결과", ""];
+    domains.forEach(function(d){
+      var list = itemsOf(d.code);
+      if(list.length === 0) return;
+      lines.push("## " + d.code + " " + (labelOf[d.code] || ""));
+      list.forEach(function(it){
+        var e = state[it.id] || {};
+        var verdict;
+        if(isBlocked(it)) verdict = "판정 불가";
+        else if(isRetired(it)) verdict = "폐기";
+        else verdict = e.verdict === "pass" ? "통과" : (e.verdict === "fail" ? "실패" : "미판정");
+        var note = (e.note || "").trim();
+        lines.push("- [" + verdict + "] " + it.id + " " + it.title + (note ? " — " + note : ""));
+      });
+      lines.push("");
+    });
+    var text = lines.join("\n");
+    var done = function(){ alert("요약을 클립보드에 복사했습니다."); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(text); });
+    } else { fallback(text); }
+    function fallback(t){
+      var ta = document.createElement("textarea");
+      ta.value = t; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch(e){ alert("복사 실패 — 아래 내용을 직접 복사하세요.\n\n" + t); }
+      document.body.removeChild(ta);
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

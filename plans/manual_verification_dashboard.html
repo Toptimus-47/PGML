@@ -1,9 +1,15 @@
 <!DOCTYPE html>
+<!--
+  생성물 템플릿 — 이 파일은 **표현(셸·CSS·JS)** 만 담는다. **항목 사실은 0건**이다.
+  항목 사실 정본: plans/manual_verification_ledger.json (스키마: manual_verification_ledger.schema.json)
+  재생성: cargo test -p pgml_editor --test manual_verification_dashboard_test -- --ignored --nocapture
+  결과물: plans/manual_verification_dashboard.html (손으로 편집하지 않는다 — 검사 4 가 대장과 바이트 비교한다)
+-->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PGML Editor — 수동 검증 대시보드</title>
+<title>PGML Editor — 수동 검증 대시보드 (v2)</title>
 <style>
   /* 디자인 토큰은 제품 UI(theme.slint)에서 차용 — 캔버스 #d6e6f5 · 서피스 #f9faf4 · 액센트 #426745 */
   :root{
@@ -20,6 +26,8 @@
     --danger-soft:#f7d9d9;
     --ok:#2f6b3a;
     --ok-soft:#dcefdc;
+    --mute:#6b6f73;
+    --mute-soft:#eceef0;
     --space-1:4px; --space-2:8px; --space-3:16px; --space-4:24px; --space-5:32px;
     --radius:10px;
     --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
@@ -53,6 +61,7 @@
   .chip.ok{background:var(--ok-soft);border-color:var(--accent-soft)}
   .chip.warn{background:var(--warn-soft);border-color:#e3cf9f}
   .chip.danger{background:var(--danger-soft);border-color:#e6b8b8}
+  .chip.mute{background:var(--mute-soft);border-color:#d4d8dc}
 
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--space-2);margin-bottom:var(--space-3)}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--space-3)}
@@ -88,7 +97,7 @@
     font-size:17px;display:flex;gap:var(--space-2);align-items:baseline;flex-wrap:wrap;
     border-bottom:1px solid var(--line);background:#fff;
   }
-  section.group > h2 .desc{font-size:13px;font-weight:400;color:var(--ink-soft)}
+  section.group > h2 .code{font-family:var(--mono);font-size:13px;color:var(--ink-soft)}
   section.group > h2 .count{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent)}
 
   .item{
@@ -98,25 +107,36 @@
   .item:last-child{border-bottom:0}
   .item.failed{background:var(--danger-soft)}
   .item.passed{background:var(--ok-soft)}
+  .item.blocked{background:var(--mute-soft)}
+  .item.retired{background:#f4f4f2;color:var(--mute)}
+  .item.retired h3{text-decoration:line-through}
   .item input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--accent)}
   .item h3{margin:0 0 var(--space-1);font-size:16px;display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
   .id{font-family:var(--mono);font-size:12px;color:var(--ink-soft);background:#eef3ef;border-radius:6px;padding:1px 6px}
   .badge{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--ink-soft);background:#fff}
   .badge.risk{background:var(--warn-soft);border-color:#e3cf9f;color:var(--warn)}
   .badge.src{background:#eaf1ec;border-color:var(--accent-soft);color:var(--accent)}
-  .badge.rel{background:#e8eef7;border-color:#c2d2e8;color:#2f4e6b}
+  .badge.blocked{background:var(--mute-soft);border-color:#d4d8dc;color:var(--mute)}
+  .badge.retired{background:#f4f4f2;border-color:#dcdcd8;color:var(--mute)}
+  .badge.auto{background:#e8eef7;border-color:#c2d2e8;color:#2f4e6b}
+  .badge.thr{background:#fff;border-color:var(--line);color:var(--ink)}
   ol.steps{margin:var(--space-1) 0 var(--space-2);padding-left:20px}
   ol.steps li{margin:2px 0}
-  .expect{font-size:14px;background:#fff;border-left:3px solid var(--accent-soft);padding:var(--space-2) var(--space-3);border-radius:0 8px 8px 0}
+  .expect,.failif{font-size:14px;background:#fff;padding:var(--space-2) var(--space-3);border-radius:0 8px 8px 0}
+  .expect{border-left:3px solid var(--accent-soft)}
+  .failif{border-left:3px solid #e6b8b8;margin-top:var(--space-1)}
   .expect b{color:var(--accent)}
-  .evidence{margin-top:var(--space-2);font-size:13px;color:var(--ink-soft)}
-  .evidence code,.cmd code{font-family:var(--mono);font-size:12px;background:#eef3ef;padding:1px 5px;border-radius:5px}
+  .failif b{color:var(--danger)}
+  .facts{margin-top:var(--space-2);font-size:12.5px;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:var(--space-2)}
+  .facts code{font-family:var(--mono);font-size:12px;background:#eef3ef;padding:1px 5px;border-radius:5px}
+  .ledger-note{margin-top:var(--space-2);font-size:12.5px;color:var(--ink-soft);background:#fff;border:1px dashed var(--line);border-radius:8px;padding:var(--space-2) var(--space-3)}
   .result{display:flex;gap:var(--space-2);align-items:center;margin-top:var(--space-2);flex-wrap:wrap}
   .verdict{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
   .verdict label{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:13px;cursor:pointer;border-right:1px solid var(--line)}
   .verdict label:last-child{border-right:0}
   .verdict input{accent-color:var(--accent)}
-  textarea.note{
+  .verdict.disabled label{color:var(--mute);cursor:not-allowed}
+  textarea.noteInput{
     width:100%;min-height:38px;resize:vertical;font:inherit;font-size:13px;
     border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;color:var(--ink);
   }
@@ -133,7 +153,7 @@
 
   @media print{
     body{background:#fff}
-    .toolbar,.verdict,textarea.note{display:none !important}
+    .toolbar,.verdict,textarea.noteInput{display:none !important}
     section.group,.card,header.hero,.cmd{border-color:#bbb;break-inside:avoid}
     .item{break-inside:avoid}
   }
@@ -147,15 +167,9 @@
   <p class="lede">
     <b>이 문서의 목적은 하나입니다.</b> 자동 테스트로 <b>증명할 수 없는</b> 항목만 모아 두었습니다.
     화면·인쇄물·체감 성능은 코드가 단정할 수 없으므로, 완료 선언 권한은 사용자에게 있습니다(<code>F4</code> 원칙).
-    체크와 메모는 이 브라우저에 자동 저장되며(로컬 전용), 상단의 “요약 복사”로 결과를 그대로 전달하실 수 있습니다.
+    판정과 메모는 이 브라우저에만 저장되며(로컬 전용 · 저장소 산출물 아님), 상단의 “요약 복사”로 결과를 그대로 전달하실 수 있습니다.
   </p>
-  <div class="meta">
-    <span class="chip"><b>대상</b> 회차: 렉서 분할 + A1~A4</span>
-    <span class="chip ok"><b>자동 게이트</b> 403 passed / 0 failed</span>
-    <span class="chip ok"><b>clippy</b> 경고 0</span>
-    <span class="chip warn"><b>fmt</b> 착수 전부터 실패 (전역 276 diffs)</span>
-    <span class="chip danger"><b>O(n²)</b> 토큰화 — <code>PERF-1</code></span>
-  </div>
+  <div class="meta" id="meta"></div>
 </header>
 
 <div class="cards" id="cards"></div>
@@ -163,6 +177,7 @@
 <div class="toolbar">
   <label class="switch"><input type="checkbox" id="onlyOpen"> 미완료만 보기</label>
   <label class="switch"><input type="checkbox" id="onlyRisk"> 결함 후보만 보기</label>
+  <label class="switch"><input type="checkbox" id="onlyBlocked"> 판정 불가만 보기</label>
   <span class="grow"></span>
   <button class="ghost" id="btnReset" type="button">기록 초기화</button>
   <button class="ghost" id="btnCopy" type="button">요약 복사</button>
@@ -170,27 +185,2901 @@
 </div>
 
 <div class="cmd">
-  <h2>자동 검증으로 이미 확인된 것 — 다시 확인하지 않으셔도 됩니다</h2>
+  <h2>대장에서 읽어 온 사실 — 손으로 관리하지 않습니다</h2>
   <table class="grid">
-    <thead><tr><th>항목</th><th>결과(실행 출력)</th><th>재현 명령</th></tr></thead>
+    <thead><tr><th>항목</th><th>값</th><th>출처</th></tr></thead>
     <tbody>
-      <tr><td>전체 테스트</td><td class="num">403 passed / 0 failed</td><td><code>cargo test --workspace</code></td></tr>
-      <tr><td>정적 검사</td><td class="num">경고 0</td><td><code>cargo clippy --workspace --all-targets -- -D warnings</code></td></tr>
-      <tr><td>렉서 계약(신규 6건 포함)</td><td class="num">28 passed</td><td><code>cargo test -p pgml --lib lexer</code></td></tr>
-      <tr><td>성능 계측(debug, 1회)</td><td class="num">1k→10k 라인에서 토큰화 ×126</td><td><code>PERF_SIZES=1000,10000 PERF_REPEATS=1 cargo test -p pgml_editor --test perf_baseline_test -- --ignored --nocapture</code></td></tr>
-      <tr><td>표 규칙 왕복·포맷 불변식·중첩·래핑</td><td class="num">382 passed(위 403에 포함)</td><td><code>cargo test --workspace</code></td></tr>
+      <tr><td>정본</td><td class="num"><code>plans/manual_verification_ledger.json</code></td><td>항목 사실은 이 파일에만 있다</td></tr>
+      <tr><td>형식 계약</td><td class="num"><code>plans/manual_verification_ledger.schema.json</code></td><td>필수 필드·어휘·ID 정규식</td></tr>
+      <tr><td>저장 키</td><td class="num"><code id="storeKeyCell"></code></td><td>대장의 <code>store_key</code> (하드코딩 금지)</td></tr>
+      <tr><td>이 대시보드</td><td class="num">생성물</td><td><code>manual_verification_dashboard.template.html</code> + 대장 → 생성기</td></tr>
     </tbody>
   </table>
   <p style="margin:var(--space-2) 0 0;font-size:13px;color:var(--ink-soft)">
-    반대로 <b>아래 항목은 자동화하지 않았습니다.</b> 화면 픽셀·인쇄 결과·입력기(IME)·체감 지연은 GUI 하네스를 도입하지 않았기 때문입니다(<code>D-S8-5=A</code>).
+    <b>판정 불가(하네스 미도입) 항목</b>은 판정 입력이 잠깁니다 — GUI 하네스를 도입하지 않은 상태(<code>D-S8-5</code>)에서는
+    측정 자체가 불가능하므로, 통과/실패로 세면 기록이 거짓이 됩니다. <b>폐기(<code>retired</code>)** 항목도 판정 대상에서 빠집니다.
   </p>
 </div>
 
+<div id="gaps"></div>
+
 <div id="groups"></div>
+
+<!-- 주입 지점 — 생성기가 이 자리에 대장 JSON 을 넣는다. 템플릿 자체에는 항목 데이터가 0건이다. -->
+<script type="application/json" id="ledger-data">{
+  "domains": [
+    {
+      "code": "ED",
+      "label": "편집 동작"
+    },
+    {
+      "code": "RD",
+      "label": "렌더·타이포"
+    },
+    {
+      "code": "SC",
+      "label": "스크롤·레이아웃"
+    },
+    {
+      "code": "IO",
+      "label": "파일·세션"
+    },
+    {
+      "code": "EX",
+      "label": "내보내기"
+    },
+    {
+      "code": "SF",
+      "label": "표면·접근성"
+    },
+    {
+      "code": "PF",
+      "label": "성능"
+    },
+    {
+      "code": "MS",
+      "label": "측정 자산"
+    }
+  ],
+  "gaps": [],
+  "items": [
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-01.png"
+      ],
+      "expect": "hello [B]world[/B] 가 되어야 한다. 줄 시작까지 감싸면([B]hello world[/B]) 실패.",
+      "fail_if": "줄 시작까지 감싸 [B]hello world[/B] 가 되거나 선택 구간의 일부가 감싸지지 않으면 실패.",
+      "id": "MV-ED-01",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V1-1"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V1-1(그룹 G1). 기대 결과 정정 — v1 문구의 닫기 태그 [/TC] 는 현행 계약과 어긋난다(툴바는 속성별 닫기 [B]→[/B], handlers/mod.rs:644). 자동 검증 범위: Rust 측 앵커 결선 + 순수 함수 3건 통과, 실제 드래그 선택의 육안 확인만 남음.",
+      "risk": "verify",
+      "source": [
+        "WS4-a",
+        "WS4-b"
+      ],
+      "status": "active",
+      "steps": [
+        "앱 실행 → 본문에 hello world 입력",
+        "마우스로 world 만 드래그 선택",
+        "툴바 Bold 클릭"
+      ],
+      "title": "선택 구간만 서식 적용 (Bold)"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-02.png"
+      ],
+      "expect": "MV-ED-01 과 동일 결과. 역방향에서 줄 시작이 감싸지면 실패.",
+      "fail_if": "역방향에서 줄 시작이 감싸지거나 결과가 MV-ED-01 과 다르면 실패.",
+      "id": "MV-ED-02",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V1-2"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V1-2(그룹 G1). 자동 검증 범위: min/max 정규화 단위 테스트 1건 통과.",
+      "risk": "verify",
+      "source": [
+        "WS4-a"
+      ],
+      "status": "active",
+      "steps": [
+        "hello world 에서 오른쪽에서 왼쪽으로 드래그",
+        "Bold 클릭"
+      ],
+      "title": "역방향 선택(오른쪽→왼쪽)도 동일"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-03.png"
+      ],
+      "expect": "커서 위치에 빈 태그 쌍([B][/B])이 삽입되고, 캐럿이 두 태그 사이라 편집이 계속 가능해야 한다.",
+      "fail_if": "빈 태그 쌍이 삽입되지 않거나 캐럿이 태그 밖에 놓여 입력이 태그 밖으로 나가면 실패.",
+      "id": "MV-ED-03",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V1-3"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V1-3(그룹 G1). 기대 결과에 현행 계약의 빈 쌍 형태([B][/B])를 명시 — v1 은 '빈 태그' 로만 적었다. 자동 검증 범위: toggle_at_caret_inserts_empty_pair 단위 테스트 통과.",
+      "risk": "verify",
+      "source": [
+        "WS4-a"
+      ],
+      "status": "active",
+      "steps": [
+        "선택 없이 문장 중간에 커서",
+        "Bold 클릭"
+      ],
+      "title": "선택 없이 커서만 있을 때 삽입"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-04-retired.png"
+      ],
+      "expect": "명세는 속성별 닫기([/B])를 허용하고, 현행 툴바는 속성별 닫기 태그를 생성한다.",
+      "fail_if": "툴바가 [/TC] 만 생성하면 결함 후보(현 계약에서는 발생하지 않는다).",
+      "id": "MV-ED-04",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V1-4"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V1-4(그룹 G1). **retired** — 초기 분류 risk=defect 의 전제가 소멸했다: 현행 툴바는 속성별 닫기 태그를 생성한다([B]→[/B] · [I]→[/I] · [U]→[/UL] · [CL]→[/CL] · [HL]→[/HL] · [C=red]→[/C], handlers/mod.rs:644). risk 를 defect → verify 로 재판정. 번호 MV-ED-04 는 재사용하지 않는다.",
+      "risk": "verify",
+      "source": [
+        "plan_suggested X4"
+      ],
+      "status": "retired",
+      "steps": [
+        "[B]굵게[/B] 를 직접 타이핑해 입력",
+        "그 줄에서 Bold 버튼을 눌러 닫기 동작 확인",
+        "[/B] 로 닫히는지 [/TC] 로 닫히는지 관찰"
+      ],
+      "title": "서식 닫기 태그가 항상 [/TC] 인지 (부분 해제 미지원 여부)"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-05.png"
+      ],
+      "expect": "조합 중 깨짐·중복 입력·커서 점프가 없어야 한다.",
+      "fail_if": "조합 중 깨짐·중복 입력·커서 점프 중 하나라도 발생하면 실패.",
+      "id": "MV-ED-05",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V1-5"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V1-5(그룹 G1).",
+      "risk": "verify",
+      "source": [
+        "S4-8"
+      ],
+      "status": "active",
+      "steps": [
+        "한글 자판으로 조합 중(예: ㄱ+ㅏ) 상태에서 커서 이동",
+        "조합 중 Bold 적용",
+        "조합 완료 후 서식 위치 확인"
+      ],
+      "title": "한글 IME 조합 중 커서·선택·서식"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-06.png"
+      ],
+      "expect": "입력이 사라져 원래 문장으로 복원되고 토스트가 표시되지 않는다.",
+      "fail_if": "복원되지 않거나 다른 줄이 변형되면 실패.",
+      "id": "MV-ED-06",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-1"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 시나리오 TS-1-1(TS-1 스위트 전체 탈락 후 재기록). 관찰 포인트 W1 — Ctrl+Z 가 라인 TextInput 기본 undo 에 선점될 수 있다. 실패 시 다른 라인 클릭 후 재시도해 배선 문제와 구분한다.",
+      "risk": "verify",
+      "source": [
+        "TS-1-1"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 A 열기",
+        "3번째 줄 끝에 ` XYZ` 입력",
+        "Ctrl+Z"
+      ],
+      "title": "Undo 로 직전 입력이 원래 문장으로 복원"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-07.png"
+      ],
+      "expect": "` XYZ` 가 다시 나타난다(재실행).",
+      "fail_if": "재실행되지 않으면 실패.",
+      "id": "MV-ED-07",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-2"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-2(이력 재실행).",
+      "risk": "verify",
+      "source": [
+        "TS-1-2"
+      ],
+      "status": "active",
+      "steps": [
+        "MV-ED-06 직후 Ctrl+Shift+Z"
+      ],
+      "title": "Redo 로 되돌린 입력 재적용"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-08.png"
+      ],
+      "expect": "세 글자가 한 번에 사라진다(동일 라인 병합, D2=A).",
+      "fail_if": "1회로 복원되지 않고 여러 번 눌러야 하면 실패.",
+      "id": "MV-ED-08",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-3"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-3. 계약: HISTORY_MERGE_WINDOW_MS = 500(handlers/history.rs:13) — 동일 라인 + 창 이내만 병합.",
+      "risk": "verify",
+      "source": [
+        "TS-1-3"
+      ],
+      "status": "active",
+      "steps": [
+        "한 줄에 `a` `b` `c` 를 0.5초 이내 연속 입력",
+        "Ctrl+Z 1회"
+      ],
+      "title": "동일 라인 500ms 창 연속 입력이 1스텝으로 병합"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-09.png"
+      ],
+      "expect": "마지막 편집만 취소된다(별도 스텝, 500ms 창 경과).",
+      "fail_if": "이전 편집까지 함께 취소되면 실패.",
+      "id": "MV-ED-09",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-4"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-4. MV-ED-08(병합)과 반대 방향 계약 — 창 경과 시 병합 금지.",
+      "risk": "verify",
+      "source": [
+        "TS-1-4"
+      ],
+      "status": "active",
+      "steps": [
+        "다른 줄로 이동해 1초 이상 대기",
+        "다시 편집",
+        "Ctrl+Z"
+      ],
+      "title": "500ms 창 경과 후 편집은 별도 스텝"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-10.png"
+      ],
+      "expect": "두 줄이 원래 한 줄로 복원된다.",
+      "fail_if": "줄 수가 복원되지 않으면 실패.",
+      "id": "MV-ED-10",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-5"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-5. 계약: 줄 분할이 이력 1스텝을 남긴다(handlers/edit.rs:333).",
+      "risk": "verify",
+      "source": [
+        "TS-1-5"
+      ],
+      "status": "active",
+      "steps": [
+        "줄 중간에서 Enter",
+        "Ctrl+Z"
+      ],
+      "title": "줄 분할(Enter) Undo 로 한 줄 복원"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-11.png"
+      ],
+      "expect": "병합이 취소되어 두 줄로 복원된다.",
+      "fail_if": "복원되지 않으면 실패.",
+      "id": "MV-ED-11",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-6"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-6. 계약: 줄 병합이 이력 1스텝을 남긴다(handlers/edit.rs:384).",
+      "risk": "verify",
+      "source": [
+        "TS-1-6"
+      ],
+      "status": "active",
+      "steps": [
+        "줄 시작에서 Backspace",
+        "Ctrl+Z"
+      ],
+      "title": "줄 병합(Backspace) Undo 로 두 줄 복원"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-12.png"
+      ],
+      "expect": "커서 위치에 삽입된 빈 태그 쌍([B][/B])이 취소되어 원래 문장으로 돌아간다.",
+      "fail_if": "취소되지 않거나 태그가 잘린 채 남으면 실패.",
+      "id": "MV-ED-12",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-7"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-7. **기대 결과 정정** — Sprint 4 문구는 `[B][/TC]` 삽입을 전제했으나 현행 계약은 속성별 빈 쌍 `[B][/B]` 이다(toggle_at_caret_inserts_empty_pair, handlers/edit.rs:711).",
+      "risk": "verify",
+      "source": [
+        "TS-1-7"
+      ],
+      "status": "active",
+      "steps": [
+        "선택 없이 본문 중간에 커서",
+        "툴바 Bold 클릭",
+        "Ctrl+Z"
+      ],
+      "title": "선택 없이 Bold 삽입 후 Undo"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-13.png"
+      ],
+      "expect": "셀이 `10` 으로 복원된다.",
+      "fail_if": "복원되지 않거나 표 구조가 손상되면 실패.",
+      "id": "MV-ED-13",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-8"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-8. 계약: 셀 단위 편집도 이력 1스텝(handlers/table.rs:28·105). 관찰 포인트 W5 — Undo 복원이 표 편집 모드 종료를 강제하지 않아 셀 포커스 인덱스가 stale 일 수 있다.",
+      "risk": "verify",
+      "source": [
+        "TS-1-8"
+      ],
+      "status": "active",
+      "steps": [
+        "표 셀 값 `10` → `99` 로 편집",
+        "Enter 또는 이탈로 확정",
+        "Ctrl+Z"
+      ],
+      "title": "표 셀 값 편집 확정 후 Undo"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-14.png"
+      ],
+      "expect": "각각 취소되어 원래 표로 복원된다.",
+      "fail_if": "표가 깨지거나 되돌아가지 않으면 실패.",
+      "id": "MV-ED-14",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-9"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-9. **risk=defect** — 실측: handle_table_row_added(handlers/table.rs:151)·handle_table_col_added(:173) 는 sync_document() 만 호출하고 push_history() 를 호출하지 않아 행·열 추가가 이력에 남지 않는다(Undo 대상 아님). 결함을 기대값으로 고착하지 않기 위해 defect 로 등재하고 후속 결함 카드로 승계한다.",
+      "risk": "defect",
+      "source": [
+        "TS-1-9"
+      ],
+      "status": "active",
+      "steps": [
+        "표에서 행 추가",
+        "Ctrl+Z",
+        "이어서 열 추가",
+        "Ctrl+Z"
+      ],
+      "title": "표 행 추가·열 추가 후 Undo"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-15.png"
+      ],
+      "expect": "삭제된 행이 내용과 함께 복원된다.",
+      "fail_if": "행 내용이 유실되거나 복원되지 않으면 실패.",
+      "id": "MV-ED-15",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-10"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-10. **risk=defect** — 실측: 행 삭제 UI 진입점이 없다(테이블 컴포넌트 콜백은 row-added·col-added·delete-requested 뿐이고 delete-requested 는 표 전체 삭제 = handlers/table.rs:263). 모델 TableEditModel::delete_row(table_editor.rs:220) 는 존재하나 콜백 미배선. 후속 결함 카드로 승계한다.",
+      "risk": "defect",
+      "source": [
+        "TS-1-10"
+      ],
+      "status": "active",
+      "steps": [
+        "표에서 행 삭제",
+        "Ctrl+Z"
+      ],
+      "title": "표 행 삭제 후 Undo"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-16.png"
+      ],
+      "expect": "아무 일도 일어나지 않는다(이력 초기화, D3).",
+      "fail_if": "이전 문서 내용이 되살아나면 심각 결함으로 실패.",
+      "id": "MV-ED-16",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-11"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-11. 계약: 새 문서 경로가 reset_history() 를 호출한다(handlers/file.rs:116).",
+      "risk": "verify",
+      "source": [
+        "TS-1-11"
+      ],
+      "status": "active",
+      "steps": [
+        "새 문서(New) 클릭",
+        "Ctrl+Z"
+      ],
+      "title": "새 문서에서 Undo 는 아무 일도 하지 않음"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-17.png"
+      ],
+      "expect": "아무 일도 일어나지 않는다.",
+      "fail_if": "이전 문서 상태가 현재 문서에 덮이면 심각 결함으로 실패.",
+      "id": "MV-ED-17",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-12"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-12. 계약: 열기 경로가 reset_history() 를 호출한다(handlers/file.rs:191).",
+      "risk": "verify",
+      "source": [
+        "TS-1-12"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 A 수정",
+        "다른 파일 열기",
+        "Ctrl+Z"
+      ],
+      "title": "다른 파일을 연 뒤 Undo 는 아무 일도 하지 않음"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-18.png"
+      ],
+      "expect": "미저장 표시(dirty)로 전환된다(D4=A).",
+      "fail_if": "dirty 표시가 없으면 데이터 보호 결함으로 실패.",
+      "id": "MV-ED-18",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-1-13"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-1-13. 계약: apply_history_state 가 복원 후 is_dirty = true 로 되돌린다(handlers/mod.rs:491, D4=A).",
+      "risk": "verify",
+      "source": [
+        "TS-1-13"
+      ],
+      "status": "active",
+      "steps": [
+        "문서를 편집한 뒤 저장(Ctrl+S) 으로 dirty 해제",
+        "Ctrl+Z 로 직전 편집 복원",
+        "제목 표시줄의 미저장 표시 확인"
+      ],
+      "title": "저장 완료 상태에서 Undo → dirty 전환"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-19.png"
+      ],
+      "expect": "한글 오류 토스트가 1회 표시되고 편집은 계속 가능하다.",
+      "fail_if": "토스트가 폭주하거나 오류가 무시되면 실패.",
+      "id": "MV-ED-19",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-2-2"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-2-2. 계약: notify_parse_error 가 동일 메시지 반복을 억제한다(handlers/mod.rs:283).",
+      "risk": "verify",
+      "source": [
+        "TS-2-2"
+      ],
+      "status": "active",
+      "steps": [
+        "잘못된 문법 입력(예: `[H7]제목`)",
+        "토스트 표시 횟수 확인",
+        "계속 입력"
+      ],
+      "title": "잘못된 문법 입력 시 오류 토스트 1회"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-20.png"
+      ],
+      "expect": "수정 후에는 토스트가 뜨지 않고, 이후 동일 오류가 재발하면 다시 1회 표시된다.",
+      "fail_if": "억제가 풀리지 않거나 재발 시 표시되지 않으면 실패.",
+      "id": "MV-ED-20",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-2-3"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-2-3. 계약: 파싱 정상화 시 clear_parse_error() 가 억제 상태를 해제한다(handlers/mod.rs:300·523).",
+      "risk": "verify",
+      "source": [
+        "TS-2-3"
+      ],
+      "status": "active",
+      "steps": [
+        "오류를 고쳐 정상 문법으로 수정",
+        "동일 오류를 다시 발생시켜 확인"
+      ],
+      "title": "오류 수정 후 토스트 억제 해제"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-21.png"
+      ],
+      "expect": "미저장 확인 대화상자가 표시된다(디바운스가 dirty 판정을 늦추지 않는다).",
+      "fail_if": "확인 없이 닫히면 데이터 유실 결함으로 실패.",
+      "id": "MV-ED-21",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-2-4"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-2-4. 계약: dirty 는 편집 시점에 동기 설정되고 confirm_save_if_dirty 가 그 값을 본다(handlers/mod.rs:587).",
+      "risk": "verify",
+      "source": [
+        "TS-2-4"
+      ],
+      "status": "active",
+      "steps": [
+        "텍스트 입력 직후(디바운스 150ms 이내) 창 닫기 시도"
+      ],
+      "title": "입력 직후 창 닫기 → 미저장 확인 대화상자"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-22.png"
+      ],
+      "expect": "상단에 검색 바(검색어/치환어 입력 + ▶ ⤳ ≫ ✕ 버튼)가 표시된다.",
+      "fail_if": "바가 뜨지 않거나 레이아웃이 깨지면 실패.",
+      "id": "MV-ED-22",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-4-1"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-4-1. 관찰 포인트 W3 — 검색 바 표시 직후 검색어 필드에 자동 포커스가 부여되지 않을 수 있다(바로 타이핑되지 않으면 클릭 후 재확인).",
+      "risk": "verify",
+      "source": [
+        "TS-4-1"
+      ],
+      "status": "active",
+      "steps": [
+        "Ctrl+F"
+      ],
+      "title": "Ctrl+F 로 검색 바 표시"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-23.png"
+      ],
+      "expect": "검색 바가 닫힌다.",
+      "fail_if": "닫히지 않으면 실패.",
+      "id": "MV-ED-23",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-4-2"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-4-2. 계약: 검색어·치환어 입력 모두 Esc 를 받아 closed 를 발화한다(editor.slint:306·334).",
+      "risk": "verify",
+      "source": [
+        "TS-4-2"
+      ],
+      "status": "active",
+      "steps": [
+        "검색어 입력",
+        "Esc"
+      ],
+      "title": "검색 바에서 Esc 로 닫기"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-24.png"
+      ],
+      "expect": "매치가 순서대로 이동(1→2→3→4)하고, 마지막 이후 첫 매치로 순환한다.",
+      "fail_if": "순환하지 않거나 이동하지 않으면 실패.",
+      "id": "MV-ED-24",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-4-3"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-4-3.",
+      "risk": "verify",
+      "source": [
+        "TS-4-3"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 B 열기",
+        "검색어 `foo` 입력",
+        "▶ 반복 클릭"
+      ],
+      "title": "매치 순차 이동과 순환"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-25.png"
+      ],
+      "expect": "이동한 매치의 선택 범위가 표시된다.",
+      "fail_if": "선택 범위가 전혀 표시되지 않으면 실패.",
+      "id": "MV-ED-25",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-4-4"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-4-4. 관찰 포인트 W2 — 선택 강조는 changed text 시점에만 적용되므로 전환 라인의 텍스트가 동일하면 적용되지 않을 수 있다(다른 라인으로 이동할 때만 강조되는지 확인).",
+      "risk": "verify",
+      "source": [
+        "TS-4-4"
+      ],
+      "status": "active",
+      "steps": [
+        "매치 이동 후 해당 텍스트의 선택 범위 관찰",
+        "현재 라인이 아닌 라인으로 이동하는 경우도 확인"
+      ],
+      "title": "매치 이동 시 선택 강조"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-26.png"
+      ],
+      "expect": "한글 매치가 정상 이동한다(멀티바이트 오프셋 무오류).",
+      "fail_if": "이동에 실패하거나 크래시하면 실패.",
+      "id": "MV-ED-26",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-4-5"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-4-5.",
+      "risk": "verify",
+      "source": [
+        "TS-4-5"
+      ],
+      "status": "active",
+      "steps": [
+        "검색어 `한글` 입력",
+        "▶ 반복 클릭"
+      ],
+      "title": "한글 검색 매치 이동"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-27.png"
+      ],
+      "expect": "`검색 결과가 없습니다` 토스트가 표시된다.",
+      "fail_if": "무반응이거나 크래시하면 실패.",
+      "id": "MV-ED-27",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-4-6"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-4-6. 관찰(범위 밖): 이 토스트 문구는 i18n 키가 아니라 핸들러에 하드코딩되어 있다(handlers/mod.rs:804) — locale=en 에서 한국어가 잔존하므로 별건 정합 후보.",
+      "risk": "verify",
+      "source": [
+        "TS-4-6"
+      ],
+      "status": "active",
+      "steps": [
+        "검색어 `zzz` 입력",
+        "▶ 클릭"
+      ],
+      "title": "매치 없음 → 토스트 표시"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-28.png"
+      ],
+      "expect": "원문 기준으로 태그까지 검색된다(D8=A).",
+      "fail_if": "검색되지 않으면 실패.",
+      "id": "MV-ED-28",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-4-7"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-4-7.",
+      "risk": "verify",
+      "source": [
+        "TS-4-7"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 B 에서 검색어 `[B]` 입력",
+        "▶ 클릭"
+      ],
+      "title": "태그까지 원문 검색"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-29.png"
+      ],
+      "expect": "▶ 와 동일하게 다음 매치로 이동한다.",
+      "fail_if": "무반응이면 실패.",
+      "id": "MV-ED-29",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-4-8"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-4-8. 계약: 검색어 입력의 accepted 가 next-requested 를 발화한다(editor.slint:304).",
+      "risk": "verify",
+      "source": [
+        "TS-4-8"
+      ],
+      "status": "active",
+      "steps": [
+        "검색어 입력 후 검색 바에서 Enter"
+      ],
+      "title": "검색 바 Enter = 다음 매치"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-30.png"
+      ],
+      "expect": "첫 매치 1건만 치환되고 `1건 치환됨` 토스트가 표시된다.",
+      "fail_if": "치환되지 않거나 여러 건이 치환되면 실패.",
+      "id": "MV-ED-30",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-5-1"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-5-1.",
+      "risk": "verify",
+      "source": [
+        "TS-5-1"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 B 열기",
+        "검색어 `foo`, 치환어 `bar`",
+        "⤳ 클릭"
+      ],
+      "title": "현재 매치 1건 치환"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-31.png"
+      ],
+      "expect": "방금 1건 치환이 취소되어 `foo` 가 복원된다.",
+      "fail_if": "복원되지 않으면 실패.",
+      "id": "MV-ED-31",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-5-2"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-5-2. 계약: 치환은 라인 병합 금지(push_history(None))로 1스텝이다.",
+      "risk": "verify",
+      "source": [
+        "TS-5-2"
+      ],
+      "status": "active",
+      "steps": [
+        "MV-ED-30 직후 Ctrl+Z"
+      ],
+      "title": "1건 치환 후 Undo"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-32.png"
+      ],
+      "expect": "모든 `foo` 가 `baz` 로 치환되고 `N건 치환됨` 토스트가 표시된다.",
+      "fail_if": "일부가 누락되거나 개수가 잘못 표시되면 실패.",
+      "id": "MV-ED-32",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-5-3"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-5-3.",
+      "risk": "verify",
+      "source": [
+        "TS-5-3"
+      ],
+      "status": "active",
+      "steps": [
+        "치환어 `baz` 입력",
+        "≫ 클릭"
+      ],
+      "title": "모두 바꾸기"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-33.png"
+      ],
+      "expect": "전체가 한 번에 원래대로 복원된다(치환 1스텝).",
+      "fail_if": "여러 번 눌러야 복원되면 실패.",
+      "id": "MV-ED-33",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-5-4"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-5-4. 계약: replace_all_is_one_undo_step 단위 테스트가 고정한다(handlers/search.rs:218).",
+      "risk": "verify",
+      "source": [
+        "TS-5-4"
+      ],
+      "status": "active",
+      "steps": [
+        "MV-ED-32 직후 Ctrl+Z 1회"
+      ],
+      "title": "모두 바꾸기 1회 Undo"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-34.png"
+      ],
+      "expect": "아무 것도 바뀌지 않고 `치환할 매치가 없습니다` 토스트가 표시된다.",
+      "fail_if": "줄이 쪼개지거나 문서가 손상되면 실패.",
+      "id": "MV-ED-34",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-5-5"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-5-5. 계약: is_line_safe() 가 개행 포함 치환을 전면 거부한다(handlers/search.rs:20).",
+      "risk": "verify",
+      "source": [
+        "TS-5-5"
+      ],
+      "status": "active",
+      "steps": [
+        "치환어에 개행 붙여넣기(`a\\nb`)",
+        "⤳ 또는 ≫ 클릭"
+      ],
+      "title": "개행 포함 치환어 거부"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-35.png"
+      ],
+      "expect": "파일에 치환 결과가 반영된다.",
+      "fail_if": "저장되지 않거나 다른 경로에 저장되면 실패.",
+      "id": "MV-ED-35",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-5-6"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-5-6.",
+      "risk": "verify",
+      "source": [
+        "TS-5-6"
+      ],
+      "status": "active",
+      "steps": [
+        "치환 후 Ctrl+S",
+        "외부 편집기로 파일 확인"
+      ],
+      "title": "치환 후 저장 → 파일 반영"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-36.png"
+      ],
+      "expect": "서식이 정상 재계산된다.",
+      "fail_if": "렌더가 깨지면 실패.",
+      "id": "MV-ED-36",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-5-7"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-5-7. 문법 오류가 되는 경우에도 원문 폴백으로 화면·편집 경로가 유지된다(handlers/mod.rs:531).",
+      "risk": "verify",
+      "source": [
+        "TS-5-7"
+      ],
+      "status": "active",
+      "steps": [
+        "치환어 `[B]` 로 치환 실행",
+        "미리보기 확인"
+      ],
+      "title": "치환어가 태그와 겹칠 때 서식 재계산"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-37.png"
+      ],
+      "expect": "선택 구간이 `[CL]`…`[/CL]` 로 감싸지고, 다시 클릭하면 태그가 제거되며, 표시 계층에서 취소선이 그어진다.",
+      "fail_if": "태그가 삽입되지 않거나 해제되지 않거나, 속성별 닫기([/CL]) 대신 전역 닫기 태그([/TC])가 생성되면 실패.",
+      "id": "MV-ED-37",
+      "ledger_ref": "WS7-22",
+      "measure": "manual",
+      "note": "등재: `WS7-22` 인라인 trio(커밋 `9aba44c`). 자동 검증 범위: 툴바 버튼·콜백·i18n 키(`toolbar.strike`) 존재 및 `slint_smoke_test` 콜백 1:1 등록 유지. 미검증: 버튼 클릭의 시각 반영은 GUI 육안 — `S4-8` 승계.",
+      "risk": "verify",
+      "source": [
+        "WS7-22"
+      ],
+      "status": "active",
+      "steps": [
+        "본문에 문장 입력",
+        "문장 일부를 드래그 선택",
+        "툴바 취소선 클릭",
+        "같은 선택을 유지한 채 다시 클릭"
+      ],
+      "title": "툴바로 취소선([CL]) 적용·해제"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-38.png"
+      ],
+      "expect": "선택 구간이 `[HL]`…`[/HL]` 로 감싸지고 다시 클릭하면 제거되며, 강조 배경이 표시된다.",
+      "fail_if": "태그 삽입·해제가 되지 않거나 강조 배경이 그려지지 않으면 실패.",
+      "id": "MV-ED-38",
+      "ledger_ref": "WS7-22",
+      "measure": "manual",
+      "note": "등재: `WS7-22` 인라인 trio(커밋 `9aba44c`). 자동 검증 범위: 툴바 버튼·콜백·i18n 키(`toolbar.highlight`) 및 콜백 1:1 등록 유지. 배경 렌더는 GUI 육안 — `S4-8` 승계.",
+      "risk": "verify",
+      "source": [
+        "WS7-22"
+      ],
+      "status": "active",
+      "steps": [
+        "본문에 문장 입력",
+        "문장 일부를 드래그 선택",
+        "툴바 강조 클릭",
+        "다시 클릭"
+      ],
+      "title": "툴바로 강조([HL]) 적용·해제"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-39.png"
+      ],
+      "expect": "선택 구간이 `[C=red]`…`[/C]` 로 감싸지고 텍스트가 빨강으로 표시되며, 다시 클릭하면 제거된다.",
+      "fail_if": "태그가 삽입·해제되지 않거나 색이 적용되지 않으면 실패. `[RGB(255,0,0)]` 형태에서 열림 태그를 인식하지 못해 토글이 무한 삽입되면 실패.",
+      "id": "MV-ED-39",
+      "ledger_ref": "WS7-22",
+      "measure": "manual",
+      "note": "등재: `WS7-22` 인라인 trio(커밋 `9aba44c`). 자동 검증 범위: 툴바 버튼·콜백·i18n 키(`toolbar.color`). WS7-22 는 괄호 인자 내 쉼표를 속성 구분자로 오인하던 결함을 **실패 테스트로 먼저 확정**한 뒤 수정했다(그래서 RGB 형태를 `fail_if` 에 명시한다).",
+      "risk": "verify",
+      "source": [
+        "WS7-22"
+      ],
+      "status": "active",
+      "steps": [
+        "본문에 문장 입력",
+        "문장 일부를 드래그 선택",
+        "툴바 색상 클릭",
+        "다시 클릭"
+      ],
+      "title": "툴바로 색상([C=red]) 적용·해제"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-40.png"
+      ],
+      "expect": "클릭마다 `[H1]` → `[H2]` → `[H3]` → 해제(태그 없음) 순으로 순환하고 들여쓰기가 보존된다.",
+      "fail_if": "순환 순서가 다르거나 들여쓰기가 사라지거나 빈 라인에 제목 태그가 생기면 실패.",
+      "id": "MV-ED-40",
+      "ledger_ref": "WS7-22",
+      "measure": "manual",
+      "note": "등재: `WS7-22` 블록 quartet(커밋 `8525fdb` · 신설 [`block_ops`](../pgml_editor/src/block_ops.rs:43)). 자동 검증 범위: `heading_cycles_and_keeps_indent` · `blank_line_is_noop_for_block_ops` 단위 테스트. `H4`~`H6` 은 툴바 폭 제약으로 순환에서 제외하고 원문 편집으로 도달한다.",
+      "risk": "verify",
+      "source": [
+        "WS7-22"
+      ],
+      "status": "active",
+      "steps": [
+        "본문 한 줄에 커서",
+        "툴바 제목 버튼을 반복 클릭",
+        "들여쓴 줄에서도 반복"
+      ],
+      "title": "툴바 제목 버튼의 3단계 순환"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-41.png"
+      ],
+      "expect": "표식이 없으면 `- ` 가 붙고, 있으면 제거된다(순서 목록 표식도 제거).",
+      "fail_if": "토글이 반복되지 않거나 표식이 중복 삽입되거나 순서 목록 표식이 남아 있으면 실패.",
+      "id": "MV-ED-41",
+      "ledger_ref": "WS7-22",
+      "measure": "manual",
+      "note": "등재: `WS7-22` 블록 quartet. 자동 검증 범위: `list_marker_toggles` 단위 테스트(`- `·`* `·`#. `·`# ` 처리).",
+      "risk": "verify",
+      "source": [
+        "WS7-22"
+      ],
+      "status": "active",
+      "steps": [
+        "본문 한 줄에 커서",
+        "툴바 목록 버튼 클릭",
+        "다시 클릭",
+        "순서 목록 표식(`#. ` 또는 `# `)이 있는 줄에서도 클릭"
+      ],
+      "title": "툴바 목록 표식 토글"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-42.png"
+      ],
+      "expect": "`> ` 가 붙고, 다시 클릭하면 제거된다.",
+      "fail_if": "`> ` 가 붙지 않거나 제거되지 않거나 중복 삽입되면 실패.",
+      "id": "MV-ED-42",
+      "ledger_ref": "WS7-22",
+      "measure": "manual",
+      "note": "등재: `WS7-22` 블록 quartet. 자동 검증 범위: `quote_marker_toggles` 단위 테스트.",
+      "risk": "verify",
+      "source": [
+        "WS7-22"
+      ],
+      "status": "active",
+      "steps": [
+        "본문 한 줄에 커서",
+        "툴바 인용 버튼 클릭",
+        "다시 클릭"
+      ],
+      "title": "툴바 인용 표식 토글"
+    },
+    {
+      "domain": "ED",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-ED-43.png"
+      ],
+      "expect": "현재 라인이 `[CD]` / 본문 / `[/CD]` 두 태그 줄로 감싸지고, 다시 클릭하면 두 줄이 제거된다. 닫히지 않은 블록에서는 여는 태그만 제거해 오류 상태에서 빠져나온다. 줄 수가 변하므로 Undo 는 문서 1스텝이다.",
+      "fail_if": "두 태그 줄이 삽입·제거되지 않거나, 닫히지 않은 블록에서 복구되지 않거나, Undo 가 여러 스텝이면 실패.",
+      "id": "MV-ED-43",
+      "ledger_ref": "WS7-22",
+      "measure": "manual",
+      "note": "등재: `WS7-22` 블록 quartet. 계약: `toggle_code_block`([`block_ops.rs:100`](../pgml_editor/src/block_ops.rs:100)) 이 줄 수를 바꾸므로 `push_history(None)` 로 문서 1스텝을 남긴다. 자동 검증 범위: `code_block_wraps_and_unwraps` · `unclosed_code_block_is_recovered_by_removing_open_tag` 단위 테스트.",
+      "risk": "verify",
+      "source": [
+        "WS7-22"
+      ],
+      "status": "active",
+      "steps": [
+        "본문 한 줄에 커서",
+        "툴바 코드 블록 클릭",
+        "같은 위치에서 다시 클릭",
+        "닫는 태그가 없는 블록 안에서 클릭"
+      ],
+      "title": "툴바 코드 블록 감싸기·해제"
+    },
+    {
+      "domain": "RD",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-RD-01.png"
+      ],
+      "expect": "유니코드 수학 문자로 치환되지 않고 폰트 기울임(합성 경사 포함)으로 보여야 한다. 복사한 텍스트가 원문 그대로여야 한다.",
+      "fail_if": "유니코드 수학 문자로 치환되거나 복사 텍스트가 원문과 다르거나 한글이 기울지 않으면 실패.",
+      "id": "MV-RD-01",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V2-1",
+        "TS-6-1",
+        "TS-6-2",
+        "TS-6-3"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V2-1(그룹 G2) + Sprint 4 TS-6-1·TS-6-2·TS-6-3 병합(1판정 1레코드, 설계 §3.3). **TS-6-3 재기준화** — Sprint 4 기대 결과는 한글 이탤릭이 '기울지 않음'이었으나 현행 표시 계층은 비라틴 이탤릭에 합성 경사(OBLIQUE 비트)를 적용한다(editor_adapter.rs:145 · ADR-003 F5 예약 비트를 표시 계층에서 사용). 계약 반전 항목이라 retired 대신 재기준화로 복원했고, 판정 내용이 이 레코드와 동일해 별도 레코드를 만들지 않았다(번호 재사용·판정 중복 회피).",
+      "risk": "verify",
+      "source": [
+        "WS6-2",
+        "ADR-003",
+        "TS-6-1",
+        "TS-6-2",
+        "TS-6-3"
+      ],
+      "status": "active",
+      "steps": [
+        "[I]기울임[/I] 및 [I]한글기울임[/I] 입력",
+        "비활성 라인에서 표시 확인"
+      ],
+      "title": "이탤릭이 실제 기울임으로 표시 (한글 포함)"
+    },
+    {
+      "domain": "RD",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-RD-02.png"
+      ],
+      "expect": "장식선이 글자 크기에 맞는 위치에 정렬되어야 한다 — 고정 오프셋 사각형이면 제목에서 선이 어긋난다.",
+      "fail_if": "제목 라인에서 장식선이 어긋나면 결함 후보 — 어긋남이 관찰되면 실패.",
+      "id": "MV-RD-02",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V2-2"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V2-2(그룹 G2). risk=defect 승계(고정 오프셋 장식선 의심).",
+      "risk": "defect",
+      "source": [
+        "plan_suggested X3"
+      ],
+      "status": "active",
+      "steps": [
+        "본문 16px 문장에 밑줄 적용",
+        "제목 라인([H1])에 밑줄 적용",
+        "두 경우의 장식선 위치 비교"
+      ],
+      "title": "밑줄·취소선이 글자 크기에 맞게 정렬"
+    },
+    {
+      "domain": "RD",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-RD-03.png"
+      ],
+      "expect": "탭 1단계 = 16px 증가. 표식(-)이 사라지고 텍스트만 남아야 한다.",
+      "fail_if": "탭 1단계가 16px 로 늘지 않거나 표식(-)이 화면에 남으면 실패.",
+      "id": "MV-RD-03",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V2-3"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V2-3(그룹 G2).",
+      "risk": "verify",
+      "source": [
+        "S6",
+        "S6F"
+      ],
+      "status": "active",
+      "steps": [
+        "- 상위 아래에 탭 1개 - 하위 입력",
+        "비활성 라인에서 들여쓰기 폭 확인"
+      ],
+      "title": "중첩 들여쓰기 16px 렌더"
+    },
+    {
+      "domain": "RD",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-RD-04.png"
+      ],
+      "expect": "5행이 코드 패널로 렌더되고 [/CD] 문자열이 보이지 않아야 한다.",
+      "fail_if": "[/CD] 문자열이 화면에 보이거나 5행이 코드 패널로 렌더되지 않으면 실패.",
+      "id": "MV-RD-04",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V2-4"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V2-4(그룹 G2).",
+      "risk": "verify",
+      "source": [
+        "S6F-3(F11)"
+      ],
+      "status": "active",
+      "steps": [
+        "[CD rust] + 5행 코드 + [/CD] 입력",
+        "비활성 상태에서 확인"
+      ],
+      "title": "다중 행 코드 블록에서 [/CD] 가 화면에 노출되지 않음"
+    },
+    {
+      "domain": "RD",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-RD-05.png"
+      ],
+      "expect": "2번째 열이 빈 칸으로 보이고, 입력값이 3번째 열로 밀리지 않아야 한다.",
+      "fail_if": "2번째 열이 빈 칸으로 보이지 않거나 입력값이 3번째 열로 밀리면 실패.",
+      "id": "MV-RD-05",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V2-5"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V2-5(그룹 G2).",
+      "risk": "verify",
+      "source": [
+        "WS2-b"
+      ],
+      "status": "active",
+      "steps": [
+        "[TL] / A\\t\\tC (가운데 빈 셀) / [/TBL] 입력",
+        "표 편집 모드 진입 후 2번째 열 클릭 → 값 입력"
+      ],
+      "title": "표의 빈 셀 위치 보존 (열 밀림 없음)"
+    },
+    {
+      "domain": "RD",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-RD-06.png"
+      ],
+      "expect": "URL 꼬리가 사라지지 않고, 줄 시작 주석만 주석으로 처리되며, 이스케이프된 [B] 는 태그가 아니어야 한다.",
+      "fail_if": "URL 꼬리가 사라지거나, 줄 중간의 // 가 주석으로 처리되거나, 이스케이프된 [B] 가 태그로 렌더되면 실패.",
+      "id": "MV-RD-06",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V2-6"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V2-6(그룹 G2). 자동 검증 범위: is_comment 렌더 분기 단위 테스트 통과.",
+      "risk": "verify",
+      "source": [
+        "WS3-a",
+        "L2-1"
+      ],
+      "status": "active",
+      "steps": [
+        "https://example.org/a 문장 입력",
+        "줄 시작에 // 주석 입력",
+        "`[B] 로 이스케이프 입력"
+      ],
+      "title": "URL·주석·이스케이프 표시"
+    },
+    {
+      "domain": "RD",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-RD-07.png"
+      ],
+      "expect": "매치된다(수학 이탤릭 문자로 치환되었다면 미매치).",
+      "fail_if": "검색에 실패하면 실패.",
+      "id": "MV-RD-07",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-6-4"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-6-4. 도메인 RD — 판정 대상이 표시 계층의 원문 무결성(치환 문자 미사용)이며 MV-RD-01 과 짝을 이룬다.",
+      "risk": "verify",
+      "source": [
+        "TS-6-4"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 A 의 `[I]Italic Latin[/I]` 라인 준비",
+        "검색어 `Italic` 으로 검색"
+      ],
+      "title": "이탤릭 원문이 검색으로 매치됨"
+    },
+    {
+      "domain": "RD",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-RD-08.png"
+      ],
+      "expect": "목록 표식·인용 스타일·수평선이 모두 정상 표시되고 라인 누락이 없다.",
+      "fail_if": "블록 요소 중 하나라도 렌더가 누락되면 실패.",
+      "id": "MV-RD-08",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-7-5"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-7-5. 코드블록은 MV-RD-04 가 승계하고 중첩 들여쓰기 폭은 MV-RD-03 이 담당하므로, 이 레코드는 목록·인용·수평선만 판정한다(기존 레코드에는 인용·수평선 판정 대상이 없어 결손이 은폐될 상태였다 — 설계 원칙 3).",
+      "risk": "verify",
+      "source": [
+        "TS-7-5"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 A 기준으로 목록·인용(`>`)·수평선(`---`) 라인 준비",
+        "비활성 상태에서 표시 확인"
+      ],
+      "title": "블록 요소 렌더 회귀 (목록·인용·수평선)"
+    },
+    {
+      "domain": "SC",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SC-01.png"
+      ],
+      "expect": "스크롤 중 행이 사라지거나 위치가 튀지 않아야 한다.",
+      "fail_if": "스크롤 중 행이 사라지거나 멈춘 뒤 보이던 줄 위치가 튀면 실패.",
+      "id": "MV-SC-01",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V3-1"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V3-1(그룹 G3).",
+      "risk": "verify",
+      "source": [
+        "WS6-19"
+      ],
+      "status": "active",
+      "steps": [
+        "긴 문서(수백 줄, 제목·표·코드 혼합) 열기",
+        "스크롤을 빠르게 위아래로 반복",
+        "멈춘 뒤 보이던 줄 위치가 유지되는지 관찰"
+      ],
+      "title": "스크롤 점프가 사라졌는지"
+    },
+    {
+      "domain": "SC",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SC-02.png"
+      ],
+      "expect": "편집 진입·이탈 시 줄 높이와 줄바꿈이 변하지 않아야 한다.",
+      "fail_if": "전환 순간 줄이 늘어나거나 접히면 결함 후보(TextInput wrap 미지정) — 관찰되면 실패.",
+      "id": "MV-SC-02",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V3-2"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V3-2(그룹 G3). risk=defect 승계. 측정 대응 카드: WS7-21(타이포·줄 높이·wrap 정합, measure=harness).",
+      "risk": "defect",
+      "source": [
+        "plan_suggested X1"
+      ],
+      "status": "active",
+      "steps": [
+        "문단 라인을 클릭해 편집 진입(TextInput) → 다른 라인 클릭",
+        "전환 순간 줄 높이/줄바꿈이 변하는지 관찰",
+        "긴 줄(래핑되는 줄)에서 반복"
+      ],
+      "title": "활성 라인 전환 시 세로 레이아웃 불변"
+    },
+    {
+      "domain": "SC",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "release",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SC-03.png"
+      ],
+      "expect": "가상화 임계 초과 시 행 인덱스 창으로 전환된다. 체감 지연이 크면 PERF-1 과 함께 판단.",
+      "fail_if": "릴리스 빌드에서 2,000행 문서의 스크롤·편집이 사용 불가 수준으로 느리면 실패.",
+      "id": "MV-SC-03",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V3-3"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V3-3(그룹 G3). v1 rel=release 승계 → env.profile=release.",
+      "risk": "verify",
+      "source": [
+        "WS6-19"
+      ],
+      "status": "active",
+      "steps": [
+        "2,000행 이상 문서 열기(릴리스 빌드)",
+        "스크롤·편집 반응 확인"
+      ],
+      "title": "2,000행 초과 문서의 가상화 체감"
+    },
+    {
+      "domain": "SC",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SC-04.png"
+      ],
+      "expect": "최신 편집 내용이 반영된 상태로 이동한다.",
+      "fail_if": "편집 전 내용이 보이면 캐시 무효화 누락으로 실패.",
+      "id": "MV-SC-04",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-3-3"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-3-3. 도메인 SC(설계 §3.2 이동 응답성·레이아웃). 계약: raw_lines 변경 경로가 bump_version() 으로 캐시 세대를 전진시킨다(handlers/mod.rs:506).",
+      "risk": "verify",
+      "source": [
+        "TS-3-3"
+      ],
+      "status": "active",
+      "steps": [
+        "문서 중간 편집",
+        "즉시 ↑/↓ 이동",
+        "이동한 라인 표시 확인"
+      ],
+      "title": "편집 직후 이동해도 최신 내용이 반영 (stale 캐시 없음)"
+    },
+    {
+      "domain": "SC",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SC-05.png"
+      ],
+      "expect": "표 진입·이탈 판정이 이전과 동일하게 동작한다.",
+      "fail_if": "표에 진입하지 못하거나 빠져나오지 못하면 실패.",
+      "id": "MV-SC-05",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-3-4"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-3-4. 도메인 SC(표 경계 이동 정합) — 표 편집 모드에 따라 이동 경로가 갈린다(handlers/edit.rs:40).",
+      "risk": "verify",
+      "source": [
+        "TS-3-4"
+      ],
+      "status": "active",
+      "steps": [
+        "표 안에서 ↑/↓ 이동",
+        "표 밖으로 이동 후 다시 진입"
+      ],
+      "title": "표 안/밖 이동 판정"
+    },
+    {
+      "domain": "SC",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SC-06.png"
+      ],
+      "expect": "편집 중이던 셀 텍스트가 유지되고 이동이 정상 동작한다.",
+      "fail_if": "셀 텍스트가 유실되면 회귀 결함으로 실패.",
+      "id": "MV-SC-06",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-3-5"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-3-5. 도메인 SC(표 경계 이동 정합).",
+      "risk": "verify",
+      "source": [
+        "TS-3-5"
+      ],
+      "status": "active",
+      "steps": [
+        "표 셀 편집(확정 전) 상태에서 ↑/↓ 이동"
+      ],
+      "title": "표 셀 편집 중 이동해도 셀 텍스트 유지"
+    },
+    {
+      "domain": "SC",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SC-07.png"
+      ],
+      "expect": "본문 폭이 960px 로 클램프되고 남는 폭이 좌우 대칭 여백이 된다 — 넓은 창에서 줄 길이가 무너지지 않는다.",
+      "fail_if": "줄 길이가 창 폭을 따라 무한정 늘어나거나 여백이 한쪽으로 치우치면 실패.",
+      "id": "MV-SC-07",
+      "ledger_ref": "WS7-23",
+      "measure": "manual",
+      "note": "등재: `WS7-23` ①(커밋 `35ad4d1`, UX4 캔버스 우선 · 결함 `X8`). 자동 검증 범위: `content_max_width_token_drives_body_gutter`([`layout_contract_test.rs:25`](../pgml_editor/tests/layout_contract_test.rs:25)) — `Theme.content-max-width` 토큰과 `content-gutter = (flickable.width − 최대폭) / 2` 파생만 원문으로 검사한다. 실제 픽셀 폭은 GUI 육안 — `S4-8` 승계.",
+      "risk": "verify",
+      "source": [
+        "WS7-23"
+      ],
+      "status": "active",
+      "steps": [
+        "창을 최대 폭(960px)보다 넓게 확장",
+        "본문 좌우 여백 관찰",
+        "창을 좁게 줄여 여백이 사라지는지 관찰"
+      ],
+      "title": "본문 최대 폭 클램프 (넓은 창에서 줄 길이 유지)"
+    },
+    {
+      "domain": "SC",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SC-08.png"
+      ],
+      "expect": "서식 버튼 묶음이 접히고 다시 펴진다. 접기는 표시 상태이므로 Rust 콜백·문서 상태를 바꾸지 않는다.",
+      "fail_if": "묶음이 조건부로 숨겨지지 않거나, 접기 조작이 문서를 dirty 로 만들거나, 툴팁이 로케일 문자열이 아니면 실패.",
+      "id": "MV-SC-08",
+      "ledger_ref": "WS7-23",
+      "measure": "manual",
+      "note": "등재: `WS7-23` ②(커밋 `35ad4d1`, `X8` 툴바 축). 자동 검증 범위: `format_button_group_collapses_without_new_callbacks`([`layout_contract_test.rs:73`](../pgml_editor/tests/layout_contract_test.rs:73)) — `format-collapsed` 조건부 렌더·`toolbar-collapse` 로케일 키. 로컬 상태라 Rust 콜백 신설 0 → `slint_smoke_test` 등록 1:1 무영향.",
+      "risk": "verify",
+      "source": [
+        "WS7-23"
+      ],
+      "status": "active",
+      "steps": [
+        "상단 툴바의 접기 토글 클릭",
+        "서식 버튼 묶음이 사라지는지 확인",
+        "다시 클릭해 복귀 확인",
+        "접기 상태에서 편집 후 문서 dirty 여부 확인"
+      ],
+      "title": "서식 버튼 묶음 접기"
+    },
+    {
+      "domain": "IO",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-IO-01.png"
+      ],
+      "expect": "① /tmp/a.pgml 이 갱신 ② 실행 디렉터리에 a.pgml 이 새로 생기지 않음 ③ 저장 토스트 `Saved: \u003c파일명>` 이 1회 표시(i18n 키 `toast.saved`).",
+      "fail_if": "/tmp/a.pgml 이 갱신되지 않거나 실행 디렉터리에 a.pgml 이 새로 생기거나 저장 토스트가 없으면 실패.",
+      "id": "MV-IO-01",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V4-1",
+        "TS-7-1"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V4-1(그룹 G4) + Sprint 4 TS-7-1 병합 — 원본 경로 저장 확인에 더해 `Saved: \u003c파일명>` 토스트 확인을 기대 결과에 추가했다.",
+      "risk": "verify",
+      "source": [
+        "WS1",
+        "TS-7-1"
+      ],
+      "status": "active",
+      "steps": [
+        "/tmp/a.pgml 생성 후 실행 디렉터리와 다른 경로임을 확인",
+        "앱에서 열기 → 한 줄 수정 → Ctrl+S",
+        "원본 파일 내용과 실행 디렉터리 목록 확인"
+      ],
+      "title": "다른 디렉터리 원본을 열고 저장하면 원본이 갱신됨"
+    },
+    {
+      "domain": "IO",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-IO-02.png"
+      ],
+      "expect": "파일 대화상자가 떠야 한다.",
+      "fail_if": "대화상자 없이 실행 디렉터리에 Untitled 가 생기면 실패.",
+      "id": "MV-IO-02",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V4-2",
+        "TS-7-2"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V4-2(그룹 G4) + Sprint 4 TS-7-2 병합(Untitled 상태 Ctrl+S → Save As 유도).",
+      "risk": "verify",
+      "source": [
+        "fs-save-path-001",
+        "TS-7-2"
+      ],
+      "status": "active",
+      "steps": [
+        "새 문서(Ctrl+N) → 텍스트 입력 → Ctrl+S"
+      ],
+      "title": "신규 문서에서 Save 가 Save As 로 유도"
+    },
+    {
+      "domain": "IO",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-IO-03.png"
+      ],
+      "expect": "원본이 그대로 남고, 수정 표시(저장 안 됨)가 유지되어야 한다.",
+      "fail_if": "원본이 변경되거나 수정 표시가 사라지면 실패.",
+      "id": "MV-IO-03",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V4-3"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V4-3(그룹 G4).",
+      "risk": "verify",
+      "source": [
+        "WS1"
+      ],
+      "status": "active",
+      "steps": [
+        "읽기 전용 디렉터리에 파일을 만들고 열기",
+        "수정 후 저장 시도",
+        "오류 토스트 확인 후 창 제목/상태 표시 확인"
+      ],
+      "title": "저장 실패 시 원본 보존 + dirty 유지"
+    },
+    {
+      "domain": "IO",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-IO-04.png"
+      ],
+      "expect": "복구 선택지가 표시되고, ①복구 → 저장 유도(dirty) ②폐기 → 스냅샷 삭제 ③닫기/취소 → 스냅샷 보존.",
+      "fail_if": "복구 선택지가 뜨지 않거나 세 분기 중 하나라도 기대와 다르면 실패.",
+      "id": "MV-IO-04",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V4-4"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V4-4(그룹 G4).",
+      "risk": "verify",
+      "source": [
+        "S7-4b"
+      ],
+      "status": "active",
+      "steps": [
+        "문서 편집 후 저장하지 않고 5초 이상 대기",
+        "앱 강제 종료(kill -9)",
+        "앱 재실행"
+      ],
+      "title": "자동 저장 복구 프롬프트 3분기 (복구·폐기·보류)"
+    },
+    {
+      "domain": "IO",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-IO-05.png"
+      ],
+      "expect": "클릭 시 해당 문서가 열린다. 삭제된 파일은 실패 토스트 1회 + 목록 유지.",
+      "fail_if": "클릭해도 문서가 열리지 않거나, 삭제된 파일에서 토스트가 0회 또는 2회 이상이거나 목록에서 사라지면 실패.",
+      "id": "MV-IO-05",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V4-5"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V4-5(그룹 G4).",
+      "risk": "verify",
+      "source": [
+        "S8-1"
+      ],
+      "status": "active",
+      "steps": [
+        "파일 2~3개 열기/저장",
+        "사이드바 Recent 목록 확인 → 항목 클릭",
+        "삭제된 파일 클릭도 1회 시도"
+      ],
+      "title": "최근 문서 클릭으로 열기"
+    },
+    {
+      "domain": "IO",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-IO-06.png"
+      ],
+      "expect": "시작 문서가 로드되고, 폴백이 발생한 경우에만 `notice.start_fallback` 안내가 표시된다.",
+      "fail_if": "빈 화면이 뜨거나, 폴백이 없는데 안내가 표시되면 실패.",
+      "id": "MV-IO-06",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-7-6"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-7-6. 계약: startup.rs:31 SSOT(Documents/PGML_Specification.PGML) → 임베디드 폴백(assets/welcome.pgml), used_fallback 일 때만 notice.start_fallback 를 push 한다(startup.rs:286).",
+      "risk": "verify",
+      "source": [
+        "TS-7-6"
+      ],
+      "status": "active",
+      "steps": [
+        "새 프로필(설정·스냅샷 없음) 상태로 앱 시작",
+        "표시된 문서와 안내 문구 확인",
+        "시작 문서 경로가 없는 조건(가능하면)에서 재실행"
+      ],
+      "title": "앱 시작 시 시작 문서 로드와 폴백 안내"
+    },
+    {
+      "domain": "EX",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-EX-01.png"
+      ],
+      "expect": "A4 가용폭을 넘는 텍스트가 잘리지 않고, 표가 탭 나열이 아니라 격자로 표시되며, 각주 본문도 산출물에 존재한다.",
+      "fail_if": "텍스트가 잘리거나 표가 격자로 그려지지 않거나 각주 본문이 누락되면 실패.",
+      "id": "MV-EX-01",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V5-1",
+        "TS-7-3"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V5-1(그룹 G5) + Sprint 4 TS-7-3 병합(내보내기 산출물 생성·형식 유효·표·각주 포함). 각주 블록은 PDF 렌더러가 처리한다(pdf_renderer.rs:594).",
+      "risk": "verify",
+      "source": [
+        "A2",
+        "pdf-002",
+        "TS-7-3"
+      ],
+      "status": "active",
+      "steps": [
+        "긴 한글 문단 + 3열 표 + 코드 블록 + 각주([FN]) 가 있는 문서 준비",
+        "PDF 로 내보내기(릴리스 빌드)",
+        "뷰어에서 확인"
+      ],
+      "title": "PDF 줄바꿈이 잘리지 않고 표가 격자로 그려짐"
+    },
+    {
+      "domain": "EX",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-EX-02.png"
+      ],
+      "expect": "두부·깨짐이 없어야 한다(내장 폰트 폴백).",
+      "fail_if": "두부(□) 또는 글자 깨짐이 보이면 실패.",
+      "id": "MV-EX-02",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V5-2"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V5-2(그룹 G5).",
+      "risk": "verify",
+      "source": [
+        "pgml-pdf-004"
+      ],
+      "status": "active",
+      "steps": [
+        "한글 제목·본문이 있는 문서를 PDF 로 내보내기",
+        "확대해서 글자 모양 확인"
+      ],
+      "title": "한글 글리프 두부(□) 없음"
+    },
+    {
+      "domain": "EX",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-EX-03.png"
+      ],
+      "expect": "폴백이 발생한 경우에만 경고 토스트가 뜨고, 정상 경로에서는 뜨지 않아야 한다.",
+      "fail_if": "폴백이 없는데 경고가 뜨거나, 폴백이 발생했는데 경고가 없으면 실패.",
+      "id": "MV-EX-03",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V5-3"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V5-3(그룹 G5).",
+      "risk": "verify",
+      "source": [
+        "pgml-pdf-004"
+      ],
+      "status": "active",
+      "steps": [
+        "시스템 한글 폰트가 없는 조건(가능하면)에서 PDF 내보내기"
+      ],
+      "title": "폰트 폴백 경고 토스트 문구"
+    },
+    {
+      "domain": "EX",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-EX-04.png"
+      ],
+      "expect": "https://… 꼬리까지 그대로 존재. 누락이면 렉서 주석 처리 회귀.",
+      "fail_if": "URL 꼬리·한글·표 내용 중 하나라도 산출물에서 누락되면 실패.",
+      "id": "MV-EX-04",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V5-4"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V5-4(그룹 G5) + Sprint 4 TS-7-3 병합(HTML/Markdown 산출물 측 — legacy 는 표 PDF 측 MV-EX-01 이 소유).",
+      "risk": "verify",
+      "source": [
+        "plan §7",
+        "TS-7-3"
+      ],
+      "status": "active",
+      "steps": [
+        "URL 포함 문서를 HTML/Markdown 으로 내보내기",
+        "텍스트 검색으로 URL 전문·한글·표 내용 확인"
+      ],
+      "title": "URL·한글·표가 산출물에 모두 존재 (HTML/MD 포함)"
+    },
+    {
+      "domain": "SF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "both",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SF-01.png"
+      ],
+      "expect": "전 표면이 선택한 언어로 바뀌고 영어 잔존 문자열이 없어야 한다.",
+      "fail_if": "일부 표면에 이전 언어 문자열이 남으면 실패.",
+      "id": "MV-SF-01",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V6-1"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V6-1(그룹 G6). 양방향 전환이므로 env.locale=both. 자동 검증 범위: i18n_sweep_test 가 키 집합을 고정.",
+      "risk": "verify",
+      "source": [
+        "S8-3",
+        "S8-4"
+      ],
+      "status": "active",
+      "steps": [
+        "설정 화면에서 언어 변경",
+        "툴바·사이드바·상태바·메뉴 문구를 차례로 확인",
+        "토스트 1회 발생시켜 문구 확인"
+      ],
+      "title": "로케일 전환 실표시 (ko ↔ en)"
+    },
+    {
+      "domain": "SF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SF-02.png"
+      ],
+      "expect": "오버레이가 표시되고, Format 은 변경 없음/완료 토스트로 1스텝 Undo 만 생성.",
+      "fail_if": "오버레이가 표시되지 않거나 Format 실행이 만든 Undo 스텝이 1이 아니면(0 또는 2 이상) 실패.",
+      "id": "MV-SF-02",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V6-2"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V6-2(그룹 G6).",
+      "risk": "verify",
+      "source": [
+        "pgml-pdf-004",
+        "S7-5"
+      ],
+      "status": "active",
+      "steps": [
+        "메뉴 열기 → About 클릭",
+        "Format Document 메뉴 실행"
+      ],
+      "title": "About 오버레이 · 메뉴 항목 동작"
+    },
+    {
+      "domain": "SF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SF-03.png"
+      ],
+      "expect": "저장된 값이 그대로 표시되고 재시작 후에도 유지.",
+      "fail_if": "저장된 값이 표시되지 않거나 재시작 후 초기화되면 실패.",
+      "id": "MV-SF-03",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V6-3"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V6-3(그룹 G6).",
+      "risk": "verify",
+      "source": [
+        "S7-5a"
+      ],
+      "status": "active",
+      "steps": [
+        "설정 열기 → 표 편집 모드 확인 → 앱 재시작 후 재확인"
+      ],
+      "title": "설정 화면이 현재 값을 표시"
+    },
+    {
+      "domain": "SF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SF-04.png"
+      ],
+      "expect": "경로·줄 수·수정 여부가 표시되고, Cloud 는 “미구현” 배지로 명시되어야 한다(가짜 동기화 금지).",
+      "fail_if": "패널이 표시되지 않거나 Cloud 가 미구현 배지 없이 동기화된 것처럼 보이면 실패.",
+      "id": "MV-SF-04",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V6-4"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V6-4(그룹 G6).",
+      "risk": "verify",
+      "source": [
+        "S8-2"
+      ],
+      "status": "active",
+      "steps": [
+        "각 패널 클릭",
+        "빈 상태 문구 확인"
+      ],
+      "title": "사이드바 패널 표시 (Explorer/Guide/Cloud/Recent)"
+    },
+    {
+      "domain": "SF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SF-05.png"
+      ],
+      "expect": "포커스가 있는 위젯에 포커스 링 토큰(#426745 · 2px · 2px)이 표시되어야 한다.",
+      "fail_if": "Tab 이동 중 포커스 위치가 시각적으로 보이지 않으면 실패.",
+      "id": "MV-SF-05",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V6-5"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V6-5(그룹 G6). **risk 재판정 defect → verify:** 결함 전제(포커스 링 토큰 부재)가 소멸 — WS7-24 커밋 595875d 로 토큰 신설·4지점 적용·WCAG 대비 계약 테스트 4건 통과. 남은 것은 실제 창 지각 여부의 육안 확인.",
+      "risk": "verify",
+      "source": [
+        "plan_suggested X7",
+        "UX5",
+        "WS7-24"
+      ],
+      "status": "active",
+      "steps": [
+        "Tab 키만으로 툴바·사이드바·본문 이동",
+        "포커스 위치가 시각적으로 보이는지 확인"
+      ],
+      "title": "포커스 링 · 키보드 전용 경로"
+    },
+    {
+      "domain": "SF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SF-06.png"
+      ],
+      "expect": "3모드(Wysiwyg·Hybrid·Text) 전환이 정상 동작하고 표시가 모드에 맞게 바뀐다. 크래시가 없어야 한다.",
+      "fail_if": "모드 전환 시 크래시하거나 표시가 선택한 모드와 다르면 실패.",
+      "id": "MV-SF-06",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-7-4"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-7-4. **기대 결과 정정** — Sprint 4 문구는 2모드(WYSIWYG ↔ 텍스트)를 전제했으나 현행 계약은 3모드다(config.rs:17 — Wysiwyg/Hybrid/Text, 인덱스 0/1/2). 진입점은 설정 화면이며 핸들러는 handlers/mod.rs:831 이고, 값은 TableEditMode::from_index 로 매핑·저장된다(config.rs:39).",
+      "risk": "verify",
+      "source": [
+        "TS-7-4"
+      ],
+      "status": "active",
+      "steps": [
+        "설정 화면에서 표 편집 모드를 Wysiwyg → Hybrid → Text 로 변경",
+        "표가 있는 문서에서 표 표시/원문 표시 전환 확인"
+      ],
+      "title": "표 편집 모드 전환 (Wysiwyg·Hybrid·Text)"
+    },
+    {
+      "domain": "SF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SF-07.png"
+      ],
+      "expect": "Ctrl+B 로 사이드바가 접기/펼치기 토글되고, 기존 마우스 경로도 그대로 동작한다.",
+      "fail_if": "단축키가 동작하지 않거나 마우스 경로가 사라지거나 접기 시 문서 내용이 변하면 실패.",
+      "id": "MV-SF-07",
+      "ledger_ref": "WS7-23",
+      "measure": "manual",
+      "note": "등재: `WS7-23` ③(커밋 `35ad4d1`, `X8` 사이드바 키보드 도달성). 자동 검증 범위: `sidebar_toggle_is_reachable_from_keyboard`([`layout_contract_test.rs:47`](../pgml_editor/tests/layout_contract_test.rs:47)) — `show-sidebar` · `root.show-sidebar = !root.show-sidebar` · `event.modifiers.control && event.text == Key.B`.",
+      "risk": "verify",
+      "source": [
+        "WS7-23"
+      ],
+      "status": "active",
+      "steps": [
+        "본문에 포커스",
+        "Ctrl+B 를 눌러 접기",
+        "다시 Ctrl+B 로 펼치기",
+        "사이드바 닫기 버튼(마우스)으로도 접기"
+      ],
+      "title": "Ctrl+B 로 사이드바 접기·펼치기"
+    },
+    {
+      "domain": "SF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-SF-08.png"
+      ],
+      "expect": "상태바가 현재 위치·전체 줄 수·표 좌표(1-기반)·인코딩·언어를 표시한다.",
+      "fail_if": "표시 항목 중 하나라도 사라지거나 표 좌표가 0-기반으로 표기되면 실패.",
+      "id": "MV-SF-08",
+      "ledger_ref": "WS7-23",
+      "measure": "manual",
+      "note": "등재: `WS7-23` ④ — 결함 `X9`(상태바 정보 정의 부재)는 **선행 구현이 이미 확인**되어 재구현하지 않고 회귀 테스트로 고정한 상태다(커밋 `35ad4d1`). 자동 검증 범위: `status_bar_exposes_position_and_document_facts`([`layout_contract_test.rs:90`](../pgml_editor/tests/layout_contract_test.rs:90)) — `status-line-prefix`·`status-total-prefix`·`status-table-prefix`·`root.encoding`·`root.lang` 및 1-기반 좌표(`root.table-col + 1`).",
+      "risk": "verify",
+      "source": [
+        "WS7-23"
+      ],
+      "status": "active",
+      "steps": [
+        "본문에서 커서 이동",
+        "표 셀에 포커스",
+        "상태바 문구를 ko·en 로케일에서 각각 확인"
+      ],
+      "title": "상태바가 위치·전체 줄·표 좌표·인코딩·언어 표시"
+    },
+    {
+      "domain": "PF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "release",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-PF-01.png"
+      ],
+      "expect": "릴리스 빌드에서 열기·재렌더가 체감상 사용 가능해야 한다.",
+      "fail_if": "열기 또는 재렌더가 사용 불가 수준으로 느리면 실패(체감 시간을 기록해 판정).",
+      "id": "MV-PF-01",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V7-1"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V7-1(그룹 G7). 기대 결과 정정 — v1 문구는 PERF-1 이전 계측(토큰화 36.7초, O(n²) 외삽)을 전제했다. PERF-1 로 토큰화 O(n²) 제거(10k 라인 26,569.55ms → 20.81ms).",
+      "risk": "verify",
+      "source": [
+        "A3"
+      ],
+      "status": "active",
+      "steps": [
+        "1만 라인 규모 문서 준비",
+        "릴리스 빌드로 열기 → 로딩 시간 측정(대략)",
+        "한 줄 편집 후 재렌더 지연 확인"
+      ],
+      "title": "1만 라인 문서 열기/편집 체감"
+    },
+    {
+      "domain": "PF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "release",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-PF-02.png"
+      ],
+      "expect": "10만 라인 문서를 열고 편집할 수 있어야 한다.",
+      "fail_if": "열기가 완료되지 않거나 편집이 불가하면 실패(중단 지점과 체감 시간을 기록).",
+      "id": "MV-PF-02",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V7-2"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V7-2(그룹 G7). 기대 결과 정정 — v1 문구는 O(n²) 외삽(약 60분)을 전제했다. PERF-1 이후 100,010라인 토큰화 217.79ms 실측.",
+      "risk": "verify",
+      "source": [
+        "A3",
+        "PERF-1"
+      ],
+      "status": "active",
+      "steps": [
+        "10만 라인 문서로 열기 시도(무리면 중단)",
+        "중단했다면 대략 어디서 멈췄는지 기록"
+      ],
+      "title": "10만 라인 문서 현실성 확인"
+    },
+    {
+      "domain": "PF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-PF-03.png"
+      ],
+      "expect": "연속 입력 중 재파싱이 병합되어 밀림이 없어야 한다(임계 150ms 고정).",
+      "fail_if": "연속 입력이 밀리거나 재파싱이 병합되지 않으면 실패.",
+      "id": "MV-PF-03",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "V7-3",
+        "TS-2-1"
+      ],
+      "measure": "manual",
+      "note": "이관: 대시보드 v1 V7-3(그룹 G7) + Sprint 4 TS-2-1 병합(긴 문단 연속 타이핑 시 끊김·밀림 없음). threshold 는 디바운스 임계(DEBOUNCE_MS = 150, handlers/mod.rs:37) 승계.",
+      "risk": "verify",
+      "source": [
+        "S4-3",
+        "TS-2-1"
+      ],
+      "status": "active",
+      "steps": [
+        "긴 단락에서 빠르게 연속 입력",
+        "입력이 밀리는지 관찰"
+      ],
+      "threshold": {
+        "tolerance": 0,
+        "unit": "ms",
+        "value": 150
+      },
+      "title": "타이핑 렉 (150ms 디바운스)"
+    },
+    {
+      "domain": "PF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "release",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-PF-04.png"
+      ],
+      "expect": "이동이 즉각적이다(체감 렉 없음).",
+      "fail_if": "1회 이동마다 눈에 띄는 지연이 관찰되면 실패.",
+      "id": "MV-PF-04",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-3-1"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-3-1. 도메인 PF(설계 §3.2 성능 — 이동 응답성). env.profile=release: Sprint 4 시나리오 문서가 debug 빌드를 TS-3 판정에 부적합으로 명시한다.",
+      "risk": "verify",
+      "source": [
+        "TS-3-1"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 C(1,000줄) 열기",
+        "↑/↓ 방향키를 연속으로 50회"
+      ],
+      "title": "1,000줄 문서 방향키 이동 응답성"
+    },
+    {
+      "domain": "PF",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "release",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "screenshot/MV-PF-05.png"
+      ],
+      "expect": "이동이 실용적 속도를 유지한다.",
+      "fail_if": "수백 ms 지연이 관찰되면 회귀 결함으로 실패.",
+      "id": "MV-PF-05",
+      "ledger_ref": "S4-8",
+      "legacy": [
+        "TS-3-2"
+      ],
+      "measure": "manual",
+      "note": "복원: Sprint 4 TS-3-2. 도메인 PF(성능). threshold 는 부여하지 않는다 — Sprint 4 판정 문구가 정성 표현('수백 ms')이고 확정 임계는 측정 항목(WS7-21·WS7-25, measure=harness)이 소유한다.",
+      "risk": "verify",
+      "source": [
+        "TS-3-2"
+      ],
+      "status": "active",
+      "steps": [
+        "샘플 C(10,000줄) 열기",
+        "↑/↓ 방향키를 연속으로 50회"
+      ],
+      "title": "10,000줄 문서 방향키 이동 응답성"
+    },
+    {
+      "domain": "MS",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "log/MV-MS-01-preferred-height.txt"
+      ],
+      "expect": "편집 진입 전후의 preferred-height 델타가 1px 이하(`X1`·`X3`).",
+      "fail_if": "델타가 1px 를 넘으면 실패. 하네스가 없으면 측정 자체가 불가하므로 판정 불가(`measure: harness`).",
+      "id": "MV-MS-01",
+      "ledger_ref": "WS7-21",
+      "measure": "harness",
+      "note": "등재: 측정 항목 `WS7-21`(UX1·UX2 타이포·줄 높이·wrap 정합). `MV-SC-02`(활성 라인 전환 시 세로 레이아웃 불변, `risk: defect`)의 측정 대응이다. GUI 하네스 미도입(`D-S8-5`) 유지 중에는 판정 불가이며, Track B 승인 시 `measure` 가 `auto` 로 바뀐다(설계 §4.2).",
+      "risk": "verify",
+      "source": [
+        "WS7-21"
+      ],
+      "status": "active",
+      "steps": [
+        "동일 텍스트·동일 폰트·동일 폭에서 활성 라인(TextInput)과 비활성 라인(PGMLRichLine)의 preferred-height 를 각각 측정",
+        "두 값의 델타를 산출",
+        "래핑되는 긴 줄에서도 반복"
+      ],
+      "threshold": {
+        "tolerance": 0,
+        "unit": "px",
+        "value": 1
+      },
+      "title": "편집 라인 ↔ 표시 라인 preferred-height 델타 측정"
+    },
+    {
+      "domain": "MS",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1280x800"
+      },
+      "evidence": [
+        "log/MV-MS-02-layout-delta.txt"
+      ],
+      "expect": "100회 전환에서 레이아웃 델타가 0 이다.",
+      "fail_if": "델타가 0 이 아니면 실패. 하네스가 없으면 판정 불가(`measure: harness`).",
+      "id": "MV-MS-02",
+      "ledger_ref": "WS7-25",
+      "measure": "harness",
+      "note": "등재: 측정 항목 `WS7-25`(UX1~UX5 레이아웃 불변·타이포 일치). `MV-MS-01` 결과에 의존한다 — 델타 임계가 정해진 뒤 전환 반복으로 누적 변형을 본다. 하네스 미도입(`D-S8-5`) 유지 중 판정 불가.",
+      "risk": "verify",
+      "source": [
+        "WS7-25"
+      ],
+      "status": "active",
+      "steps": [
+        "활성 라인을 100회 전환하며 전환 전후의 행 위치·줄 높이를 기록",
+        "전환 델타의 최대값을 산출"
+      ],
+      "title": "활성 라인 100회 전환 레이아웃 델타 측정"
+    },
+    {
+      "domain": "MS",
+      "env": {
+        "dpi": "100",
+        "fonts": "system",
+        "locale": "ko",
+        "profile": "both",
+        "viewport": "1024x768 / 1280x800 / 1920x1080"
+      },
+      "evidence": [
+        "screenshot/golden/MV-MS-03-1024x768.png"
+      ],
+      "expect": "3해상도 × 상태 6종의 기준 이미지가 생성되고, 잘림·겹침·점프가 없다.",
+      "fail_if": "기준 이미지 생성이 불가하거나 잘림·겹침·점프가 보이면 실패. 픽셀 유사도는 미적 지표로 쓰지 않는다(회귀 탐지 전용).",
+      "id": "MV-MS-03",
+      "ledger_ref": "WS7-26",
+      "measure": "harness",
+      "note": "등재: 측정 항목 `WS7-26`(UX5 Golden Image). 결정: 3해상도를 레코드 3분할로 만들지 않고 **1레코드 + `steps` 열거**로 둔다 — 판정 단위가 '기준 생성' 1건이고 번호 예약을 아낀다. `env.viewport` 에 3해상도를 병기한 이유도 같다. 하네스 미도입(`D-S8-5`) 유지 중 판정 불가.",
+      "risk": "verify",
+      "source": [
+        "WS7-26"
+      ],
+      "status": "active",
+      "steps": [
+        "해상도 3종(1024x768 · 1280x800 · 1920x1080)에서 편집기 화면을 캡처",
+        "상태 6종(빈 문서 · 본문 · 표 편집 · 검색 바 · 설정 · 토스트)을 각각 캡처",
+        "기준 이미지로 저장해 이후 회귀 탐지에 사용"
+      ],
+      "title": "Golden Image 회귀 기준 생성 (3해상도 × 상태 6종)"
+    }
+  ],
+  "legacy": {
+    "TS-1-1": "MV-ED-06",
+    "TS-1-10": "MV-ED-15",
+    "TS-1-11": "MV-ED-16",
+    "TS-1-12": "MV-ED-17",
+    "TS-1-13": "MV-ED-18",
+    "TS-1-2": "MV-ED-07",
+    "TS-1-3": "MV-ED-08",
+    "TS-1-4": "MV-ED-09",
+    "TS-1-5": "MV-ED-10",
+    "TS-1-6": "MV-ED-11",
+    "TS-1-7": "MV-ED-12",
+    "TS-1-8": "MV-ED-13",
+    "TS-1-9": "MV-ED-14",
+    "TS-2-1": "MV-PF-03",
+    "TS-2-2": "MV-ED-19",
+    "TS-2-3": "MV-ED-20",
+    "TS-2-4": "MV-ED-21",
+    "TS-3-1": "MV-PF-04",
+    "TS-3-2": "MV-PF-05",
+    "TS-3-3": "MV-SC-04",
+    "TS-3-4": "MV-SC-05",
+    "TS-3-5": "MV-SC-06",
+    "TS-4-1": "MV-ED-22",
+    "TS-4-2": "MV-ED-23",
+    "TS-4-3": "MV-ED-24",
+    "TS-4-4": "MV-ED-25",
+    "TS-4-5": "MV-ED-26",
+    "TS-4-6": "MV-ED-27",
+    "TS-4-7": "MV-ED-28",
+    "TS-4-8": "MV-ED-29",
+    "TS-5-1": "MV-ED-30",
+    "TS-5-2": "MV-ED-31",
+    "TS-5-3": "MV-ED-32",
+    "TS-5-4": "MV-ED-33",
+    "TS-5-5": "MV-ED-34",
+    "TS-5-6": "MV-ED-35",
+    "TS-5-7": "MV-ED-36",
+    "TS-6-1": "MV-RD-01",
+    "TS-6-2": "MV-RD-01",
+    "TS-6-3": "MV-RD-01",
+    "TS-6-4": "MV-RD-07",
+    "TS-7-1": "MV-IO-01",
+    "TS-7-2": "MV-IO-02",
+    "TS-7-3": "MV-EX-01",
+    "TS-7-4": "MV-SF-06",
+    "TS-7-5": "MV-RD-08",
+    "TS-7-6": "MV-IO-06",
+    "V1-1": "MV-ED-01",
+    "V1-2": "MV-ED-02",
+    "V1-3": "MV-ED-03",
+    "V1-4": "MV-ED-04",
+    "V1-5": "MV-ED-05",
+    "V2-1": "MV-RD-01",
+    "V2-2": "MV-RD-02",
+    "V2-3": "MV-RD-03",
+    "V2-4": "MV-RD-04",
+    "V2-5": "MV-RD-05",
+    "V2-6": "MV-RD-06",
+    "V3-1": "MV-SC-01",
+    "V3-2": "MV-SC-02",
+    "V3-3": "MV-SC-03",
+    "V4-1": "MV-IO-01",
+    "V4-2": "MV-IO-02",
+    "V4-3": "MV-IO-03",
+    "V4-4": "MV-IO-04",
+    "V4-5": "MV-IO-05",
+    "V5-1": "MV-EX-01",
+    "V5-2": "MV-EX-02",
+    "V5-3": "MV-EX-03",
+    "V5-4": "MV-EX-04",
+    "V6-1": "MV-SF-01",
+    "V6-2": "MV-SF-02",
+    "V6-3": "MV-SF-03",
+    "V6-4": "MV-SF-04",
+    "V6-5": "MV-SF-05",
+    "V7-1": "MV-PF-01",
+    "V7-2": "MV-PF-02",
+    "V7-3": "MV-PF-03"
+  },
+  "store_key": "pgml.manual-verify.v2"
+}</script>
 
 <footer>
   <p><b>정직성 고지.</b> 이 대시보드의 모든 항목은 “자동 테스트로 판정 불가”로 분류된 것입니다. 통과로 표시하시면 그 판단의 근거는 사용자 관찰이며, 실패로 표시하시면 해당 항목은 결함으로 승격되어 원장(<code>plans/project_backlog.md</code>)에 등재해야 합니다.</p>
-  <p><b>범위 밖(결정 사항).</b> <code>S6F-B</code> 착수 승인 · 디자인 명칭 통일(<code>D6</code>) · <code>cargo fmt</code> 전역 재포맷은 “검증”이 아니라 “결정”이므로 이 체크리스트에 넣지 않았습니다.</p>
+  <p><b>생성물입니다.</b> 이 HTML 을 손으로 편집하면 검사 4(대장 → 대시보드 재생성 비교)가 실패합니다. 항목을 고치려면 대장을 고치고 생성기를 다시 실행하세요.</p>
 </footer>
 
 </div>
@@ -199,198 +3088,56 @@
 (function(){
   "use strict";
 
-  /* ── 데이터 ─────────────────────────────────────────────────────────────
-     risk: "defect"   = 현재 코드에 결함이 있을 것으로 의심되는 항목(실패가 정상일 수 있음)
-           "verify"   = 동작 여부만 확인
-     rel:  "release"  = release 빌드로 확인해야 하는 항목
-  ─────────────────────────────────────────────────────────────────────── */
-  var DATA = [
-    {
-      id:"G1", title:"편집 코어 — 선택·서식·입력",
-      desc:"선택 범위 판정(WS4)과 서식 태그. 자동 테스트는 순수 함수만 덮습니다.",
-      items:[
-        { id:"V1-1", title:"선택한 구간만 서식 적용 (Bold)",
-          src:"WS4-a/b", risk:"verify",
-          steps:["앱 실행 → 본문에 <code>hello world</code> 입력","마우스로 <code>world</code> 만 드래그 선택","툴바 Bold 클릭"],
-          expect:"<code>hello [B]world[/TC]</code> 가 되어야 한다. 줄 시작까지 감싸면(<code>[B]hello world[/TC]</code>) 실패.",
-          ev:"Rust 측 앵커 결선 + 순수 함수 3건은 통과. 실제 드래그 선택의 육안 확인만 남음." },
-        { id:"V1-2", title:"역방향 선택(오른쪽→왼쪽)도 동일",
-          src:"WS4-a", risk:"verify",
-          steps:["<code>hello world</code> 에서 오른쪽에서 왼쪽으로 드래그","Bold 클릭"],
-          expect:"V1-1 과 동일 결과. 역방향에서 줄 시작이 감싸지면 실패." },
-        { id:"V1-3", title:"선택 없이 커서만 있을 때 삽입",
-          src:"WS4-a", risk:"verify",
-          steps:["선택 없이 문장 중간에 커서","Bold 클릭"],
-          expect:"커서 위치에 빈 태그가 삽입되고 편집이 계속 가능해야 한다." },
-        { id:"V1-4", title:"서식 닫기 태그가 항상 [/TC] 인지 (부분 해제 미지원 여부)",
-          src:"plan_suggested X4", risk:"defect",
-          steps:["<code>[B]굵게[/B]</code> 를 직접 타이핑해 입력","그 줄에서 Bold 버튼을 눌러 닫기 동작 확인","<code>[/B]</code> 로 닫히는지, <code>[/TC]</code> 로 닫히는지 관찰"],
-          expect:"명세는 속성별 닫기(<code>[/B]</code>)를 허용한다. UI가 항상 <code>[/TC]</code> 만 생성하면 <b>결함 후보</b>로 등재 필요." },
-        { id:"V1-5", title:"한글 IME 조합 중 커서·선택·서식",
-          src:"S4-8", risk:"verify",
-          steps:["한글 자판으로 조합 중(예: ㄱ+ㅏ) 상태에서 커서 이동","조합 중 Bold 적용","조합 완료 후 서식 위치 확인"],
-          expect:"조합 중 깨짐·중복 입력·커서 점프가 없어야 한다." }
-      ]
-    },
-    {
-      id:"G2", title:"표시 정밀도 — 타이포·블록 렌더",
-      desc:"스타일 토큰과 블록별 렌더. 픽셀 판정은 자동화하지 않았습니다.",
-      items:[
-        { id:"V2-1", title:"이탤릭이 실제 기울임으로 표시 (한글 포함)",
-          src:"WS6-2 / ADR-003", risk:"verify",
-          steps:["<code>[I]기울임[/I]</code> 및 <code>[I]한글기울임[/I]</code> 입력","비활성 라인에서 표시 확인"],
-          expect:"유니코드 수학 문자로 치환되지 않고 폰트 기울임(Synthetic Oblique 포함)으로 보여야 한다. 복사한 텍스트가 원문 그대로여야 한다." },
-        { id:"V2-2", title:"밑줄·취소선이 글자 크기에 맞게 정렬",
-          src:"plan_suggested X3", risk:"defect",
-          steps:["본문 16px 문장에 밑줄 적용","제목 라인(<code>[H1]</code>)에 밑줄 적용","두 경우의 장식선 위치 비교"],
-          expect:"고정 오프셋 사각형이면 제목에서 선이 어긋난다 → 어긋나면 결함 후보." },
-        { id:"V2-3", title:"중첩 들여쓰기 16px 렌더",
-          src:"S6 / S6F", risk:"verify",
-          steps:["<code>- 상위</code> 아래에 탭 1개 <code>- 하위</code> 입력","비활성 라인에서 들여쓰기 폭 확인"],
-          expect:"탭 1단계 = 16px 증가. 표식(<code>-</code>)이 사라지고 텍스트만 남아야 한다." },
-        { id:"V2-4", title:"다중 행 코드 블록에서 [/CD] 가 화면에 노출되지 않음",
-          src:"S6F-3(F11)", risk:"verify",
-          steps:["<code>[CD rust]</code> + 5행 코드 + <code>[/CD]</code> 입력","비활성 상태에서 확인"],
-          expect:"5행이 코드 패널로 렌더되고 <code>[/CD]</code> 문자열이 보이지 않아야 한다." },
-        { id:"V2-5", title:"표의 빈 셀 위치 보존 (열 밀림 없음)",
-          src:"WS2-b", risk:"verify",
-          steps:["<code>[TL]</code> / <code>A\\t\\tC</code> (가운데 빈 셀) / <code>[/TBL]</code> 입력","표 편집 모드 진입 후 2번째 열 클릭 → 값 입력"],
-          expect:"2번째 열이 빈 칸으로 보이고, 입력값이 3번째 열로 밀리지 않아야 한다." },
-        { id:"V2-6", title:"URL·주석·이스케이프 표시",
-          src:"WS3-a / L2-1", risk:"verify",
-          steps:["<code>https://example.org/a</code> 문장 입력","줄 시작에 <code>// 주석</code> 입력","<code>`[B]</code> 로 이스케이프 입력"],
-          expect:"URL 꼬리가 사라지지 않고, 줄 시작 주석만 주석으로 처리되며, 이스케이프된 <code>[B]</code> 는 태그가 아니어야 한다." }
-      ]
-    },
-    {
-      id:"G3", title:"스크롤·레이아웃 안정성",
-      desc:"행 높이 추정 제거(WS6-19) 이후의 체감 동작.",
-      items:[
-        { id:"V3-1", title:"스크롤 점프가 사라졌는지",
-          src:"WS6-19", risk:"verify",
-          steps:["긴 문서(수백 줄, 제목·표·코드 혼합) 열기","스크롤을 빠르게 위아래로 반복","멈춘 뒤 보이던 줄 위치가 유지되는지 관찰"],
-          expect:"스크롤 중 행이 사라지거나 위치가 튀지 않아야 한다." },
-        { id:"V3-2", title:"활성 라인 전환 시 세로 레이아웃 불변",
-          src:"plan_suggested X1", risk:"defect",
-          steps:["문단 라인을 클릭해 편집 진입(TextInput) → 다른 라인 클릭","전환 순간 줄 높이/줄바꿈이 변하는지 관찰","긴 줄(래핑되는 줄)에서 반복"],
-          expect:"편집 진입 시 줄이 늘어나거나 접히면 <b>결함 후보</b>(TextInput wrap 미지정)." },
-        { id:"V3-3", title:"2,000행 초과 문서의 가상화 체감",
-          src:"WS6-19", risk:"verify", rel:"release",
-          steps:["2,000행 이상 문서 열기(릴리스 빌드 권장)","스크롤·편집 반응 확인"],
-          expect:"가상화 임계 초과 시 행 인덱스 창으로 전환된다. 체감 지연이 크면 <code>PERF-1</code> 과 함께 판단." }
-      ]
-    },
-    {
-      id:"G4", title:"파일 · 저장 · 자동 저장 · 복구",
-      desc:"원본 보존은 이 편집기의 존재 이유입니다. 자동 테스트는 경로 로직만 덮습니다.",
-      items:[
-        { id:"V4-1", title:"다른 디렉터리 원본을 열고 저장하면 원본이 갱신됨",
-          src:"WS1", risk:"verify",
-          steps:["<code>/tmp/a.pgml</code> 생성 후 실행 디렉터리와 다른 경로임을 확인","앱에서 열기 → 한 줄 수정 → Ctrl+S","원본 파일 내용과 실행 디렉터리 목록 확인"],
-          expect:"① <code>/tmp/a.pgml</code> 이 갱신 ② 실행 디렉터리에 <code>a.pgml</code> 이 새로 생기지 않음." },
-        { id:"V4-2", title:"신규 문서에서 Save 가 Save As 로 유도",
-          src:"fs-save-path-001", risk:"verify",
-          steps:["새 문서(Ctrl+N) → 텍스트 입력 → Ctrl+S"],
-          expect:"파일 대화상자가 떠야 한다. 실행 디렉터리에 Untitled 가 생기면 실패." },
-        { id:"V4-3", title:"저장 실패 시 원본 보존 + dirty 유지",
-          src:"WS1", risk:"verify",
-          steps:["읽기 전용 디렉터리에 파일을 만들고 열기","수정 후 저장 시도","오류 토스트 확인 후 창 제목/상태 표시 확인"],
-          expect:"원본이 그대로 남고, 수정 표시(저장 안 됨)가 유지되어야 한다." },
-        { id:"V4-4", title:"자동 저장 복구 프롬프트 3분기 (복구·폐기·보류)",
-          src:"S7-4b", risk:"verify",
-          steps:["문서 편집 후 저장하지 않고 5초 이상 대기","앱 강제 종료(kill -9)","앱 재실행"],
-          expect:"복구 선택지가 표시되고, ①복구 → 저장 유도(dirty) ②폐기 → 스냅샷 삭제 ③닫기/취소 → 스냅샷 보존." },
-        { id:"V4-5", title:"최근 문서 클릭으로 열기",
-          src:"S8-1", risk:"verify",
-          steps:["파일 2~3개 열기/저장","사이드바 Recent 목록 확인 → 항목 클릭","삭제된 파일 클릭도 1회 시도"],
-          expect:"클릭 시 해당 문서가 열린다. 삭제된 파일은 실패 토스트 1회 + 목록 유지." }
-      ]
-    },
-    {
-      id:"G5", title:"내보내기 — PDF / HTML / Markdown",
-      desc:"A2 에서 코드상 구현을 확인했지만 인쇄 품질은 육안 판정 대상입니다.",
-      items:[
-        { id:"V5-1", title:"PDF 줄바꿈이 잘리지 않고 표가 격자로 그려짐",
-          src:"A2 / pdf-002", risk:"verify",
-          steps:["긴 한글 문단 + 3열 표 + 코드 블록이 있는 문서 준비","PDF 로 내보내기(릴리스 빌드 권장)","뷰어에서 확인"],
-          expect:"A4 가용폭을 넘는 텍스트가 잘리지 않고, 표가 탭 나열이 아니라 격자로 표시." },
-        { id:"V5-2", title:"한글 글리프 두부(□) 없음",
-          src:"pgml-pdf-004", risk:"verify",
-          steps:["한글 제목·본문이 있는 문서를 PDF 로 내보내기","확대해서 글자 모양 확인"],
-          expect:"두부·깨짐이 없어야 한다(내장 폰트 폴백)." },
-        { id:"V5-3", title:"폰트 폴백 경고 토스트 문구",
-          src:"pgml-pdf-004", risk:"verify",
-          steps:["시스템 한글 폰트가 없는 조건(가능하면)에서 PDF 내보내기"],
-          expect:"폴백이 발생한 경우에만 경고 토스트가 뜨고, 정상 경로에서는 뜨지 않아야 한다." },
-        { id:"V5-4", title:"URL·한글·표가 산출물에 모두 존재 (HTML/MD 포함)",
-          src:"plan §7", risk:"verify",
-          steps:["URL 포함 문서를 HTML/Markdown 으로 내보내기","텍스트 검색으로 URL 전문·한글·표 내용 확인"],
-          expect:"<code>https://…</code> 꼬리까지 그대로 존재. 누락이면 렉서 주석 처리 회귀." }
-      ]
-    },
-    {
-      id:"G6", title:"표면 · 접근성",
-      desc:"로케일·메뉴·패널·포커스. 표면 계약은 문자열 검사로만 고정했습니다.",
-      items:[
-        { id:"V6-1", title:"로케일 전환 실표시 (ko ↔ en)",
-          src:"S8-3/4", risk:"verify",
-          steps:["설정 화면에서 언어 변경","툴바·사이드바·상태바·메뉴 문구를 차례로 확인","토스트 1회 발생시켜 문구 확인"],
-          expect:"전 표면이 선택한 언어로 바뀌고 영어 잔존 문자열이 없어야 한다." },
-        { id:"V6-2", title:"About 오버레이 · 메뉴 항목 동작",
-          src:"pgml-pdf-004 / S7-5", risk:"verify",
-          steps:["메뉴 열기 → About 클릭","Format Document 메뉴 실행"],
-          expect:"오버레이가 표시되고, Format 은 변경 없음/완료 토스트로 1스텝 Undo 만 생성." },
-        { id:"V6-3", title:"설정 화면이 현재 값을 표시",
-          src:"S7-5a", risk:"verify",
-          steps:["설정 열기 → 표 편집 모드 확인 → 앱 재시작 후 재확인"],
-          expect:"저장된 값이 그대로 표시되고 재시작 후에도 유지." },
-        { id:"V6-4", title:"사이드바 패널 표시 (Explorer/Guide/Cloud/Recent)",
-          src:"S8-2", risk:"verify",
-          steps:["각 패널 클릭","빈 상태 문구 확인"],
-          expect:"경로·줄 수·수정 여부가 표시되고, Cloud 는 “미구현” 배지로 명시되어야 한다(가짜 동기화 금지)." },
-        { id:"V6-5", title:"포커스 링 · 키보드 전용 경로",
-          src:"plan_suggested X7/UX5", risk:"defect",
-          steps:["Tab 키만으로 툴바·사이드바·본문 이동","포커스 위치가 시각적으로 보이는지 확인"],
-          expect:"포커스 링 토큰이 없으면 어디에 포커스가 있는지 보이지 않는다 → 보이지 않으면 결함 후보." }
-      ]
-    },
-    {
-      id:"G7", title:"성능 — 이번 회차 신규 발견",
-      desc:"A3 계측으로 토큰화 O(n²) 를 확인했습니다. 사용자 체감으로 확인해 주세요.",
-      items:[
-        { id:"V7-1", title:"1만 라인 문서 열기/편집 체감",
-          src:"A3", risk:"verify", rel:"release",
-          steps:["1만 라인 규모 문서 준비","릴리스 빌드로 열기 → 로딩 시간 측정(대략)","한 줄 편집 후 재렌더 지연 확인"],
-          expect:"debug 측정치는 토큰화 36.7초(1회). 릴리스는 더 짧지만 O(n²) 이므로 여전히 느릴 것으로 예상된다 — 체감 시간을 메모해 주세요." },
-        { id:"V7-2", title:"10만 라인 문서 현실성 확인",
-          src:"A3 / PERF-1", risk:"verify", rel:"release",
-          steps:["가능하면 10만 라인 문서로 열기 시도(무리면 중단)","중단했다면 대략 어디서 멈췄는지 기록"],
-          expect:"외삽 기준 1회 계측 약 60분(추정). 사용 불가로 판정되면 <code>PERF-1</code> 우선순위 근거가 됩니다." },
-        { id:"V7-3", title:"타이핑 렉 (150ms 디바운스)",
-          src:"S4-3", risk:"verify",
-          steps:["긴 단락에서 빠르게 연속 입력","입력이 밀리는지 관찰"],
-          expect:"연속 입력 중 재파싱이 병합되어 밀림이 없어야 한다(임계 150ms 고정)." }
-      ]
-    }
-  ];
+  /* 데이터는 JS 리터럴이 아니라 <script type="application/json"> 블록으로 주입된다 —
+     리터럴 파싱(문자열 이스케이프·행 구분자) 리스크를 없애기 위해서다.
+     주입 형식: { store_key, domains:[], items:[], gaps:[], legacy:{} } */
+  var LEDGER = JSON.parse(document.getElementById("ledger-data").textContent);
 
-  var STORE_KEY = "pgml.manual-verify.v1";
+  /* v1 저장 키 — 이행 전용으로만 읽는다(삭제하지 않는다: 되돌리기 보존 · D5=A). */
+  var LEGACY_STORE_KEY = "pgml.manual-verify.v1";
+
+  var storeKey = LEDGER.store_key;
+  var domains = LEDGER.domains || [];
+  var items = LEDGER.items || [];
+  var gaps = LEDGER.gaps || [];
+  var legacyMap = LEDGER.legacy || {};
+
   var state = load();
 
-  function load(){
-    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; }
+  function readKey(k){
+    try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; }
     catch(e){ return {}; }
   }
-  function save(){
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){/* 사생활 모드 등 */}
+  function writeKey(k, v){
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){ /* 사생활 모드 등 */ }
   }
+  function load(){
+    var cur = readKey(storeKey);
+    if(Object.keys(cur).length === 0){
+      var old = readKey(LEGACY_STORE_KEY);
+      if(Object.keys(old).length > 0){
+        cur = migrate(old);
+        writeKey(storeKey, cur);
+      }
+    }
+    return cur;
+  }
+  /* 구 판정을 대장의 legacy 맵으로 MV-ID 에 옮긴다. 맵은 전역 유일(검사 2)이라 이행이 결정적이다. */
+  function migrate(old){
+    var out = {};
+    Object.keys(old).forEach(function(oldId){
+      var newId = legacyMap[oldId];
+      if(!newId) return;
+      var e = old[oldId] || {};
+      out[newId] = { verdict: e.verdict || "", note: e.note || "" };
+    });
+    return out;
+  }
+  function save(){ writeKey(storeKey, state); }
   function entry(id){
     if(!state[id]) state[id] = { verdict:"", note:"" };
     return state[id];
   }
-
-  var allItems = [];
-  DATA.forEach(function(g){ g.items.forEach(function(it){ it.group = g.id; allItems.push(it); }); });
 
   // Why \u0026 표기인가: 이 파일은 편집 과정에서 HTML 엔티티가 문자로 디코드되므로,
   //      엔티티 문자열을 소스에 직접 쓰면 속성이 깨진다. 코드포인트로 조립해 그 문제를 피한다.
@@ -402,39 +3149,116 @@
       .replace(/"/g, "\u0026quot;");
   }
 
+  function isBlocked(it){ return it.measure === "harness"; }
+  function isRetired(it){ return it.status === "retired"; }
+  function isJudgeable(it){ return !isBlocked(it) && !isRetired(it); }
+
+  function itemsOf(code){
+    return items.filter(function(it){ return it.domain === code; });
+  }
+
+  function itemHtml(it){
+    var e = entry(it.id);
+    var blocked = isBlocked(it);
+    var retired = isRetired(it);
+
+    var badges = '<span class="badge src">' + esc((it.source || []).join(" · ")) + '</span>';
+    if(it.risk === "defect") badges += '<span class="badge risk">결함 후보</span>';
+    if(blocked) badges += '<span class="badge blocked">판정 불가 — 하네스 미도입</span>';
+    if(retired) badges += '<span class="badge retired">폐기 (retired)</span>';
+    if(it.measure === "auto") badges += '<span class="badge auto">자동 판정</span>';
+    if(it.threshold){
+      badges += '<span class="badge thr">임계 ' + esc(it.threshold.value + " " + it.threshold.unit) +
+                ' (±' + esc(it.threshold.tolerance) + ')</span>';
+    }
+
+    var steps = (it.steps || []).map(function(s){ return "<li>" + esc(s) + "</li>"; }).join("");
+
+    var env = it.env || {};
+    var facts = '<div class="facts">' +
+      '<span>환경 <code>' + esc(env.profile || "-") + '</code>' +
+      '<code>' + esc(env.viewport || "-") + '</code>' +
+      '<code>dpi ' + esc(env.dpi || "-") + '</code>' +
+      '<code>' + esc(env.locale || "-") + '</code>' +
+      '<code>fonts ' + esc(env.fonts || "-") + '</code></span>' +
+      '<span>판정 수단 <code>' + esc(it.measure) + '</code></span>' +
+      (it.ledger_ref ? '<span>원장 <code>' + esc(it.ledger_ref) + '</code></span>' : '') +
+      ((it.legacy && it.legacy.length) ? '<span>구 ID <code>' + esc(it.legacy.join(" · ")) + '</code></span>' : '') +
+      '</div>';
+
+    var evidence = '<div class="facts"><span>요구 증거 <code>' +
+      esc((it.evidence || []).join(" · ")) + '</code></span></div>';
+
+    var result;
+    if(blocked){
+      result = '<div class="result"><span class="badge blocked">판정 불가 — GUI 하네스 미도입(<code>D-S8-5</code>)</span></div>';
+    } else if(retired){
+      result = '<div class="result"><span class="badge retired">폐기된 항목 — 판정 대상이 아닙니다</span></div>';
+    } else {
+      result = '<div class="result">' +
+        '<span class="verdict" role="group" aria-label="' + it.id + ' 판정">' +
+          '<label><input type="radio" name="v-' + it.id + '" value="pass" data-id="' + it.id + '" ' + (e.verdict === "pass" ? "checked" : "") + '> 통과</label>' +
+          '<label><input type="radio" name="v-' + it.id + '" value="fail" data-id="' + it.id + '" ' + (e.verdict === "fail" ? "checked" : "") + '> 실패</label>' +
+          '<label><input type="radio" name="v-' + it.id + '" value="" data-id="' + it.id + '" ' + (!e.verdict ? "checked" : "") + '> 미판정</label>' +
+        '</span>' +
+        '</div>' +
+        '<div style="margin-top:var(--space-2)"><textarea class="noteInput" data-id="' + it.id +
+        '" placeholder="관찰 메모 (예: 2번째 열 입력이 3번째로 밀림 · 1440x900 기준)" aria-label="' + it.id +
+        ' 메모">' + esc(e.note || "") + '</textarea></div>';
+    }
+
+    var cls = "item";
+    if(!blocked && !retired){
+      var v = (state[it.id] || {}).verdict || "";
+      if(v === "pass") cls += " passed";
+      if(v === "fail") cls += " failed";
+    }
+    if(blocked) cls += " blocked";
+    if(retired) cls += " retired";
+
+    return '<article class="' + cls + '" id="item-' + it.id + '" data-risk="' + esc(it.risk) +
+           '" data-verdict="' + esc(e.verdict || "") + '" data-blocked="' + (blocked ? "1" : "0") +
+           '" data-judgeable="' + (isJudgeable(it) ? "1" : "0") + '">' +
+      '<input type="checkbox" class="toggle" data-id="' + it.id + '" aria-label="' + it.id + ' 검증 완료" ' +
+        (isJudgeable(it) && e.verdict ? "checked" : "") + (isJudgeable(it) ? "" : " disabled") + '>' +
+      '<div>' +
+        '<h3><span class="id">' + it.id + '</span> ' + esc(it.title) + ' ' + badges + '</h3>' +
+        '<ol class="steps">' + steps + '</ol>' +
+        '<div class="expect"><b>기대 결과 —</b> ' + esc(it.expect) + '</div>' +
+        '<div class="failif"><b>실패 판정 —</b> ' + esc(it.fail_if) + '</div>' +
+        facts + evidence +
+        (it.note ? '<div class="ledger-note">' + esc(it.note) + '</div>' : '') +
+        result +
+      '</div>' +
+    '</article>';
+  }
+
   function render(){
+    document.getElementById("storeKeyCell").textContent = storeKey;
+
+    var meta = '<span class="chip"><b>항목</b> ' + items.length + '건</span>' +
+      '<span class="chip"><b>도메인</b> ' + domains.length + '개</span>' +
+      '<span class="chip ' + (gaps.length ? "warn" : "ok") + '"><b>결손(gaps)</b> ' + gaps.length + '건</span>' +
+      '<span class="chip ' + (items.filter(isBlocked).length ? "mute" : "ok") + '"><b>판정 불가</b> ' +
+        items.filter(isBlocked).length + '건</span>' +
+      '<span class="chip mute"><b>저장 키</b> ' + esc(storeKey) + '</span>';
+    document.getElementById("meta").innerHTML = meta;
+
+    var gapsEl = document.getElementById("gaps");
+    gapsEl.innerHTML = gaps.length
+      ? '<div class="cmd"><h2>결손 목록 — 대장에 매핑되지 않은 출처</h2><pre>' +
+        esc(JSON.stringify(gaps, null, 2)) + '</pre></div>'
+      : '';
+
     var groupsEl = document.getElementById("groups");
     var html = "";
-    DATA.forEach(function(g){
-      html += '<section class="group" data-group="' + g.id + '">';
-      html += '<h2>' + esc(g.id) + ' — ' + esc(g.title) +
-              ' <span class="desc">' + esc(g.desc) + '</span>' +
-              ' <span class="count" id="cnt-' + g.id + '"></span></h2>';
-      g.items.forEach(function(it){
-        var e = entry(it.id);
-        var badges = '<span class="badge src">' + esc(it.src) + '</span>';
-        if(it.risk === "defect") badges += '<span class="badge risk">결함 후보</span>';
-        if(it.rel === "release") badges += '<span class="badge rel">release 빌드</span>';
-        var steps = (it.steps || []).map(function(s){ return "<li>" + s + "</li>"; }).join("");
-
-        html += '<article class="item" id="item-' + it.id + '" data-risk="' + it.risk + '" data-verdict="' + esc(e.verdict) + '">';
-        html +=   '<input type="checkbox" class="toggle" data-id="' + it.id + '" aria-label="' + it.id + ' 검증 완료" ' + (e.verdict ? "checked" : "") + '>';
-        html +=   '<div>';
-        html +=     '<h3><span class="id">' + it.id + '</span> ' + esc(it.title) + ' ' + badges + '</h3>';
-        html +=     '<ol class="steps">' + steps + '</ol>';
-        html +=     '<div class="expect"><b>합격 기준 —</b> ' + it.expect + '</div>';
-        if(it.ev) html += '<div class="evidence">자동 검증 범위: ' + it.ev + '</div>';
-        html +=     '<div class="result">';
-        html +=       '<span class="verdict" role="group" aria-label="' + it.id + ' 판정">';
-        html +=         '<label><input type="radio" name="v-' + it.id + '" value="pass" data-id="' + it.id + '" ' + (e.verdict==="pass"?"checked":"") + '> 통과</label>';
-        html +=         '<label><input type="radio" name="v-' + it.id + '" value="fail" data-id="' + it.id + '" ' + (e.verdict==="fail"?"checked":"") + '> 실패</label>';
-        html +=         '<label><input type="radio" name="v-' + it.id + '" value="" data-id="' + it.id + '" ' + (!e.verdict?"checked":"") + '> 미판정</label>';
-        html +=       '</span>';
-        html +=     '</div>';
-        html +=     '<div style="margin-top:var(--space-2)"><textarea class="note" data-id="' + it.id + '" placeholder="관찰 메모 (예: 2번째 열 입력이 3번째로 밀림 · 1440x900 기준)" aria-label="' + it.id + ' 메모">' + esc(e.note || "") + '</textarea></div>';
-        html +=   '</div>';
-        html += '</article>';
-      });
+    domains.forEach(function(d){
+      var list = itemsOf(d.code);
+      if(list.length === 0) return;
+      html += '<section class="group" data-domain="' + d.code + '">';
+      html += '<h2><span class="code">' + esc(d.code) + '</span> — ' + esc(d.label) +
+              ' <span class="count" id="cnt-' + d.code + '"></span></h2>';
+      list.forEach(function(it){ html += itemHtml(it); });
       html += '</section>';
     });
     groupsEl.innerHTML = html;
@@ -445,6 +3269,7 @@
   function wire(){
     document.querySelectorAll("input.toggle").forEach(function(cb){
       cb.addEventListener("change", function(){
+        if(cb.disabled) return;
         var e = entry(cb.dataset.id);
         e.verdict = cb.checked ? (e.verdict || "pass") : "";
         save();
@@ -465,7 +3290,7 @@
         refreshCounts();
       });
     });
-    document.querySelectorAll("textarea.note").forEach(function(t){
+    document.querySelectorAll("textarea.noteInput").forEach(function(t){
       t.addEventListener("input", function(){
         entry(t.dataset.id).note = t.value;
         save();
@@ -483,8 +3308,11 @@
   }
 
   function refreshCounts(){
-    var total = allItems.length, done = 0, pass = 0, fail = 0;
-    allItems.forEach(function(it){
+    var judgeable = items.filter(isJudgeable);
+    var blocked = items.filter(isBlocked);
+    var retired = items.filter(isRetired);
+    var done = 0, pass = 0, fail = 0;
+    judgeable.forEach(function(it){
       var v = (state[it.id] || {}).verdict || "";
       if(v) done++;
       if(v === "pass") pass++;
@@ -492,30 +3320,38 @@
     });
 
     document.getElementById("cards").innerHTML =
-      card("총 검증 항목", total, "수동 확인 대상") +
+      card("총 항목", items.length, "도메인 " + domains.length + "개") +
+      card("판정 가능", judgeable.length, "판정 불가 " + blocked.length + " · 폐기 " + retired.length) +
       card("판정 완료", done, "통과 " + pass + " · 실패 " + fail) +
-      card("남은 항목", total - done, "미판정") +
-      card("결함 후보", allItems.filter(function(i){return i.risk==="defect";}).length, "실패가 정상일 수 있음");
+      card("남은 항목", judgeable.length - done, "미판정") +
+      card("결함 후보", items.filter(function(i){ return i.risk === "defect"; }).length, "실패가 정상일 수 있음") +
+      card("판정 불가", blocked.length, "하네스 미도입 · D-S8-5");
 
-    DATA.forEach(function(g){
-      var el = document.getElementById("cnt-" + g.id);
+    domains.forEach(function(d){
+      var el = document.getElementById("cnt-" + d.code);
       if(!el) return;
-      var d = g.items.filter(function(i){ return ((state[i.id]||{}).verdict || "") !== ""; }).length;
-      el.textContent = d + " / " + g.items.length;
+      var list = itemsOf(d.code);
+      var judged = list.filter(isJudgeable);
+      var d2 = judged.filter(function(i){ return ((state[i.id] || {}).verdict || "") !== ""; }).length;
+      el.textContent = d2 + " / " + judged.length + " (전체 " + list.length + ")";
     });
     applyFilters();
   }
 
-  function card(k,v,s){
-    return '<div class="card"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div><div class="s">' + esc(s||"") + '</div></div>';
+  function card(k, v, s){
+    return '<div class="card"><div class="k">' + esc(k) + '</div><div class="v">' + v +
+           '</div><div class="s">' + esc(s || "") + '</div></div>';
   }
 
   function applyFilters(){
     var onlyOpen = document.getElementById("onlyOpen").checked;
     var onlyRisk = document.getElementById("onlyRisk").checked;
+    var onlyBlocked = document.getElementById("onlyBlocked").checked;
     document.querySelectorAll("article.item").forEach(function(el){
       var v = el.dataset.verdict || "";
-      var hide = (onlyOpen && v !== "") || (onlyRisk && el.dataset.risk !== "defect");
+      var hide = (onlyOpen && v !== "") ||
+                 (onlyRisk && el.dataset.risk !== "defect") ||
+                 (onlyBlocked && el.dataset.blocked !== "1");
       el.classList.toggle("hidden", hide);
     });
     document.querySelectorAll("section.group").forEach(function(g){
@@ -526,6 +3362,7 @@
 
   document.getElementById("onlyOpen").addEventListener("change", applyFilters);
   document.getElementById("onlyRisk").addEventListener("change", applyFilters);
+  document.getElementById("onlyBlocked").addEventListener("change", applyFilters);
 
   document.getElementById("btnReset").addEventListener("click", function(){
     if(!confirm("모든 판정과 메모를 지웁니다. 계속할까요?")) return;
@@ -537,16 +3374,22 @@
   document.getElementById("btnPrint").addEventListener("click", function(){ window.print(); });
 
   document.getElementById("btnCopy").addEventListener("click", function(){
+    var labelOf = {};
+    domains.forEach(function(d){ labelOf[d.code] = d.label; });
     var lines = ["# PGML Editor 수동 검증 결과", ""];
-    DATA.forEach(function(g){
-      var rows = g.items.map(function(it){
+    domains.forEach(function(d){
+      var list = itemsOf(d.code);
+      if(list.length === 0) return;
+      lines.push("## " + d.code + " " + (labelOf[d.code] || ""));
+      list.forEach(function(it){
         var e = state[it.id] || {};
-        var verdict = e.verdict === "pass" ? "통과" : (e.verdict === "fail" ? "실패" : "미판정");
+        var verdict;
+        if(isBlocked(it)) verdict = "판정 불가";
+        else if(isRetired(it)) verdict = "폐기";
+        else verdict = e.verdict === "pass" ? "통과" : (e.verdict === "fail" ? "실패" : "미판정");
         var note = (e.note || "").trim();
-        return "- [" + verdict + "] " + it.id + " " + it.title + (note ? " — " + note : "");
+        lines.push("- [" + verdict + "] " + it.id + " " + it.title + (note ? " — " + note : ""));
       });
-      lines.push("## " + g.id + " " + g.title);
-      lines.push.apply(lines, rows);
       lines.push("");
     });
     var text = lines.join("\n");
