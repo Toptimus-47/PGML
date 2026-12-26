@@ -953,7 +953,7 @@ graph TB
 >
 > **S4-8 (신규, [To Do])** — GUI 수동 검증 체크리스트: ① Ctrl+Z/Shift+Z/Ctrl+Y 복원·재실행, ② 한 줄 타이핑 후 Ctrl+Z 1회 복원(병합 규칙), ③ 표 편집 되돌리기, ④ Ctrl+F 검색 바 표시·Esc 닫기, ⑤ 다중 매치 순회와 선택 강조, ⑥ 모두 바꾸기 후 Ctrl+Z 1회 복원, ⑦ 방향키 이동 시 렉 소거, ⑧ 디바운스 후 미저장 상태 유지.
 
-> **S4-8 실행 자료(제출 완료):** `Documents/Sprint4_GUI_Test_Scenarios.md` (**로컬 전용 · 저장소 미수록**) — 7개 스위트 47항목, 샘플 문서 3종, 구현 단계 식별 위험 W1~W5, 결함 보고 템플릿, 판정 요약 시트. **커밋본 실행 대장(SSOT)은 [`plans/manual_verification_ledger.json`](plans/manual_verification_ledger.json)** — Sprint 9 Track A v2 이관으로 `TS` 스위트 미매핑분까지 복원됐고 `gaps` 는 0 이다(항목 수치는 대장 집계를 인용한다). [`plans/manual_verification_dashboard.html`](plans/manual_verification_dashboard.html) 는 **v1 세대(7영역 31항목)** 이며 v2 생성기(`S9A-5`)로 대체된다. **사용자 수행 대기.**
+> **S4-8 실행 자료(제출 완료):** `Documents/Sprint4_GUI_Test_Scenarios.md` (**로컬 전용 · 저장소 미수록**) — 7개 스위트 47항목, 샘플 문서 3종, 구현 단계 식별 위험 W1~W5, 결함 보고 템플릿, 판정 요약 시트. **커밋본 실행 대장(SSOT)은 [`plans/manual_verification_ledger.json`](plans/manual_verification_ledger.json)** — Sprint 9 Track A v2 이관으로 `TS` 스위트 미매핑분까지 복원됐고 `gaps` 는 0 이다(항목 수치는 대장 집계를 인용한다). [`plans/manual_verification_dashboard.html`](plans/manual_verification_dashboard.html) 는 **v2 생성물**이다 — 대장에서 생성기(`S9A-5`)로 만들고, 손으로 편집하면 검사 4 가 실패한다(표현 정본은 [`plans/manual_verification_dashboard.template.html`](plans/manual_verification_dashboard.template.html)). **사용자 수행 대기.**
 
 > **범위 제외(D11=A):** Sprint 3 SDD의 S3-5(내장 압축 CJK 폰트 + 라이선스 고지)는 이번 스프린트에서 착수하지 않는다. 잔여는 아래 `pgml-pdf-004`로 유지.
 

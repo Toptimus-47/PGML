@@ -200,6 +200,7 @@ MV-<DOMAIN>-<NN>         예: MV-ED-03
 | `plans/manual_verification_ledger.json` | **항목 사실 정본** (레코드 배열 + `gaps`) | 판정 규칙 산문 |
 | `plans/manual_verification_ledger.schema.json` | 형식 계약 (JSON Schema) | 필드 의미 서술 |
 | `plans/manual_verification_criteria.md` | **판정 규칙 정본** — 어휘 · 환경 · 증거 요건 · 승격 절차 | 항목 목록 복제 |
+| `plans/manual_verification_dashboard.template.html` | **표현 정본** — 셸·CSS·JS 골격 + 데이터 주입 지점 1개 (`S9A-5` 신설) | **항목 데이터** — 항목 사실은 대장에만 산다(테스트가 강제) |
 | `plans/manual_verification_dashboard.html` | 판정 도구 (로컬 저장 · 요약) | **항목 데이터를 손으로 쓰지 않는다** (생성물) |
 | [`plans/project_backlog.md`](project_backlog.md) `S4-8` 행 | 상태 추적 | 항목 수치 하드코딩 (집계를 인용한다) |
 
@@ -296,7 +297,7 @@ flowchart LR
 | 1 | 스키마 적합성 | 필수 필드 누락 · ID 정규식 위반 · `id` 중복 |
 | 2 | `legacy` 전역 유일 | 같은 구 ID 가 두 레코드에 매핑됨 |
 | 3 | 역방향 커버리지 | `gaps` 에 없는 출처 항목이 미매핑 |
-| 4 | 대시보드 == 대장 | 재생성 결과와 커밋본 HTML 이 다름 |
+| 4 | 대시보드 == 대장 | 재생성 결과와 커밋본 HTML 이 다름 — 구현: [`manual_verification_dashboard_test.rs`](../pgml_editor/tests/manual_verification_dashboard_test.rs) 의 `dashboard_is_regenerated_from_ledger`(비-ignore · 기본 게이트에서 실행). 대장은 `include_str!` 로 컴파일 시점에, 대시보드는 `fs::read` 로 런타임에 묶는다 |
 | 5 | 어휘 고정 | `risk`·`measure`·`status` 에 정의 외 값 |
 
 ```mermaid
@@ -329,9 +330,11 @@ flowchart TD
    - **결정:** `MV-MS-03`(`WS7-26` Golden Image 3해상도)은 레코드 3분할 대신 **1레코드 + `steps` 열거**로 두고 `env.viewport` 에 3해상도를 병기했다 — 판정 단위가 "기준 생성" 1건이고 번호 예약을 아낀다. `threshold` 는 `MV-MS-01` 에만 부여(1px · tolerance 0).
    - **차단 비용 실측:** `measure: harness` 가 **3건**이 됐다(`D-S8-5` GUI 하네스 미도입 유지 중 판정 불가). 설계 §10 의 "측정 트랙 차단이 데이터로 드러난다"가 이 수치로 성립한다.
    - 검사 1·2·3·5 PASS(`jsonschema` 4.26.0 · `id` 중복 0 · `legacy` 중복 0 · TS 47항목 매핑 누락 0 · 어휘 `measure` {manual 82, harness 3}).
-5. 생성기로 대시보드 v2 를 만들고 검사 5종을 통과시킨다.
+5. 생성기로 대시보드 v2 를 만들고 검사 5종을 통과시킨다. — **완료(생성기 + 검사 4):** [`manual_verification_dashboard_test.rs`](../pgml_editor/tests/manual_verification_dashboard_test.rs) 신설 — `render_dashboard()` 순수 함수 · `#[ignore]` 생성기 · **검사 4**(비-ignore `dashboard_is_regenerated_from_ledger`) · 템플릿 무결성 가드(`template_carries_no_item_facts`). 템플릿을 [`manual_verification_dashboard.template.html`](manual_verification_dashboard.template.html) 로 분리(§5 표 갱신), 데이터는 `<script type="application/json">` 블록 주입(`<` → `\u003c` 이스케이프로 블록 조기 종료 차단), 대장은 `include_str!`·대시보드는 런타임 `fs::read`. 생성물 **31항목 → 85항목**(96KB → 119KB · pretty JSON 으로 항목 단위 diff). 검사 5종 중 나머지 4종은 `S9A-6` 소관이다.
+   - **런타임 확인(생성물 검증):** DOM 스텁으로 실제 JS 를 실행해 `85항목 · 8섹션 · expect/fail_if 각 85 · 판정 불가 3 · 폐기 1 · 판정 가능 81 × 라디오 3 = 243` 확인. v1 판정 이행도 확인(`V1-1`→`MV-ED-01` · `V3-3`→`MV-SC-03` · 미매핑 구 ID 폐기 · **v1 키 보존**).
+   - **게이트:** `cargo build/test/clippy --workspace --all-targets` **428 passed / 0 failed / 2 ignored**(기준선 426 → +2) · clippy `-D warnings` 경고 0.
 6. 기준서(`criteria.md`)를 작성한다 — 어휘·환경·증거·승격 절차.
-7. 판정 이력 이행 — 대시보드 `store_key` 를 `pgml.manual-verify.v1` → `v2` 로 올리고, 로드 시 `legacy` 맵으로 구 판정을 새 ID 로 옮긴다. 구 키는 지우지 않는다(되돌리기 보존).
+7. 판정 이력 이행 — 대시보드 `store_key` 를 `pgml.manual-verify.v1` → `v2` 로 올리고, 로드 시 `legacy` 맵으로 구 판정을 새 ID 로 옮긴다. 구 키는 지우지 않는다(되돌리기 보존). — **완료(대시보드 측 이행 로직):** 저장 키를 **하드코딩하지 않고** 대장의 `store_key` 에서 읽는다(v1 은 HTML 377행에 리터럴이었다). 로드 시 v2 키가 비어 있고 v1 키에 판정이 있으면 `LEGACY_MAP`(대장 `legacy` 78개 · 전역 유일)으로 `MV-ID` 에 이행한다 — 매핑이 없는 구 ID 는 버린다. **v1 키는 삭제하지 않는다**(되돌리기 보존 · `D5=A`).
 8. 코드 주석의 구 ID 참조를 `MV-ID` 로 갱신한다(§3.4). — **완료:** 9파일 / 구 ID 16출현 → `MV-ID`, 그룹 라벨 9줄 제거, `ADR-004` 접두 7줄 명시. 잔존 구 ID 0
 9. **완료 선언 스냅샷** — 모든 항목의 판정이 끝나면 집계·항목별 판정·증거 목록을 `plans/manual_verification_result.md` 로 커밋한다. 판정 과정 자체는 localStorage 가 소유하지만(원칙 5), **완료 선언의 근거는 저장소에 남아야 제3자가 재현할 수 있다.**
 
