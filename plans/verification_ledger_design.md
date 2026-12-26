@@ -66,6 +66,7 @@ MV-<DOMAIN>-<NN>         예: MV-ED-03
 
 - `NN` 은 도메인별 2자리 일련번호. **재사용 금지**(폐기해도 번호를 다시 쓰지 않는다).
 - 정규식: `^MV-(ED|RD|SC|IO|EX|SF|PF|MS)-\d{2}$`
+- **번호 예약 (append 전용):** 이관이 도메인별 번호를 단조 증가시키므로, 후속 카드는 각 도메인의 **다음 빈 번호부터 append** 만 한다. v1 31항목 이관 종료 시점의 예약 시작점은 `ED-06` · `RD-07` · `SC-04` · `IO-06` · `EX-05` · `SF-06` · `PF-04` · `MS-01` 이다.
 
 ### 3.2 도메인 (판정 대상의 귀속 — 스프린트 아님)
 
@@ -95,20 +96,34 @@ MV-<DOMAIN>-<NN>         예: MV-ED-03
 
 `legacy` 값은 **전역 유일**해야 한다 — 같은 구 ID 가 두 레코드에 매핑되면 어느 쪽 판정이 이력인지 알 수 없다.
 
-### 3.4 개명 파급 — 커밋된 코드가 구 ID 를 참조한다 (실측 13건 / 6파일)
+### 3.4 개명 파급 — 커밋된 코드가 구 ID 를 참조한다 (실측 16출현 / 15줄 / 6파일)
 
 `V` 계열 ID 는 대시보드 안에만 사는 라벨이 아니다. 이미 커밋된 코드 주석과 테스트 문서주석에서 결함 식별자로 쓰이고 있다.
 
-| 파일 | 참조 |
-|---|---|
-| [`pgml_editor/src/handlers/edit.rs`](../pgml_editor/src/handlers/edit.rs:138) | `V1-2` · `V1-3` · `V1-4` · `V1-5` (7곳) |
-| [`pgml_editor/src/handlers/mod.rs`](../pgml_editor/src/handlers/mod.rs:645) | `V1-4` |
-| [`pgml_editor/src/handlers/table.rs`](../pgml_editor/src/handlers/table.rs:195) | `V2-5` |
-| [`pgml_editor/src/ui_renderer.rs`](../pgml_editor/src/ui_renderer.rs:149) | `V2-6` (2곳) |
-| [`pgml_editor/src/editor_adapter.rs`](../pgml_editor/src/editor_adapter.rs:142) | `V2-1` |
-| [`pgml_editor/tests/slint_smoke_test.rs`](../pgml_editor/tests/slint_smoke_test.rs:362) | `V2-1` |
+| 파일 | 참조 | 줄 / 출현 |
+|---|---|:--:|
+| [`pgml_editor/src/handlers/edit.rs`](../pgml_editor/src/handlers/edit.rs:138) | `V1-2` · `V1-3` · `V1-4` · `V1-5` · `V2-5` | 8줄 / 9 |
+| [`pgml_editor/src/handlers/mod.rs`](../pgml_editor/src/handlers/mod.rs:645) | `V1-4` | 1줄 / 1 |
+| [`pgml_editor/src/handlers/table.rs`](../pgml_editor/src/handlers/table.rs:195) | `V2-5` | 2줄 / 2 |
+| [`pgml_editor/src/ui_renderer.rs`](../pgml_editor/src/ui_renderer.rs:149) | `V2-6` | 2줄 / 2 |
+| [`pgml_editor/src/editor_adapter.rs`](../pgml_editor/src/editor_adapter.rs:142) | `V2-1` | 1줄 / 1 |
+| [`pgml_editor/tests/slint_smoke_test.rs`](../pgml_editor/tests/slint_smoke_test.rs:362) | `V2-1` | 1줄 / 1 |
+| **합계** | | **15줄 / 16** |
 
-`legacy` 맵으로 해석은 가능하지만, 코드에 남은 구 ID 는 추적할 때 "대장에 존재하지 않는 ID" 로 보인다. **이관 작업에 주석 13곳 갱신을 포함한다.**
+> **정정 기록 (실측):** 초안은 13곳으로 적었으나 실측은 **16출현 / 15줄 / 6파일**이다. `edit.rs` 8줄(초안 7) · `table.rs` 2줄(초안 1) 과소 계상이 원인이고, `edit.rs:412` 한 줄에 `V1-2`·`V1-4` 두 ID 가 함께 있어 출현 수가 줄 수보다 1 많다. 파일 수 6은 초안과 일치한다.
+
+`legacy` 맵으로 해석은 가능하지만, 코드에 남은 구 ID 는 추적할 때 "대장에 존재하지 않는 ID" 로 보인다. **이관 작업에 15줄 16출현 갱신을 포함한다.**
+
+### 3.5 라벨 충돌 — 수동 검증 그룹 `G*` 와 `ADR-004` 문법 규칙 `G*`
+
+`G1`~`G7` 은 대시보드 **그룹** 라벨이면서 동시에 `ADR-004` 의 **문법 규칙** 번호다. 코드 주석은 두 의미를 같은 표기로 쓴다.
+
+| 의미 | 실측 | 위치 |
+|---|:--:|---|
+| 수동 검증 **그룹** 라벨 | 9줄 | [`edit.rs`](../pgml_editor/src/handlers/edit.rs:95) 4 · [`handlers/mod.rs`](../pgml_editor/src/handlers/mod.rs:264) 4 · [`table.rs`](../pgml_editor/src/handlers/table.rs:195) 1 |
+| `ADR-004` 접두 **없는** 문법 인용 | 7줄 | [`handlers/mod.rs`](../pgml_editor/src/handlers/mod.rs:673) · [`block_ops.rs`](../pgml_editor/src/block_ops.rs:173) · [`handlers/table.rs`](../pgml_editor/src/handlers/table.rs:269) · [`handlers/format.rs`](../pgml_editor/src/handlers/format.rs:121) · [`table_editor.rs`](../pgml_editor/src/table_editor.rs:23)·[`:48`](../pgml_editor/src/table_editor.rs:48)·[`:242`](../pgml_editor/src/table_editor.rs:242) |
+
+**규칙:** v2 에는 그룹이 존재하지 않으므로 그룹 라벨은 ① 해당 항목 `MV-ID` 로 대체하거나 ② 항목이 특정되지 않으면 삭제한다. 문법 인용은 `ADR-004 G1` 처럼 접두를 명시해 충돌을 없앤다. 그룹 라벨을 그대로 두면 구 `V` ID 와 같은 결함(대장에 없는 라벨을 코드가 참조)을 재생산한다.
 
 ---
 
@@ -301,13 +316,13 @@ flowchart TD
 ## 8. 이행 절차 (v1 → v2)
 
 1. `ledger.json` 골격 + 스키마 작성, `gaps` 에 **40항목 결손**을 실측 기록한다. — **완료:** [`manual_verification_ledger.json`](manual_verification_ledger.json) `gaps` 7건 합계 40, [`manual_verification_ledger.schema.json`](manual_verification_ledger.schema.json) 로 검증 통과(`jsonschema.validate` PASS)
-2. 기존 31항목을 `MV-ID` 로 이관하고 `legacy` 에 구 ID 를 남긴다. `V1-4` 는 `retired` 처리하고 사유를 `note` 에 적는다.
+2. 기존 31항목을 `MV-ID` 로 이관하고 `legacy` 에 구 ID 를 남긴다. `V1-4` 는 `retired` 처리하고 사유를 `note` 에 적는다. — **완료:** `items` 31건(`MV-ED-01`~`MV-PF-03`) · `legacy` 31개 전역 유일 · `MV-ED-04`(`V1-4`) `retired` · `MV-SF-05` `risk` `defect`→`verify` 재판정 · 검사 1·2·5 PASS
 3. `TS` 47항목 중 미매핑분을 복원한다. **`TS-1-7` 처럼 현행 계약과 어긋난 기대 결과는 정정 후 복원**한다(정정 사실을 `note` 에 남긴다).
 4. `WS7-22`/`WS7-23`/`WS7-24` 신규 표면과 `WS7-21`/`WS7-25`/`WS7-26` 측정 항목을 추가한다.
 5. 생성기로 대시보드 v2 를 만들고 검사 5종을 통과시킨다.
 6. 기준서(`criteria.md`)를 작성한다 — 어휘·환경·증거·승격 절차.
 7. 판정 이력 이행 — 대시보드 `store_key` 를 `pgml.manual-verify.v1` → `v2` 로 올리고, 로드 시 `legacy` 맵으로 구 판정을 새 ID 로 옮긴다. 구 키는 지우지 않는다(되돌리기 보존).
-8. 코드 주석 13곳의 구 ID 참조를 `MV-ID` 로 갱신한다(§3.4).
+8. 코드 주석의 구 ID 참조를 `MV-ID` 로 갱신한다(§3.4). — **완료:** 9파일 / 구 ID 16출현 → `MV-ID`, 그룹 라벨 9줄 제거, `ADR-004` 접두 7줄 명시. 잔존 구 ID 0
 9. **완료 선언 스냅샷** — 모든 항목의 판정이 끝나면 집계·항목별 판정·증거 목록을 `plans/manual_verification_result.md` 로 커밋한다. 판정 과정 자체는 localStorage 가 소유하지만(원칙 5), **완료 선언의 근거는 저장소에 남아야 제3자가 재현할 수 있다.**
 
 ---
