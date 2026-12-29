@@ -61,6 +61,9 @@ export global Theme {
     out property <length> font-size-h1: 30px;       // h1
     out property <length> font-size-h2: 25px;       // h2
     out property <length> font-size-h3: 20px;       // h3
+    out property <length> font-size-h4: 18px;       // h4
+    out property <length> font-size-h5: 17px;       // h5
+    out property <length> font-size-h6: 16px;       // h6 — 본문과 같은 크기, 굵기로 위계 유지
     out property <length> font-size-mono: 14px;     // 에디터 코드폰트
 
     // --- 간격 (DESIGN.md 명세 사양 복원) ---
@@ -105,4 +108,29 @@ export global Theme {
     out property <length> line-height-h1: 39px;
     out property <length> line-height-h2: 33px;
     out property <length> line-height-h3: 26px;
+    out property <length> line-height-h4: 24px;
+    out property <length> line-height-h5: 22px;
+    out property <length> line-height-h6: 21px;
+
+    // --- 헤더 레벨 → 크기/줄높이 사다리 (단일 출처) ---
+    // Why 함수인가: 이 사다리가 본문 span·줄 번호·편집 입력창·가상화 더미 4곳에 복제돼 있었고,
+    //      H4~H6 분기가 빠진 곳에서 세 단계가 모두 본문 크기로 떨어졌다. 분기를 한 곳에 모아
+    //      레벨 누락이 구조적으로 불가능하게 만든다(레벨 0 = 본문).
+    public pure function header-font-size(level: int) -> length {
+        level <= 0 ? font-size-body :
+        level == 1 ? font-size-h1 :
+        level == 2 ? font-size-h2 :
+        level == 3 ? font-size-h3 :
+        level == 4 ? font-size-h4 :
+        level == 5 ? font-size-h5 : font-size-h6
+    }
+
+    public pure function header-line-height(level: int) -> length {
+        level <= 0 ? line-height-body :
+        level == 1 ? line-height-h1 :
+        level == 2 ? line-height-h2 :
+        level == 3 ? line-height-h3 :
+        level == 4 ? line-height-h4 :
+        level == 5 ? line-height-h5 : line-height-h6
+    }
 }

@@ -60,8 +60,13 @@ component PGMLSpanRun inherits Rectangle {
     in property <SpanData> run;
     in property <int> header-level;
 
-    // Why: 각주 마커 폭을 레이아웃 폭에 포함해야 다음 span 과 겹치지 않는다 (S5-5).
-    preferred-width: span-text.preferred-width + (run.footnote > 0 ? 16px : 0px);
+    // Why `run.text` 유무로 구분하나: `footnote` 가 실린 스팬은 두 가지다 — 마커(빈 텍스트,
+    //   `[n]` 상단첨자)와 본문(텍스트 있음, 참조 위치에 인라인 표시). 이 구분이 D1=A 계약이며
+    //   `SpanData` 필드를 늘리지 않기 위한 장치다(하위 `Text` 는 `self` 가 자기 자신이라
+    //   속성 참조 대신 식을 직접 쓴다).
+    // Why: 각주 **마커** 폭을 레이아웃 폭에 포함해야 다음 span 과 겹치지 않는다 (S5-5).
+    //   본문 스팬은 자기 텍스트 폭을 그대로 쓰므로 16px 를 더하지 않는다.
+    preferred-width: span-text.preferred-width + (run.footnote > 0 && run.text == "" ? 16px : 0px);
     preferred-height: span-text.preferred-height;
     clip: false;
 
@@ -76,20 +81,20 @@ component PGMLSpanRun inherits Rectangle {
     span-text := Text {
         text: run.text;
         font-family: Theme.font-family-body;
-        font-size: header-level == 1 ? Theme.font-size-h1 :
-                   header-level == 2 ? Theme.font-size-h2 :
-                   header-level == 3 ? Theme.font-size-h3 : Theme.font-size-body;
+        // Why 각주 본문만 작은 크기인가: 본문은 참조 문장의 일부가 아니라 주석이라 위계를 낮춘다.
+        font-size: run.footnote > 0 && run.text != "" ? Theme.font-size-label : Theme.header-font-size(header-level);
         font-weight: FormatFlags.has(run.flags, FormatFlags.bold) || header-level > 0 ? 700 : 400;
         font-italic: FormatFlags.has(run.flags, FormatFlags.italic);
         // Why 회전인가: 내장 한글 폰트(NanumGothic)에는 이탤릭 자형이 없어 `font-italic` 만으로는
         //      한글이 기울지 않는다. 어댑터가 비라틴 이탤릭 span 에 OBLIQUE 비트를 세우고
         //      표시 계층에서 얕은 회전으로 합성 경사를 근사한다(ADR-003 F5 예약 비트 사용).
         transform-rotation: FormatFlags.has(run.flags, FormatFlags.oblique) ? 10deg : 0deg;
-        color: run.has-color ? run.color : Theme.on-surface;
+        color: run.has-color ? run.color : (run.footnote > 0 && run.text != "" ? Theme.on-surface-variant : Theme.on-surface);
     }
 
     // Why: Slint 에 상단첨자 속성이 없어 작은 폰트 + 음수 y 오프셋으로 근사한다 (S5-5).
-    if run.footnote > 0 : Text {
+    //   마커 스팬(빈 텍스트)에만 붙인다 — 본문 스팬에 붙으면 `[n]` 이 본문 앞에 중복된다.
+    if run.footnote > 0 && run.text == "" : Text {
         x: span-text.preferred-width;
         y: -2px;
         text: "[" + run.footnote + "]";
@@ -934,8 +939,17 @@ component EditorCanvas inherits Rectangle {
     // Why (WS7-23 / UX4): 본문 최대 폭 — 남는 폭을 좌우 여백으로 돌린다.
     //   사전 계산 래핑(wrap.rs)은 문자 셀 예산 기준이라 여백을 늘려도 행 분할이 변하지 않고,
     //   행 높이·가상화 창 계산식도 손대지 않는다(구조 무변경).
+    // Why content-width 를 먼저 파생시키는가: 종전에는 `width: parent.width - gutter*2` 로 폭을
+    //   줄인 주제에 `padding-left/right: gutter` 로 또 빼서 실제 본문 폭이 `W - 4g` 로 붕괴했다.
+    //   거터가 (W-960)/2 이므로 창이 넓을수록 본문이 좁아져, 1920px 창에서 폭 0px 이 됐다
+    //   (수동 검증: 표가 190px 로 접혀 셀 텍스트가 열 구분선·표 테두리를 관통).
+    //   본문 폭을 먼저 확정하고 거터는 "남는 폭의 절반"으로만 쓴다.
+    // Why out property 인가: 이 폭이 Rust 사전 계산 래핑의 예산 근거다(좁은 열에서 행이
+    //   컨테이너를 넘지 않게). 레이아웃 값은 Slint 만 알므로 콜백으로 내보낸다.
+    out property <length> content-width:
+        min(Theme.content-max-width, max(0px, flickable.width - Theme.space-sm * 2));
     property <length> content-gutter:
-        max(Theme.space-sm, (flickable.width - Theme.content-max-width) / 2);
+        max(Theme.space-sm, (flickable.width - root.content-width) / 2);
 
     flickable := Flickable {
         width: 100%;
@@ -944,7 +958,7 @@ component EditorCanvas inherits Rectangle {
         viewport-height: lines-layout.preferred-height + Theme.space-md * 2;
 
         lines-layout := VerticalLayout {
-            width: parent.width - root.content-gutter * 2;
+            width: parent.width;
             padding-left: root.content-gutter;
             padding-right: root.content-gutter;
             padding-top: Theme.space-sm;
@@ -981,9 +995,7 @@ component EditorCanvas inherits Rectangle {
                         alignment: center;
                         Text {
                             text: idx + 1;
-                            font-size: line.header-level == 1 ? Theme.font-size-h1 :
-                                       line.header-level == 2 ? Theme.font-size-h2 :
-                                       line.header-level == 3 ? Theme.font-size-h3 : Theme.font-size-mono;
+                            font-size: line.header-level > 0 ? Theme.header-font-size(line.header-level) : Theme.font-size-mono;
                             color: (idx + 1) == root.current-line ? Theme.primary : Theme.outline-variant;
                             font-weight: (idx + 1) == root.current-line ? 700 : 400;
                             horizontal-alignment: center;
@@ -1022,9 +1034,7 @@ component EditorCanvas inherits Rectangle {
                                 root.active-selection-anchor = self.anchor-position-byte-offset;
                             }
                             font-family: Theme.font-family-body;
-                            font-size: line.header-level == 1 ? Theme.font-size-h1 :
-                                       line.header-level == 2 ? Theme.font-size-h2 :
-                                       line.header-level == 3 ? Theme.font-size-h3 : Theme.font-size-mono;
+                            font-size: line.header-level > 0 ? Theme.header-font-size(line.header-level) : Theme.font-size-mono;
                             font-weight: line.header-level > 0 ? 700 : 400;
                             color: Theme.on-surface;
                             vertical-alignment: center;
@@ -1156,8 +1166,11 @@ component EditorCanvas inherits Rectangle {
                             layout3 := VerticalLayout {
                                 // Why "행 수 × 줄 높이"인가: 고정 28px 더미는 래핑 5행짜리 줄을
                                 //   28px 로 접어 viewport-height 를 스크롤 중에 바꾼다 (WS6 #19).
+                                // Why row-height-min 을 함께 쓰나: 실제 행 높이는
+                                //   `max(row-height-min, preferred-height)` 다. 더미를 줄높이만으로
+                                //   계산하면 1행짜리 줄에서 7px 씩 작아져 viewport-height 가 어긋난다.
                                 if !is-visible : Rectangle {
-                                    height: max(1, line.wrapped-rows.length) * Theme.line-height-body;
+                                    height: max(root.row-height-min, max(1, line.wrapped-rows.length) * Theme.line-height-body);
                                 }
                                 if is-visible : PGMLWrappedRichLine {
                                     rows: line.wrapped-rows;
@@ -1174,7 +1187,7 @@ component EditorCanvas inherits Rectangle {
                                 // Why 헤더는 레벨별 줄 높이 토큰을 쓴다: 30/25/20px 폰트는 28px 로
                                 //   접히지 않는다 — 고정 32px 더미가 스크롤 점프의 주 원인이었다.
                                 if !is-visible : Rectangle {
-                                    height: max(1, line.wrapped-rows.length) * (line.header-level == 1 ? Theme.line-height-h1 : line.header-level == 2 ? Theme.line-height-h2 : Theme.line-height-h3);
+                                    height: max(root.row-height-min, max(1, line.wrapped-rows.length) * Theme.header-line-height(line.header-level));
                                 }
                                 if is-visible : PGMLWrappedRichLine {
                                     rows: line.wrapped-rows;
@@ -1190,7 +1203,7 @@ component EditorCanvas inherits Rectangle {
                             layout5 := VerticalLayout {
                                 // 표식·인용도 래핑되므로 행 수 기반 높이를 쓴다 (WS6 #19).
                                 if !is-visible : Rectangle {
-                                    height: max(1, line.wrapped-rows.length) * Theme.line-height-body;
+                                    height: max(root.row-height-min, max(1, line.wrapped-rows.length) * Theme.line-height-body);
                                 }
                                 // Why: 분기 우선순위 = 목록 ≻ 인용. 인용 속 목록은 표식을 잃지 않는다 (ADR-S6F §3.1-1, F1).
                                 if is-visible && (line.is-unordered-list || line.is-ordered-list) : PGMLListLine {
@@ -1225,7 +1238,7 @@ component EditorCanvas inherits Rectangle {
                             layout6 := VerticalLayout {
                                 // 주석 라인은 래핑된 단일 Text 로 렌더되므로 본문 줄 높이 기준을 쓴다.
                                 if !is-visible : Rectangle {
-                                    height: max(1, line.wrapped-rows.length) * Theme.line-height-body;
+                                    height: max(root.row-height-min, max(1, line.wrapped-rows.length) * Theme.line-height-body);
                                 }
                                 if is-visible : Text {
                                     text: line.clean-text;
@@ -1530,6 +1543,8 @@ export component MainWindow inherits Window {
     callback merge-line(int);
     callback insert-tab(int, int);
     callback outdent(int, int);
+    // Why 폭 통지인가: 사전 계산 래핑 예산이 창 폭을 따라야 한다(좁은 열 오버플로 방지).
+    callback canvas-width-changed(float);
 
     // 편집 이력 (Sprint 4 S4-5)
     callback undo-requested();
@@ -1647,6 +1662,11 @@ export component MainWindow inherits Window {
                     active-line-idx <=> root.active-line-idx;
                     table-entry-direction <=> root.table-entry-direction;
                     table-edit-mode: root.table-edit-mode;
+                    // Why 폭을 올리는가: Rust 래핑 예산이 실제 본문 폭을 따라야 좁은 열에서
+                    //   계산된 행이 컨테이너를 넘지 않는다(값 변경 시에만 발화).
+                    changed content-width => {
+                        root.canvas-width-changed(self.content-width / 1px);
+                    }
                     line-changed(idx, text) => {
                         root.line-edited(idx, text);
                     }

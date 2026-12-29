@@ -172,6 +172,60 @@ pub struct CellData {
     pub spans: Vec<SpanData>,
 }
 
+/// 사전 지정 명명색 → RGB(0~255). 미지원 이름은 `None`(폴백은 호출부가 정한다).
+///
+/// Why 코어에 두는가: 같은 표가 UI(`editor_adapter`)·PDF(`pdf_renderer`)·HTML(CSS 위임)에
+///      흩어져 있어 `green` 이 UI 에서만 (0,255,0) 로 다른 값이었다(HTML·PDF 는 CSS 기준
+///      (0,128,0)). 표를 한 곳에 고정해 3경로가 표류할 수 없게 한다(§2.6 명명색).
+/// 값은 CSS 명명색과 일치시킨다 — HTML 출력은 CSS 에 위임하므로 여기 값이 다르면 경로가 갈린다.
+pub fn named_color(name: &str) -> Option<(u8, u8, u8)> {
+    Some(match name.trim().to_lowercase().as_str() {
+        "black" => (0, 0, 0),
+        "silver" => (192, 192, 192),
+        "gray" | "grey" => (128, 128, 128),
+        "white" => (255, 255, 255),
+        "maroon" => (128, 0, 0),
+        "red" => (255, 0, 0),
+        "purple" => (128, 0, 128),
+        "fuchsia" | "magenta" => (255, 0, 255),
+        "green" => (0, 128, 0),
+        "lime" => (0, 255, 0),
+        "olive" => (128, 128, 0),
+        "yellow" => (255, 255, 0),
+        "navy" => (0, 0, 128),
+        "blue" => (0, 0, 255),
+        "teal" => (0, 128, 128),
+        "aqua" | "cyan" => (0, 255, 255),
+        "orange" => (255, 165, 0),
+        "brown" => (165, 42, 42),
+        "pink" => (255, 192, 203),
+        "gold" => (255, 215, 0),
+        "indigo" => (75, 0, 130),
+        "violet" => (238, 130, 238),
+        "crimson" => (220, 20, 60),
+        "darkgreen" => (0, 100, 0),
+        "darkblue" => (0, 0, 139),
+        "darkred" => (139, 0, 0),
+        "darkgray" | "darkgrey" => (169, 169, 169),
+        "lightgray" | "lightgrey" => (211, 211, 211),
+        "lightgreen" => (144, 238, 144),
+        "lightblue" => (173, 216, 230),
+        _ => return None,
+    })
+}
+
+/// CMYK(0~100) → RGB(0~255) 정규화.
+///
+/// Why 코어에 두는가: CSS·Slint 에는 `cmyk()` 표기가 없어 **소비 측마다** 변환이 필요하다.
+///      UI 렌더러와 HTML 렌더러가 각자 구현하면 한쪽만 고쳐지는 회귀가 난다
+///      (HEX 접두 `#` 이중화와 같은 사고). 변환식을 한 곳에 고정한다(§2.6 CMYK 1급 문법).
+pub fn cmyk_to_rgb(c: u8, m: u8, y: u8, k: u8) -> (u8, u8, u8) {
+    let inv = |v: u8| 1.0 - (v.min(100) as f32 / 100.0);
+    let (c, m, y, k) = (inv(c), inv(m), inv(y), inv(k));
+    let to_u8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    (to_u8(c * k), to_u8(m * k), to_u8(y * k))
+}
+
 pub fn escape_html(s: &str, _in_code: bool) -> String {
     // Breadcrumb: 이전 구현은 리터럴 문자를 그대로 push해 이스케이프가 no-op이었음 (HTML 구조 파괴 / XSS 표면).
     // `"`까지 엔티티로 변환해 속성 컨텍스트에서도 안전하게 만든다. `_in_code`는 코드/일반 텍스트 모두 동일 규칙이라 미사용.

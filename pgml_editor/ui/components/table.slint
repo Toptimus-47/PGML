@@ -201,6 +201,11 @@ export component PGMLTable inherits Rectangle {
                         horizontal-stretch: 1;
                         min-width: 0px;
                         preferred-width: 0px;
+                        // Why 셀 경계 클립인가: 셀은 min-width 0 으로 수축하지만 안쪽 span 행은
+                        //   preferred-width 를 고집해 좁아진 열에서 셀 텍스트가 **밖으로** 칠해졌다
+                        //   (수동 검증: 190px 표에서 텍스트가 열 구분선을 관통하고 표 우측 테두리를
+                        //   26px 초과). 셀 단위 클립으로 오버플로가 이웃 열·구분선에 닿지 못하게 한다.
+                        clip: true;
 
                         property <bool> is-cell-focused: root.is-active && root.focused-row == row_idx && root.focused-col == col_idx;
                         changed is-cell-focused => {
@@ -215,8 +220,9 @@ export component PGMLTable inherits Rectangle {
                                 spacing: 0;
                                 alignment: start;
                                 for span in cell_data.spans : Rectangle {
-                                    // Why: 각주 마커 폭을 셀 레이아웃 폭에 포함한다 (S5-5 / F4).
-                                    preferred-width: span-text.preferred-width + (span.footnote > 0 ? 16px : 0px);
+                                    // Why: 각주 **마커**(빈 텍스트) 폭만 셀 레이아웃 폭에 포함한다 (S5-5 / F4).
+                                    //   본문 스팬(텍스트 있음)은 자기 폭을 그대로 쓴다 — 셀 규칙도 본문과 동일(D1=A).
+                                    preferred-width: span-text.preferred-width + (span.footnote > 0 && span.text == "" ? 16px : 0px);
                                     preferred-height: span-text.preferred-height;
                                     clip: false;
                                     // Why: 표 셀도 본문과 동일 규칙으로 [HL] 배경을 그린다 (S5-4 / F4).
@@ -229,14 +235,15 @@ export component PGMLTable inherits Rectangle {
                                     span-text := Text {
                                         text: span.text;
                                         font-family: Theme.font-family-body;
-                                        font-size: Theme.font-size-body;
+                                        // Why 각주 본문만 작게: 참조 문장이 아니라 주석이라 위계를 낮춘다.
+                                        font-size: span.footnote > 0 && span.text != "" ? Theme.font-size-label : Theme.font-size-body;
                                         font-weight: row_idx == 0 ? 700 : (FormatFlags.has(span.flags, FormatFlags.bold) ? 700 : 400);
                                         font-italic: FormatFlags.has(span.flags, FormatFlags.italic);
-                                        color: span.has-color ? span.color : Theme.on-surface;
+                                        color: span.has-color ? span.color : (span.footnote > 0 && span.text != "" ? Theme.on-surface-variant : Theme.on-surface);
                                         horizontal-alignment: left;
                                     }
-                                    // 상단첨자 근사 — 작은 폰트 + 음수 y 오프셋 (S5-5).
-                                    if span.footnote > 0 : Text {
+                                    // 상단첨자 근사 — 작은 폰트 + 음수 y 오프셋 (S5-5). 마커 스팬 전용이다.
+                                    if span.footnote > 0 && span.text == "" : Text {
                                         x: span-text.preferred-width;
                                         y: -2px;
                                         text: "[" + span.footnote + "]";

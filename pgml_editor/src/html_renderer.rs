@@ -21,7 +21,7 @@
 use pgml::error::RenderError;
 use pgml::ast::{Block, BlockType, Document, InlineSpan};
 use pgml::lexer::{ColorVal, SpanAttr};
-use pgml::renderer::{escape_html, is_valid_html_color};
+use pgml::renderer::{cmyk_to_rgb, escape_html, is_valid_html_color};
 use pgml::Renderer;
 use std::fmt::Write;
 
@@ -191,12 +191,20 @@ fn render_inline_to_html(inline: &[InlineSpan], out: &mut String) -> Result<(), 
 }
 
 /// `ColorVal` → CSS 색상 문자열. Markdown 인라인 HTML 출력과 공유한다 (ADR-S5 F3-3).
+///
+/// Why `Hex` 에 `#` 를 다시 붙이지 않는가: `ColorVal::Hex` 는 접두 `#` 를 이미 포함한다(§2.6).
+///      `##087F68` 이 되면 [`is_valid_html_color`] 가 거짓을 돌려줘 색 스팬이 통째로 사라진다.
+/// Why CMYK 를 `rgb()` 로 바꾸는가: CSS 에 `cmyk()` 함수가 없어 그대로 넘기면 유효성 검사에서
+///      탈락한다(§2.6 은 CMYK 를 1급 문법으로 규정). 변환식은 `pgml::span::cmyk_to_rgb` 단일 출처.
 pub(crate) fn color_val_to_css(cv: &ColorVal) -> String {
     match cv {
         ColorVal::Named(name) => name.clone(),
-        ColorVal::Hex(hex) => format!("#{}", hex),
+        ColorVal::Hex(hex) => hex.clone(),
         ColorVal::Rgb(r, g, b) => format!("rgb({},{},{})", r, g, b),
-        ColorVal::Cmyk(c, m, y, k) => format!("cmyk({}%,{}%,{}%,{}%)", c, m, y, k),
+        ColorVal::Cmyk(c, m, y, k) => {
+            let (r, g, b) = cmyk_to_rgb(*c, *m, *y, *k);
+            format!("rgb({},{},{})", r, g, b)
+        }
     }
 }
 

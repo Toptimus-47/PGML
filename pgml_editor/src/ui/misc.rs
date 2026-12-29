@@ -49,6 +49,13 @@ pub fn render_hr_block(
 }
 
 /// Footnote 블록을 `ProcessedLine`으로 변환 (raw_lines-aware).
+///
+/// # 현재 렌더 경로에서 도달하지 않는다 (D1=A 확정)
+/// 각주 본문은 **참조 위치에 인라인**으로 표시된다
+/// ([`crate::ui_renderer`] 의 `attach_footnote_bodies`). 이 함수는 각주 블록을 문서 끝
+/// 라인으로 펼치는 "각주 섹션" 방식(B안)의 잔여 구현이며, 각주 블록의 `start_line` 이 0 이라
+/// raw 1:1 매핑(`render_with_raw_lines`) 순회에서 호출되지 않는다.
+/// Why 남겨 두는가: B안(문서 끝 섹션)으로 전환할 때 라벨·본문 조립 규칙을 다시 쓰지 않기 위해서다.
 pub fn render_footnote_block(
     block: &Block,
     _raw: &dyn Fn(usize) -> String,

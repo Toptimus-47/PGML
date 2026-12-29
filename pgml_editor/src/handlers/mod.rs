@@ -112,6 +112,10 @@ pub struct EditorHandlers {
     pub(crate) recent: Rc<RecentStore>,
     /// 표면 로케일 — Rust 가 만드는 토스트·대화상자 문구의 정본 (S8-4).
     pub(crate) locale: Cell<Locale>,
+    /// 캔버스 본문 열 폭(px). `0.0` = 아직 모름 — 그동안은 종전 문자 셀 예산을 쓴다.
+    /// Why 상태로 들고 있는가: 래핑 예산을 폭에서 파생하려면 렌더 경로가 폭을 알아야 하는데,
+    ///      Slint 레이아웃 값은 콜백으로만 들어온다(리사이즈 통지 → 여기 저장 → refresh_model).
+    pub(crate) content_width_px: Cell<f32>,
 }
 
 impl EditorHandlers {
@@ -173,6 +177,8 @@ impl EditorHandlers {
             recent: Rc::new(recent),
             // Why 기본 ko 인가: 설정 로드 전(테스트·최소 경로)에도 빈 라벨이 아니어야 한다.
             locale: Cell::new(Locale::Ko),
+            // 0.0 = 폭 미통지. 첫 리사이즈/초기 통지에서 채워진다.
+            content_width_px: Cell::new(0.0),
         });
         // Why: 타이머 콜백은 'static 이어야 하므로 생성 직후 자기 약참조를 주입한다.
         *this.self_weak.borrow_mut() = Rc::downgrade(&this);
@@ -226,12 +232,32 @@ impl EditorHandlers {
         i18n::tr_fmt(&self.locale.get(), key, args)
     }
 
+    /// 본문 열 폭 통지 — 폭이 유의미하게 바뀌면 래핑 예산을 다시 계산한다.
+    ///
+    /// Why 임계값(8px)인가: 리사이즈 중 매 픽셀마다 전체 모델을 재구축하면 스크롤·입력이
+    ///      끊긴다. 8px 는 1 문자 셀과 같아, 예산이 실제로 달라질 수 있는 최소 단위다.
+    pub(crate) fn handle_canvas_width_changed(&self, width_px: f32) {
+        let prev = self.content_width_px.get();
+        if prev > 0.0 && (width_px - prev).abs() < 8.0 {
+            return;
+        }
+        self.content_width_px.set(width_px);
+        self.refresh_model();
+    }
+
     /// raw_lines를 다시 파싱하고 Slint 모델을 갱신한다.
     pub(crate) fn refresh_model(&self) {
         let raw_lines = self.raw_lines.borrow();
         let rich_lines = self.rendered_lines(&raw_lines);
 
-        let new_model = editor_adapter::document_to_line_model(&raw_lines, &rich_lines);
+        // Why 폭을 넘기나: 좁은 열에서 80셀 예산 행이 컨테이너를 넘어 이웃 행·구분선 위로
+        //      칠해졌다. 폭을 알면 예산을 그 폭에 맞춘다(모르면 종전 예산 — 회귀 0).
+        let width_px = self.content_width_px.get();
+        let new_model = editor_adapter::document_to_line_model_with_width(
+            &raw_lines,
+            &rich_lines,
+            (width_px > 0.0).then_some(width_px),
+        );
         let new_len = new_model.row_count();
         let current_len = self.lines_model.row_count();
 
@@ -618,6 +644,12 @@ impl EditorHandlers {
     /// 모든 Slint 콜백을 등록한다. `self`의 Rc 참조를 클로저가 공유한다.
     pub fn register_callbacks(self: &Rc<Self>, ui: &MainWindow) {
         let this = self.clone();
+
+        // Why 캔버스 폭 통지인가: 사전 계산 래핑 예산이 창 폭을 따라야 좁은 열에서 넘치지 않는다.
+        ui.on_canvas_width_changed({
+            let this = this.clone();
+            move |w| this.handle_canvas_width_changed(w)
+        });
 
         ui.on_line_edited({
             let this = this.clone();

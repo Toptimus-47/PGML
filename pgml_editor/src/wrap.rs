@@ -40,6 +40,25 @@ pub fn wrap_budget_for(indent_level: u8) -> usize {
         .max(WRAP_MIN_CHARS_PER_ROW)
 }
 
+/// 문자 1셀에 대응하는 픽셀 폭 — 본문 16px 폰트의 반각 셀 근사.
+pub(crate) const CELL_WIDTH_PX: f32 = 8.0;
+
+/// 중첩 1단계의 표시 들여쓰기 폭(px) — `Theme.indent-step` 과 같은 값(§1.5.8).
+pub(crate) const INDENT_STEP_PX: f32 = 16.0;
+
+/// 가용 본문 폭(px)에서 파생한 래핑 예산(문자 셀 수).
+///
+/// Why 폭 기반이어야 하는가: [`wrap_budget_for`] 의 80셀 고정 예산은 창 폭과 무관하다. 본문 열이
+///      좁아지면(수동 검증: 열 폭 256px) 예산 80셀(≈640px)짜리 행이 컨테이너를 넘어 이웃 행과
+///      수직 구분선 위로 칠해졌다. 폭을 알면 예산을 그 폭에 맞출 수 있다.
+/// Why 상한을 그대로 두는가: 넓은 창에서는 종전과 **같은** 래핑 결과를 유지한다(회귀 0,
+///      ADR-S6F §3.2 F4). 하한은 ADR 이 정한 가독 최소 폭이다(§1.5.8).
+pub fn wrap_budget_for_width(indent_level: u8, content_width_px: f32) -> usize {
+    let usable = content_width_px - indent_level as f32 * INDENT_STEP_PX;
+    let cells = (usable.max(0.0) / CELL_WIDTH_PX).floor() as usize;
+    cells.clamp(WRAP_MIN_CHARS_PER_ROW, WRAP_CHARS_PER_ROW)
+}
+
 /// 문자 1개의 셀 폭. 한글·CJK = 2, 탭 = 4, 그 외 = 1.
 ///
 /// Breadcrumb: 비례폰트 실측 API 가 Slint 에 없으므로 동아시아 전각(Wide) 블록만 2셀로 근사한다.
@@ -274,6 +293,19 @@ mod tests {
     }
 
     /// 깊이가 커지면 예산이 줄고, 하한 20 에서 멈춘다.
+    /// 폭 기반 예산 — 좁은 열에서 줄고, 넓은 열에서는 종전 상한(80)으로 수렴한다.
+    #[test]
+    fn width_derived_budget_tracks_column_and_caps_at_legacy() {
+        // 넓은 열: 상한 유지 → 기존 래핑 결과 불변(회귀 0)
+        assert_eq!(wrap_budget_for_width(0, 960.0), WRAP_CHARS_PER_ROW);
+        // 좁은 열: 폭 / 8px → 256px 는 32셀
+        assert_eq!(wrap_budget_for_width(0, 256.0), 32);
+        // 깊이만큼 들여쓰기 폭(16px/단계)을 먼저 뺀다
+        assert_eq!(wrap_budget_for_width(2, 256.0), 28);
+        // 하한은 ADR 가독 최소 폭
+        assert_eq!(wrap_budget_for_width(0, 40.0), WRAP_MIN_CHARS_PER_ROW);
+    }
+
     #[test]
     fn budget_decreases_with_depth_and_respects_floor() {
         assert_eq!(wrap_budget_for(1), 78);

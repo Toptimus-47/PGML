@@ -33,6 +33,19 @@ pub fn document_to_line_model(
     raw_lines: &[String],
     processed_lines: &[ProcessedLine],
 ) -> ModelRc<LineData> {
+    document_to_line_model_with_width(raw_lines, processed_lines, None)
+}
+
+/// 본문 열 폭(px)을 함께 받는 어댑터 — 래핑 예산을 실측 폭에서 파생한다.
+///
+/// Why 폭을 옵션으로 두는가: 폭을 모르는 호출부(테스트·초기 렌더)는 종전과 완전히 같은 래핑
+///      결과를 받아야 한다(회귀 0). 폭이 있으면 [`wrap::wrap_budget_for_width`] 로 좁은 열에서
+///      행이 컨테이너를 넘지 않게 예산을 줄인다.
+pub fn document_to_line_model_with_width(
+    raw_lines: &[String],
+    processed_lines: &[ProcessedLine],
+    content_width_px: Option<f32>,
+) -> ModelRc<LineData> {
     let model = Rc::new(VecModel::from(Vec::<LineData>::new()));
     let max_len = std::cmp::max(raw_lines.len(), processed_lines.len());
 
@@ -40,7 +53,7 @@ pub fn document_to_line_model(
         let raw = raw_lines.get(i).cloned().unwrap_or_default();
         let info = processed_lines.get(i);
 
-        let line_data = processed_line_to_line_data(&raw, info);
+        let line_data = processed_line_to_line_data(&raw, info, content_width_px);
         model.push(line_data);
     }
 
@@ -48,7 +61,11 @@ pub fn document_to_line_model(
 }
 
 /// 단일 `ProcessedLine` (Option)을 Slint `LineData`로 변환한다.
-fn processed_line_to_line_data(raw: &str, info: Option<&ProcessedLine>) -> LineData {
+fn processed_line_to_line_data(
+    raw: &str,
+    info: Option<&ProcessedLine>,
+    content_width_px: Option<f32>,
+) -> LineData {
     // 논리 라인 원본 spans — 줄 번호/캐럿 매핑과 빈-항목 판정의 기준으로 유지한다 (ADR-S5 §2.2-6).
     let slint_spans: Vec<SpanData> = info
         .map(|r_info| r_info.spans.iter().map(span_to_slint).collect())
@@ -58,15 +75,23 @@ fn processed_line_to_line_data(raw: &str, info: Option<&ProcessedLine>) -> LineD
     // 사전 계산 래핑(ADR-S5 D2=A): 시각 행만 파생시키고 원본은 건드리지 않는다.
     // Bredcrumb: 예산은 표시 깊이를 반영한다 — 깊이 0 은 종전과 같은 80 (ADR-S6F §3.2, F4).
     let wrapped_rows: Vec<WrappedRow> = match info {
-        Some(r_info) => wrap::wrap_spans(&r_info.spans, wrap::wrap_budget_for(r_info.indent_level))
-            .into_iter()
-            .map(|row| WrappedRow {
-                spans: Rc::new(VecModel::from(
-                    row.spans.iter().map(span_to_slint).collect::<Vec<SpanData>>(),
-                ))
-                .into(),
-            })
-            .collect(),
+        Some(r_info) => {
+            // Why 분기인가: 폭을 알면 실측 폭 예산, 모르면 종전(문자 셀) 예산 — 넓은 창에서는
+            //   두 예산이 상한 80 으로 같아 기존 래핑 결과가 바뀌지 않는다.
+            let budget = match content_width_px {
+                Some(w) if w > 0.0 => wrap::wrap_budget_for_width(r_info.indent_level, w),
+                _ => wrap::wrap_budget_for(r_info.indent_level),
+            };
+            wrap::wrap_spans(&r_info.spans, budget)
+                .into_iter()
+                .map(|row| WrappedRow {
+                    spans: Rc::new(VecModel::from(
+                        row.spans.iter().map(span_to_slint).collect::<Vec<SpanData>>(),
+                    ))
+                    .into(),
+                })
+                .collect()
+        }
         // 처리 정보가 없는 라인은 행을 만들지 않는다 — 기존 렌더 경로(빈 라인)를 그대로 둔다.
         None => Vec::new(),
     };
@@ -178,26 +203,50 @@ fn parse_color_to_slint(c: &str) -> Color {
             let b = parts[2].trim().parse().unwrap_or(0);
             return Color::from_argb_u8(255, r, g, b);
         }
-    } else if c.starts_with('#') {
-        if c.len() == 7
-            && let Ok(r) = u8::from_str_radix(&c[1..3], 16)
-            && let Ok(g) = u8::from_str_radix(&c[3..5], 16)
-            && let Ok(b) = u8::from_str_radix(&c[5..7], 16)
-        {
+    } else if c.starts_with("cmyk(") && c.ends_with(')') {
+        // Why 여기서 변환하는가: Slint 에 cmyk 색 표기가 없다 — `[C(0,75,90,20)]` 을 버리지 않으려면
+        //   공용 변환식(`pgml::renderer::cmyk_to_rgb`)으로 RGB 로 내려야 한다(§2.6 CMYK 1급 문법).
+        let parts: Vec<&str> = c[5..c.len() - 1].split(',').collect();
+        if parts.len() == 4 {
+            let p = |i: usize| -> u8 {
+                parts[i].trim().trim_end_matches('%').parse().unwrap_or(0)
+            };
+            let (r, g, b) = pgml::renderer::cmyk_to_rgb(p(0), p(1), p(2), p(3));
             return Color::from_argb_u8(255, r, g, b);
         }
-    } else {
-        match c.as_str() {
-            "red" => return Color::from_argb_u8(255, 255, 0, 0),
-            "green" => return Color::from_argb_u8(255, 0, 255, 0),
-            "blue" => return Color::from_argb_u8(255, 0, 0, 255),
-            "black" => return Color::from_argb_u8(255, 0, 0, 0),
-            "white" => return Color::from_argb_u8(255, 255, 255, 255),
-            "yellow" => return Color::from_argb_u8(255, 255, 255, 0),
-            "cyan" => return Color::from_argb_u8(255, 0, 255, 255),
-            "magenta" => return Color::from_argb_u8(255, 255, 0, 255),
-            _ => {}
+    } else if let Some(body) = c.strip_prefix('#') {
+        // Why 길이 분기인가: §2.6 정본은 3자리(`#175`)와 6자리(`#087f68`) 둘 다다.
+        //   종전에는 `len()==7` 만 받아 3자리 HEX 가 전부 검정으로 폴백했다.
+        if body.chars().all(|ch| ch.is_ascii_hexdigit()) {
+            let nibble = |i: usize| -> u8 {
+                (body.as_bytes()[i] as char).to_digit(16).unwrap_or(0) as u8
+            };
+            match body.len() {
+                // 3자리 → 각 니블을 복제(0x1 → 0x11)해 6자리로 확장한다.
+                3 => {
+                    return Color::from_argb_u8(
+                        255,
+                        nibble(0) * 17,
+                        nibble(1) * 17,
+                        nibble(2) * 17,
+                    );
+                }
+                6 => {
+                    if let (Ok(r), Ok(g), Ok(b)) = (
+                        u8::from_str_radix(&body[0..2], 16),
+                        u8::from_str_radix(&body[2..4], 16),
+                        u8::from_str_radix(&body[4..6], 16),
+                    ) {
+                        return Color::from_argb_u8(255, r, g, b);
+                    }
+                }
+                _ => {}
+            }
         }
+    } else if let Some((r, g, b)) = pgml::renderer::named_color(&c) {
+        // Why 코어 표인가: UI·PDF·HTML 이 같은 표를 봐야 `green` 같은 이름이 경로마다
+        //   다른 색이 되지 않는다(종전 UI 만 (0,255,0)). 표는 `pgml::span::named_color` 단일 출처.
+        return Color::from_argb_u8(255, r, g, b);
     }
     Color::from_argb_u8(255, 0, 0, 0)
 }
@@ -240,6 +289,31 @@ mod display_only_color_tests {
                 "`{bad}` 는 표시 폴백(검정)이어야 한다"
             );
         }
+    }
+
+    /// 3자리 HEX·CMYK·CSS 명명색이 검정으로 떨어지지 않는다 (§2.6 1급 문법).
+    #[test]
+    fn hex3_cmyk_and_named_colors_resolve() {
+        let black = slint::Color::from_argb_u8(255, 0, 0, 0);
+        // 3자리 HEX: 니블 복제(0x1 → 0x11)
+        let hex3 = parse_color_to_slint("#175");
+        assert_ne!(hex3, black, "3자리 HEX 가 검정 폴백이면 `[C=#175]` 이 사라진다");
+        assert_eq!(hex3, slint::Color::from_argb_u8(255, 0x11, 0x77, 0x55));
+        // 6자리 HEX
+        assert_eq!(
+            parse_color_to_slint("#087f68"),
+            slint::Color::from_argb_u8(255, 0x08, 0x7F, 0x68)
+        );
+        // CMYK(0,75,90,20) → ((1-c)(1-k), (1-m)(1-k), (1-y)(1-k))
+        assert_eq!(
+            parse_color_to_slint("cmyk(0%,75%,90%,20%)"),
+            slint::Color::from_argb_u8(255, 204, 51, 20)
+        );
+        // CSS 명명색 확장(종전 8색 밖)
+        assert_eq!(
+            parse_color_to_slint("orange"),
+            slint::Color::from_argb_u8(255, 255, 165, 0)
+        );
     }
 
     /// 색이 잘못돼도 **텍스트는 원문 그대로** 전달된다 — 표시 전용 변환이 데이터를 오염시키지 않는다.

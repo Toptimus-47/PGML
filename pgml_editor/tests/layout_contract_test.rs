@@ -36,9 +36,36 @@ fn content_max_width_token_drives_body_gutter() {
         EDITOR_SLINT.contains("content-gutter"),
         "본문 여백 파생값(content-gutter)이 사라졌다 — 클램프가 무력화된다"
     );
+    // Why 기준이 content-width 인가: 여백은 "남는 폭의 절반"이되, 남는 폭은 먼저 확정된
+    //   본문 폭(content-width)에서 파생해야 한다. 종전에는 최대 폭 토큰을 직접 빼고 그 거터를
+    //   레이아웃 폭에서 또 빼서(W − 4g) 창이 넓을수록 본문이 좁아졌다(1920px 창에서 0px).
     assert!(
-        EDITOR_SLINT.contains("(flickable.width - Theme.content-max-width) / 2"),
-        "본문 여백이 (뷰포트 폭 − 최대 폭) / 2 로 파생되지 않는다 — 좌우 대칭 클램프가 아니다"
+        EDITOR_SLINT.contains("(flickable.width - root.content-width) / 2"),
+        "본문 여백이 (뷰포트 폭 − 본문 폭) / 2 로 파생되지 않는다 — 좌우 대칭 클램프가 아니다"
+    );
+    assert!(
+        EDITOR_SLINT.contains(
+            "min(Theme.content-max-width, max(0px, flickable.width - Theme.space-sm * 2))"
+        ),
+        "본문 폭이 (최대 폭, 뷰포트 − 좌우 여백) 의 최솟값으로 확정되지 않는다"
+    );
+}
+
+/// 거터 이중 차감 회귀 방지 — 레이아웃 폭에서 거터를 **다시** 빼면 안 된다.
+///
+/// Why 원문 검사인가: GUI 하네스가 없어 픽셀 폭을 잴 수 없지만, 이중 차감은 식 하나로
+///   재발한다(수동 검증: 표가 190px 로 접혀 셀 텍스트가 열 구분선을 관통).
+#[test]
+fn content_gutter_is_not_subtracted_twice() {
+    assert!(
+        !EDITOR_SLINT.contains("width: parent.width - root.content-gutter * 2"),
+        "본문 레이아웃 폭에서 거터를 다시 빼면 내용 폭이 W − 4g 로 붕괴한다(넓은 창일수록 좁아짐)"
+    );
+    // 거터는 패딩으로만 적용한다 — 폭 계산과 패딩이 같은 값을 두 번 소비하지 않는다.
+    assert!(
+        EDITOR_SLINT.contains("padding-left: root.content-gutter")
+            && EDITOR_SLINT.contains("padding-right: root.content-gutter"),
+        "거터가 좌우 패딩으로 적용되지 않는다 — 대칭 배치가 깨진다"
     );
 }
 

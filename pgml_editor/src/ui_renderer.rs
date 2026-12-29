@@ -26,7 +26,7 @@
 //! 운영 코드에서 호출되지 않아 제거했다. 이유: 같은 블록을 두 규칙으로 렌더하면 계약 변경 시
 //! 수정면적이 배가 되고, 두 경로의 출력이 갈라질 위험이 있다.
 
-use pgml::ast::{Block, Document, InlineSpan};
+use pgml::ast::{Block, BlockType, Document, InlineSpan};
 use pgml::lexer::{ColorVal, SpanAttr};
 use crate::process_line::ProcessedLine;
 use pgml::renderer::SpanData;
@@ -108,6 +108,11 @@ impl UIRenderer {
             }
         }
 
+        // Why 라인 목록이 완성된 뒤인가: 각주 본문은 문서 단위 정보(`BlockType::Footnote` 블록)라
+        //   문단 렌더러 안에서는 알 수 없고, 각주 블록 자체는 `start_line=0` 이라 raw 1:1 매핑
+        //   범위 밖이다(그래서 종전에는 본문이 화면에서 사라졌다).
+        attach_footnote_bodies(&mut lines, doc);
+
         lines
     }
 
@@ -155,6 +160,84 @@ fn unmapped_line(raw: &str) -> ProcessedLine {
         return line;
     }
     mapped_raw_line(raw)
+}
+
+/// 각주 참조 스팬 **뒤에** 각주 본문을 이어 붙인다 (D1=A — 문단 인라인 표시).
+///
+/// # 계약
+/// - 마커 스팬: `text == ""` + `footnote == Some(n)` (파서가 만드는 원형 그대로)
+/// - 본문 스팬: `text == " " + 본문` + `footnote == Some(n)` (이 함수가 추가)
+///
+/// Why `footnote` 를 본문 스팬에도 싣는가: 표시 계층이 `text` 유무만으로 마커(`[n]` 상단첨자)와
+///      본문(작은 글씨)을 구분할 수 있어 `SpanData` 필드를 늘리지 않아도 된다.
+/// Why `clean_text` 도 함께 늘리는가: `clean_text == 스팬 텍스트 연결` 불변식을 유지해야
+///      스팬이 빈 줄의 폴백 렌더·주석 표시가 어긋나지 않는다.
+fn attach_footnote_bodies(lines: &mut [ProcessedLine], doc: &Document) {
+    let bodies = footnote_bodies(doc);
+    if bodies.is_empty() {
+        return;
+    }
+
+    for line in lines.iter_mut() {
+        let has_ref = line
+            .spans
+            .iter()
+            .any(|s| s.footnote.is_some_and(|i| (i as usize) <= bodies.len() && i > 0));
+        if !has_ref {
+            continue;
+        }
+
+        let spans = std::mem::take(&mut line.spans);
+        let mut out: Vec<SpanData> = Vec::with_capacity(spans.len() + 1);
+        let mut added = String::new();
+        for span in spans {
+            // Why 이동 전에 판정하나: 마커는 빈 텍스트, 본문은 텍스트가 있는 스팬이다.
+            let is_marker = span.text.is_empty();
+            let idx = span.footnote;
+            out.push(span);
+            if is_marker && let Some(i) = idx && let Some(body) = bodies.get((i - 1) as usize) {
+                let text = format!(" {}", body);
+                added.push_str(&text);
+                out.push(SpanData {
+                    text,
+                    flags: FormatFlags::EMPTY,
+                    has_color: false,
+                    color: String::new(),
+                    footnote: Some(i),
+                });
+            }
+        }
+        line.spans = out;
+        line.clean_text.push_str(&added);
+    }
+}
+
+/// 문서의 각주 본문을 `FootnoteRef` 번호 순(1-based)으로 모은다.
+///
+/// 라벨이 있으면 `[라벨] ` 접두로 병기한다 — 원문 `[fn 반올림]` 의 작성자 의도를 보존한다.
+fn footnote_bodies(doc: &Document) -> Vec<String> {
+    doc.blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockType::Footnote { label, children } => {
+                let mut text = String::new();
+                if let Some(l) = label {
+                    text.push('[');
+                    text.push_str(l);
+                    text.push_str("] ");
+                }
+                for child in children {
+                    if let BlockType::Paragraph { inline } = &child.kind {
+                        for s in inline {
+                            text.push_str(&s.text);
+                        }
+                    }
+                }
+                Some(text.trim().to_string())
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// 블록이 raw_lines에서 차지하는 라인 수를 반환한다.
@@ -227,9 +310,13 @@ pub(crate) fn split_inline_by_lines(inline: &[InlineSpan]) -> Vec<Vec<InlineSpan
     }
 
     // 각 그룹 끝의 공백 줄바꿈 마커 제거
+    // Why `attrs.is_empty()` 조건이 필요한가: 파서는 각주 참조를 `text=""` + `FootnoteRef` 스팬으로
+    //   만든다(§1.8). 텍스트가 비었다는 이유만으로 잘라 버리면 줄 끝 각주(`…했다.[fn]…[/fn]`)의
+    //   상단첨자 마커가 항상 사라진다 — `SpanData.footnote` 렌더 분기가 결코 실행되지 않는다.
+    //   줄바꿈 마커는 "서식 없는 공백 스팬"이므로 서식/각주가 실린 스팬은 보존한다.
     for group in &mut groups {
         while let Some(last) = group.last() {
-            if last.text.trim().is_empty() && group.len() > 1 {
+            if last.attrs.is_empty() && last.text.trim().is_empty() && group.len() > 1 {
                 group.pop();
             } else {
                 break;
@@ -277,13 +364,26 @@ pub(crate) fn inline_spans_to_span_data(inline: &[InlineSpan]) -> Vec<SpanData> 
 }
 
 /// `ColorVal`을 CSS 스타일 색상 문자열로 변환한다.
+///
+/// Why `Hex` 에 `#` 를 다시 붙이지 않는가: 렉서가 정규화한 `ColorVal::Hex` 는 접두 `#` 를
+/// **이미 포함**한다(§2.6 `[C=#ff0000]` → `Hex("#ff0000")`). 접두를 또 붙이면 `##087F68` 이
+/// 되어 소비 측 파서(`len()==7` HEX 조건)가 전부 실패하고 색이 검정으로 폴백한다.
 fn color_val_to_string(cv: &ColorVal) -> String {
     match cv {
         ColorVal::Named(name) => name.clone(),
-        ColorVal::Hex(hex) => format!("#{}", hex),
+        ColorVal::Hex(hex) => hex.clone(),
         ColorVal::Rgb(r, g, b) => format!("rgb({},{},{})", r, g, b),
-        ColorVal::Cmyk(c, m, y, k) => format!("cmyk({}%,{}%,{}%,{}%)", c, m, y, k),
+        ColorVal::Cmyk(c, m, y, k) => cmyk_to_css(*c, *m, *y, *k),
     }
+}
+
+/// CMYK(0~100) → CSS `rgb()` 문자열.
+///
+/// Why 변환인가: CSS 에 `cmyk()` 함수가 없다. 문자열을 그대로 넘기면 유효성 검사에서 탈락해
+/// `[C(0,75,90,20)]` 같은 CMYK 색이 통째로 사라진다(§2.6 은 CMYK 를 1급 문법으로 규정).
+fn cmyk_to_css(c: u8, m: u8, y: u8, k: u8) -> String {
+    let (r, g, b) = pgml::renderer::cmyk_to_rgb(c, m, y, k);
+    format!("rgb({},{},{})", r, g, b)
 }
 
 #[cfg(test)]

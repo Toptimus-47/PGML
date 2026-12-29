@@ -25,17 +25,12 @@ pub fn render_code_block(
     _count: usize,
     depth: u8,
 ) -> Vec<ProcessedLine> {
-    if let BlockType::CodeBlock { language, code } = &block.kind {
-        let lang_prefix = language
-            .as_ref()
-            .filter(|l| !l.is_empty())
-            .map(|l| format!("[{}]", l))
-            .unwrap_or_default();
-        let code_content = if lang_prefix.is_empty() {
-            code.clone()
-        } else {
-            format!("{}\n{}", lang_prefix, code)
-        };
+    if let BlockType::CodeBlock { code, .. } = &block.kind {
+        // Why 언어 라벨을 code_content 에 넣지 않는가: 코드 뷰어(`PGMLCodeBlock`)는 content 를
+        //   단일 모노스페이스 Text 로 그린다 — `[python]` 이 "코드 첫 줄"처럼 보여 실제 코드로
+        //   오인된다(수동 검증: Mola_mola.pgml 코드 블록 1행이 `[python]`). 언어 지정은
+        //   원문 `[CD python]` 줄에 그대로 남아 있고 그 줄을 편집할 때 보인다.
+        let code_content = code.clone();
         let mut result = vec![ProcessedLine {
             rich_text: String::new(),
             clean_text: String::new(),

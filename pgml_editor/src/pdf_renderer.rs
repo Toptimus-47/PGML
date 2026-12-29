@@ -778,19 +778,11 @@ fn colorval_to_rgb(v: &ColorVal) -> Option<printpdf::Rgb> {
 }
 
 /// 명명색 → RGB. 미지원 이름은 None(색상 미반영).
+///
+/// Why 코어 표를 쓰는가: 같은 이름이 UI·PDF·HTML 에서 같은 색이어야 한다. 종전에는 이 파일이
+///      9색 표를 따로 들고 있어 UI 표와 값이 갈릴 수 있었다(`pgml::span::named_color` 단일 출처).
 fn named_color_to_rgb(name: &str) -> Option<printpdf::Rgb> {
-    let (r, g, b) = match name.trim().to_lowercase().as_str() {
-        "black" => (0, 0, 0),
-        "white" => (255, 255, 255),
-        "red" => (255, 0, 0),
-        "green" => (0, 128, 0),
-        "blue" => (0, 0, 255),
-        "yellow" => (255, 255, 0),
-        "cyan" => (0, 255, 255),
-        "magenta" => (255, 0, 255),
-        "gray" | "grey" => (128, 128, 128),
-        _ => return None,
-    };
+    let (r, g, b) = pgml::renderer::named_color(name)?;
     Some(Rgb::new(
         r as f32 / 255.0,
         g as f32 / 255.0,
