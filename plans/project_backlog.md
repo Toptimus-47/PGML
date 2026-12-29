@@ -73,7 +73,7 @@
 | `S8-5` | Slint 최소 스모크(`D10=A`) | Sprint 8 | 분할 계획 §5 | `[Done]` |
 | `S6F-B` | 중첩 허용 블록 확장(`D1=B`) — **설계 보존·구현 보류**(사용자 지시). lexer 토큰 `indent` 확장 + `parse_nested_child` 4분기 확장. 착수 조건: `S6F-2`·`S6F-3` 완료 + `F11` 해소 + `S7-2` 계약 반영 + 사용자 승인 | S7 이후 후보 | [`plans/sprint6_followup_plan.md`](sprint6_followup_plan.md) §9 | `[Carried]` |
 | `pgml-refactor-5-3` | lexer 모듈 분리 — 1099줄 `lexer/mod.rs` → `lexer/{mod,table,code,list,inline,tests}.rs`. 공개 표면·외부 import 경로 불변, 표 태그 판정 술어 공용화(N2 재발 경로 1건 제거) | 리팩터링 백로그 | [`plans/phase5_tasks_2_to_5_plan.md`](phase5_tasks_2_to_5_plan.md) Task 5-3 | `[Done]` — 게이트 **397 passed / 0 failed · build·clippy 경고 0**(기준선 동일). `fmt --check` 는 착수 전부터 실패 상태 |
-| `S4-8` | GUI 수동 검증 47항목 — **완료 선언은 사용자만 가능**(`F4`) | 사용자 수행 | Sprint 4 결정 기록 | `[Carried]` — 대장 SSOT 는 [`plans/manual_verification_ledger.json`](manual_verification_ledger.json)(항목·결손 수치는 **집계를 인용**하고 하드코딩하지 않는다). Sprint 9 Track A `S9A-3` 으로 `TS` 스위트 미매핑분 복원 완료(`gaps` 0) |
+| `S4-8` | GUI 수동 검증(항목 수치는 대장 집계 인용) — **완료 선언은 사용자만 가능**(`F4`) | 사용자 수행 | Sprint 4 결정 기록 | `[Carried]` — 대장 SSOT 는 [`plans/manual_verification_ledger.json`](manual_verification_ledger.json)(항목·결손 수치는 **집계를 인용**하고 하드코딩하지 않는다). Sprint 9 Track A `S9A-3` 으로 `TS` 스위트 미매핑분 복원 완료(`gaps` 0) |
 
 > **정합성 정정 기록 (2026-12-10, A1):** 승계 표의 `S8-1`~`S8-3` 이 `[Carried]` 로 남아 있었으나 Sprint 8 절은 이미 `[Done]` 이었다 — **원장 내부 불일치**였으므로 Sprint 8 완료 기록의 게이트 수치를 인용해 `[Done]` 으로 정정했다(수치 출처: 아래 Sprint 8 표 `S8-1`/`S8-2`/`S8-3` 행). 원장 운영 규칙 2("보드에서 행이 사라진 시점에 `[Done]`")를 사후 준수한 것이다.
 | `pgml-pdf-004` | 내장 압축 CJK 폰트 폴백 + 라이선스 고지 | Sprint 3 잔여 | [`kanban.md`](../kanban.md) 백로그 | `[Done]` — 게이트 **381 passed / 0 failed · build·clippy 경고 0** · 신규 6건(`pdf_renderer`) + 5 i18n 키 |

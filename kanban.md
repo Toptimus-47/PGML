@@ -267,7 +267,7 @@ flowchart TD
         Error --> Parser["token_parser.rs"]
     end
 
-    subgraph Phase2["Phase 2 (API & Renderers) - 📋 To-Do"]
+    subgraph Phase2["Phase 2 (API & Renderers) - ✅ Done"]
         direction TB
         API["004: 공개 API\nlib.rs"] --> UI["UI 렌더러\nui_renderer.rs"]
         API --> PDF["PDF 렌더러\npdf_renderer.rs"]
@@ -275,13 +275,13 @@ flowchart TD
         API --> MD["Markdown 렌더러\nmarkdown_renderer.rs"]
     end
 
-    subgraph Phase3["Phase 3 (Editor Integration) - 📋 To-Do"]
+    subgraph Phase3["Phase 3 (Editor Integration) - ✅ Done"]
         direction TB
         UI --> ADAPTER["어댑터\neditor_adapter.rs"]
         ADAPTER --> MAIN["main.rs 리팩토링"]
     end
 
-    subgraph Phase4["Phase 4 (QA) - 📋 To-Do"]
+    subgraph Phase4["Phase 4 (QA) - ✅ Done"]
         direction TB
         ALL["모든 렌더러 + API"] --> TEST["통합 테스트\nintegration_test.rs"]
         ALL --> DOCS["API 문서\ndocs/"]
@@ -780,7 +780,7 @@ graph TB
 
 ---
 
-## 📋 Phase 6: FormatFlags 리팩토링 (Italic Typestate) (5 Tasks) — 신규
+## ✅ Phase 6: FormatFlags 리팩토링 (Italic Typestate) (5 Tasks) — 완료
 
 > **ADR-003** ([`plans/italic_typestate_adr.md`](plans/italic_typestate_adr.md)) — Bitflags 기반 `FormatFlags(u8)` Newtype 도입으로 `bool` 플래그 5개를 단일 비트필드로 대체
 >
@@ -788,13 +788,13 @@ graph TB
 
 | ID | 작업명 | 상태 | 비고 |
 |:---|:-------|:----:|:-----|
-| `pgml-formatflags-000` | **hotfix-ux-002 선적용** — `to_unicode_italic()` 제거, `span.text.clone()` 대체 | 📋 To-Do (crate 분리 후) | [`kanban_hotfix.md`](kanban_hotfix.md) 참조 |
-| `pgml-formatflags-001` | **`FormatFlags(u8)` 정의** — `bitflags` crate 도입, `SpanData` bool 5개 → `flags: FormatFlags` 교체 | 📋 To-Do (crate 분리 후) | [`pgml/src/span.rs`](pgml/src/span.rs), [`pgml_editor/src/ui_renderer.rs`](pgml_editor/src/ui_renderer.rs) |
-| `pgml-formatflags-002` | **`ActiveAttrs` bool 플래그 교체** — 내부 bool 5개 → `FormatFlags` 단일 필드 | 📋 To-Do (crate 분리 후) | [`pgml/src/parser/inline.rs`](pgml/src/parser/inline.rs) |
-| `pgml-formatflags-003` | **렌더러 조건문 업데이트** — `if italic` → `if flags.contains(ITALIC)` | 📋 To-Do (crate 분리 후) | `html_renderer.rs`, `markdown_renderer.rs`, `legacy_renderer.rs`, `editor_adapter.rs` |
-| `pgml-formatflags-004` | **Slint UI 타입 업데이트** — `italic: bool` → `flags: int` | 📋 To-Do (crate 분리 후) | [`pgml_editor/ui/types.slint`](pgml_editor/ui/types.slint) |
+| `pgml-formatflags-000` | **hotfix-ux-002 선적용** — `to_unicode_italic()` 제거, `span.text.clone()` 대체 | 완료 ✅ | [`kanban_hotfix.md`](kanban_hotfix.md) 참조 |
+| `pgml-formatflags-001` | **`FormatFlags(u8)` 정의** — `bitflags` crate 도입, `SpanData` bool 5개 → `flags: FormatFlags` 교체 | 완료 ✅ | [`pgml/src/span.rs`](pgml/src/span.rs), [`pgml_editor/src/ui_renderer.rs`](pgml_editor/src/ui_renderer.rs) |
+| `pgml-formatflags-002` | **`ActiveAttrs` bool 플래그 교체** — 내부 bool 5개 → `FormatFlags` 단일 필드 | 완료 ✅ | [`pgml/src/parser/inline.rs`](pgml/src/parser/inline.rs) |
+| `pgml-formatflags-003` | **렌더러 조건문 업데이트** — `if italic` → `if flags.contains(ITALIC)` | 완료 ✅ | `html_renderer.rs`, `markdown_renderer.rs`, `legacy_renderer.rs`, `editor_adapter.rs` |
+| `pgml-formatflags-004` | **Slint UI 타입 업데이트** — `italic: bool` → `flags: int` | 완료 ✅ | [`pgml_editor/ui/types.slint`](pgml_editor/ui/types.slint) |
 
-**Progress:** 0/5 (0%)
+**Progress:** 5/5 (100%) — Phase 6 완료(ADR-003 적용 · 백로그 상태판 `pgml-formatflags-000~004` 완료 기록과 정합)
 
 ---
 ## 🆕 검증 기반 잔여/신규 태스크 (2026-07-16)
@@ -951,7 +951,7 @@ graph TB
 
 > **검증 상태(정직 기록):** S4-2~S4-7 은 `cargo build/test/clippy --workspace --all-targets` 전구간 통과(경고 0)로 검증됨 — pgml 61 · pgml_editor 84 · integration 10 · italic 3 · mock 3. 다만 **GUI 실행에 의한 실동작은 미검증**이다(표시 환경 부재): Ctrl+Z/Shift+Z 키 처리, Ctrl+F 로 여는 검색 바 레이아웃, 매치 선택 오프셋 적용, 디바운스 체감, 방향키 응답성이 여기에 해당한다. `refresh_model` 호출 카운터 검증도 GUI 없이는 불가하여, 디바운스·캐시·이력·검색은 규칙 단위 테스트로 불변식만 고정했다. → **`S4-8`(GUI 수동 검증)로 승계.**
 >
-> **S4-8 (신규, [To Do])** — GUI 수동 검증 체크리스트: ① Ctrl+Z/Shift+Z/Ctrl+Y 복원·재실행, ② 한 줄 타이핑 후 Ctrl+Z 1회 복원(병합 규칙), ③ 표 편집 되돌리기, ④ Ctrl+F 검색 바 표시·Esc 닫기, ⑤ 다중 매치 순회와 선택 강조, ⑥ 모두 바꾸기 후 Ctrl+Z 1회 복원, ⑦ 방향키 이동 시 렉 소거, ⑧ 디바운스 후 미저장 상태 유지.
+> **S4-8 (사용자 수행 대기 · `[Carried]`)** — GUI 수동 검증. **항목 목록을 여기 복제하지 않는다** — 정본은 [`plans/manual_verification_ledger.json`](plans/manual_verification_ledger.json), 판정 도구는 [`plans/manual_verification_dashboard.html`](plans/manual_verification_dashboard.html) 이다(설계 원칙 1: 항목은 한 번만 쓴다 · 항목 수치는 대장 집계를 인용한다). 완료 선언의 근거는 [`plans/manual_verification_result.md`](plans/manual_verification_result.md) 스냅샷에 남긴다.
 
 > **S4-8 실행 자료(제출 완료):** `Documents/Sprint4_GUI_Test_Scenarios.md` (**로컬 전용 · 저장소 미수록**) — 7개 스위트 47항목, 샘플 문서 3종, 구현 단계 식별 위험 W1~W5, 결함 보고 템플릿, 판정 요약 시트. **커밋본 실행 대장(SSOT)은 [`plans/manual_verification_ledger.json`](plans/manual_verification_ledger.json)** — Sprint 9 Track A v2 이관으로 `TS` 스위트 미매핑분까지 복원됐고 `gaps` 는 0 이다(항목 수치는 대장 집계를 인용한다). [`plans/manual_verification_dashboard.html`](plans/manual_verification_dashboard.html) 는 **v2 생성물**이다 — 대장에서 생성기(`S9A-5`)로 만들고, 손으로 편집하면 검사 4 가 실패한다(표현 정본은 [`plans/manual_verification_dashboard.template.html`](plans/manual_verification_dashboard.template.html)). **사용자 수행 대기.**
 
@@ -964,7 +964,7 @@ graph TB
 | 항목 | 판정 |
 |---|:--:|
 | `S4-1`~`S4-7` | ✅ 완료 (`cargo build/test/clippy --workspace --all-targets` 통과, 경고 0) |
-| `S4-8` GUI 수동 검증(47항목) | ⛔ **미수행 — Sprint 5와 분리된 백로그로 승계** (대장 SSOT: [`plans/manual_verification_ledger.json`](plans/manual_verification_ledger.json) · `S9A-3` 복원 후 `gaps` 0 · 원 시나리오는 로컬 전용 `Documents/Sprint4_GUI_Test_Scenarios.md`) |
+| `S4-8` GUI 수동 검증(항목 수치는 대장 집계 인용) | ⛔ **미수행 — Sprint 5와 분리된 백로그로 승계** (대장 SSOT: [`plans/manual_verification_ledger.json`](plans/manual_verification_ledger.json) · `S9A-3` 복원 후 `gaps` 0 · 원 시나리오는 로컬 전용 `Documents/Sprint4_GUI_Test_Scenarios.md`) |
 | 검증 수치 | Sprint 4 종료 161 → L2 정합 후 169 통과, 회귀 0 |
 
 **Sprint 4 = 종료(closed).** `S4-8`은 완료로 선언하지 않는다(검증 주체 = 사용자, 미검증 항목은 회고 §3에 열거).
