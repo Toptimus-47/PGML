@@ -201,7 +201,7 @@ MV-<DOMAIN>-<NN>         예: MV-ED-03
 | `plans/manual_verification_ledger.schema.json` | 형식 계약 (JSON Schema) | 필드 의미 서술 |
 | `plans/manual_verification_criteria.md` | **판정 규칙 정본** — 어휘 · 환경 · 증거 요건 · 승격 절차 | 항목 목록 복제 |
 | `plans/manual_verification_dashboard.template.html` | **표현 정본** — 셸·CSS·JS 골격 + 데이터 주입 지점 1개 (`S9A-5` 신설) | **항목 데이터** — 항목 사실은 대장에만 산다(테스트가 강제) |
-| `plans/manual_verification_dashboard.html` | 판정 도구 (로컬 저장 · 요약) | **항목 데이터를 손으로 쓰지 않는다** (생성물) |
+| `plans/manual_verification_dashboard.html` | 판정 도구 (로컬 저장 · 요약) + **기준서 참조 패널**(생성 시점 주입 · 카드별 문맥 링크) | **항목 데이터를 손으로 쓰지 않는다** (생성물) · 기준서 문구를 직접 담지 않는다(주입만) |
 | `plans/manual_verification_result.md` | **완료 선언 스냅샷** — 집계 · 항목별 판정 · 증거 목록 (`S9A-8` 신설) | 판정 과정 로그 · 항목 기대 결과 복제 (사실은 대장이 정본) |
 | [`plans/project_backlog.md`](project_backlog.md) `S4-8` 행 | 상태 추적 | 항목 수치 하드코딩 (집계를 인용한다) |
 
@@ -300,7 +300,7 @@ flowchart LR
 | 1 | 스키마 적합성 | 필수 필드 누락 · ID 정규식 위반 · `id` 중복 |
 | 2 | `legacy` 전역 유일 | 같은 구 ID 가 두 레코드에 매핑됨 |
 | 3 | 역방향 커버리지 | `gaps` 에 없는 출처 항목이 미매핑 |
-| 4 | 대시보드 == 대장 | 재생성 결과와 커밋본 HTML 이 다름 — 구현: [`manual_verification_dashboard_test.rs`](../pgml_editor/tests/manual_verification_dashboard_test.rs) 의 `dashboard_is_regenerated_from_ledger`(비-ignore · 기본 게이트에서 실행). 대장은 `include_str!` 로 컴파일 시점에, 대시보드는 `fs::read` 로 런타임에 묶는다 |
+| 4 | 대시보드 == 대장 | 재생성 결과와 커밋본 HTML 이 다름 — 구현: [`manual_verification_dashboard_test.rs`](../pgml_editor/tests/manual_verification_dashboard_test.rs) 의 `dashboard_is_regenerated_from_ledger`(비-ignore · 기본 게이트에서 실행). 대장은 `include_str!` 로 컴파일 시점에, 대시보드는 `fs::read` 로 런타임에 묶는다. **기준서(`criteria.md`)도 같은 경로로 묶는다** — 기준서를 고치면 재생성 없이는 검사 4 가 실패한다 |
 | 5 | 어휘 고정 | `risk`·`measure`·`status` 에 정의 외 값 |
 
 > **구현 완료(`S9A-6`):** 검사 1·2·3·5 는 [`manual_verification_ledger_test.rs`](../pgml_editor/tests/manual_verification_ledger_test.rs) 로 고정했다(비-ignore · 기본 게이트에서 실행). 검사 1 은 스키마 파일을 읽어 검증하는 미니 검증기를 돌린다 — 필수 필드·어휘·패턴을 Rust 에 다시 적지 않는다(§5 SSOT). 검사 5 의 어휘는 [`manual_verification_criteria.md`](manual_verification_criteria.md) §1 표에서 읽는다. 검증기·패턴 매처·기준서 파서에는 **주입 위반을 잡는지** 확인하는 민감도 테스트를 함께 두었다(항상 통과하는 검사기는 검사가 아니다).
