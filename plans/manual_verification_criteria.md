@@ -7,7 +7,7 @@
 ## 0. 이 문서가 담지 않는 것
 
 - **항목 목록·항목별 기대 결과** — 대장(`items`)이 정본이다. 여기 복제하면 두 곳이 갈린다(설계 §5 "쓰면 안 되는 것").
-- **통과/실패 기록** — 대시보드 로컬 저장이 소유한다(설계 원칙 5: 대장은 판정 결과를 담지 않는다).
+- **통과/실패 기록** — 대시보드 로컬 저장이 소유한다(설계 원칙 5: 대장은 판정 결과를 담지 않는다). 완료 선언 시점의 집계·판정·증거는 [`plans/manual_verification_result.md`](manual_verification_result.md) 스냅샷이 소유한다(설계 §8-9).
 - **스키마 형식** — [`plans/manual_verification_ledger.schema.json`](manual_verification_ledger.schema.json) 이 정본이다.
 
 ---
