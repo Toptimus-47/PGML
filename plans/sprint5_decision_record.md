@@ -68,6 +68,15 @@ pub struct SpanData {
 1. `SpanAttr::Highlight` 가 있으면 `highlight == true`, 없으면 `false`.
 2. `SpanAttr::FootnoteRef(n)` 이 있으면 `footnote == Some(n)`, 없으면 `None`.
 3. `text` 는 **원문 그대로**다(ADR-004 G7 — 렌더러 치환 금지).
+
+> **개정 (D1=A — 각주 본문 인라인 표시):** `footnote` 는 이제 **두 종류의 스팬**에 실린다.
+> - **마커 스팬**: `text == ""`, `footnote == Some(n)` — 파서가 만드는 원형(위 2번).
+> - **본문 스팬**: `text == " " + 각주 본문`, `footnote == Some(n)` — 편집기 표시 파생 스팬
+>   (`UIRenderer::attach_footnote_bodies`). 원문은 변경되지 않는다(G7 유지).
+>
+> 표시 계층은 **`text` 유무**로 둘을 구분한다(마커 = `[n]` 상단첨자, 본문 = 작은 글씨·보조 색).
+> 이 규칙이 `SpanData` 필드 추가를 대신하므로 스키마 변경은 없다.
+> 근거·대안 비교: [`plans/remaining_work_plan.md`](remaining_work_plan.md) §1.
 4. `serde(default)` 로 구버전 직렬화 데이터와 하위호환한다(필드 부재 시 `false`/`None`).
 
 **전파 지점 전수(누락 금지)**

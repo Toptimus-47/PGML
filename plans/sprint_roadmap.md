@@ -20,6 +20,9 @@
 | 6 | 문법 확장 및 불변식 고정 | P3 확장(코어) | — |
 | 7 | 문서·설정 I/O 계층 | P3 확장(I/O) | `pgml-pdf-004` 비종속 |
 | 8 | UI 표면 완성·언어 정책·UI 게이트 | P3 마감(표면) | — |
+| 10 | 원장 정합 + 렌더 결함 마감 | P1 정합성 | `S4-8`(검사 대장) · 원장 트랙(`S9A-1`~`5`) 후속 |
+
+> **Sprint 10 계획:** [`plans/sprint10_ledger_alignment_plan.md`](sprint10_ledger_alignment_plan.md) — 검사 대장 정합(항목 85 → 92) · 판정 기준서 신설 · 레이아웃 수정분 커밋 경계. 항목 상태는 [`plans/project_backlog.md`](project_backlog.md) `Sprint 10` 절이 정본이다.
 
 > **분할 근거(SSOT):** [`plans/sprint6_7_8_split_plan.md`](sprint6_7_8_split_plan.md) — 확정 코드 `D8=B`(Rust `tr()` + 로케일 JSON)로
 > Sprint 6 규모가 급증해 사용자 허가 하에 Sprint 7·8 로 분할했다. 원 Sprint 6 의 7개 작업군은 3개 축(코어 문법 / I/O 계층 / UI 표면·언어)으로 재배치된다.

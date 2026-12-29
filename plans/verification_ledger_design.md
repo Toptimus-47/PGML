@@ -206,6 +206,8 @@ MV-<DOMAIN>-<NN>         예: MV-ED-03
 
 > **Why 생성물로 두는가:** 대시보드가 31항목을 손으로 유지하다가 47항목 중 40항목이 대장에 없는 상태를 만들었다. 손 유지 방식은 이미 한 번 실패했으므로, 실패한 방식의 반복을 구조로 막는다.
 
+> **이행 기록(`S10-3`):** 위 표의 `plans/manual_verification_criteria.md` 가 저장소에 없던 상태를 해소했다 — [`plans/manual_verification_criteria.md`](manual_verification_criteria.md) 신설(어휘 · 환경 · 증거 요건 · 승격·이관 절차). 현재 항목 수·예약 번호 실측은 그 문서 §4.6 이 정본이다(설계 §6.3 표의 85 는 `S9A-3`·`S9A-4` 완료 시점 이력).
+
 ---
 
 ## 6. 커버리지 매트릭스 설계
