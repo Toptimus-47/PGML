@@ -118,10 +118,11 @@
 
 ```text
 cargo test -p pgml_editor --test manual_verification_dashboard_test -- --ignored --nocapture   # 대시보드 재생성
-cargo test --workspace                                                                        # 드리프트 검사 4 포함
+cargo test --workspace                                                                        # 드리프트 검사 1·2·3·4·5 포함
 ```
 
 재생성을 빠뜨리면 검사 4(대시보드 == 대장)가 기본 게이트에서 실패한다 — 조용히 지나갈 수 없다.
+검사 1·2·3·5 는 [`plans/manual_verification_ledger_test.rs`](../pgml_editor/tests/manual_verification_ledger_test.rs) 가 소유한다(검사 4 는 대시보드 테스트 파일).
 
 ### 4.6 현재 규모 · 다음 예약 번호 (실측, S10-1 완료 시점)
 
