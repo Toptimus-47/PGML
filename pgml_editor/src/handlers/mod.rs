@@ -743,6 +743,11 @@ impl EditorHandlers {
             let this = this.clone();
             move |li, ri, nc| this.handle_table_row_added(li, ri, nc)
         });
+        // 행 삭제 (MV-ED-15) — 표 전체 삭제(`on_table_delete_requested`)와 다른 경로다.
+        ui.on_table_row_deleted({
+            let this = this.clone();
+            move |li, ri| this.handle_table_row_deleted(li, ri)
+        });
         ui.on_table_col_added({
             let this = this.clone();
             move |li, ci| this.handle_table_col_added(li, ci)

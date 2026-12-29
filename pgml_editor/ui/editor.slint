@@ -905,6 +905,8 @@ component EditorCanvas inherits Rectangle {
     callback table-delete-requested(int);
     callback table-title-edited(int, string);
     callback table-row-added(int, int, int);
+    // 행 삭제 (MV-ED-15) — line_idx, row_idx.
+    callback table-row-deleted(int, int);
     callback table-col-added(int, int);
     callback table-focused(int);
     callback table-cursor-changed(int, int, int);
@@ -1116,6 +1118,9 @@ component EditorCanvas inherits Rectangle {
                                     }
                                     row-added(r, c) => {
                                         root.table-row-added(idx, r, c);
+                                    }
+                                    row-deleted(r) => {
+                                        root.table-row-deleted(idx, r);
                                     }
                                     col-added(c) => {
                                         root.table-col-added(idx, c);
@@ -1410,6 +1415,7 @@ export component MainWindow inherits Window {
     callback table-delete-requested(int);
     callback table-title-edited(int, string); // line_idx, text
     callback table-row-added(int, int, int); // line_idx, row_idx, num_cols
+    callback table-row-deleted(int, int); // line_idx, row_idx (MV-ED-15)
     callback table-col-added(int, int); // line_idx, col_idx
     callback line-navigation-requested(int, int);
 
@@ -1702,6 +1708,9 @@ export component MainWindow inherits Window {
                     }
                     table-row-added(idx, r, c) => {
                         root.table-row-added(idx, r, c);
+                    }
+                    table-row-deleted(idx, r) => {
+                        root.table-row-deleted(idx, r);
                     }
                     table-col-added(idx, c) => {
                         root.table-col-added(idx, c);

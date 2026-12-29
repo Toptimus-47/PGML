@@ -141,6 +141,10 @@ impl EditorHandlers {
         match result {
             Some(Ok(_)) => {
                 *self.is_dirty.borrow_mut() = true;
+                // Why: 표 제목·행·열 변경도 사용자 편집 1스텝이다(MV-ED-14). 이력이 없으면 Undo 가
+                //      표 구조 변경을 건너뛰고 표 밖의 직전 편집을 되돌린다. 인자 None = 병합 금지
+                //      (구조 변경은 연속 타이핑이 아니다 — 500ms 창 안이라도 합치지 않는다).
+                self.push_history(None);
                 self.sync_document();
             }
             Some(Err(e)) => self.toast(e),
@@ -163,6 +167,10 @@ impl EditorHandlers {
         match result {
             Some(Ok(_)) => {
                 *self.is_dirty.borrow_mut() = true;
+                // Why: 표 제목·행·열 변경도 사용자 편집 1스텝이다(MV-ED-14). 이력이 없으면 Undo 가
+                //      표 구조 변경을 건너뛰고 표 밖의 직전 편집을 되돌린다. 인자 None = 병합 금지
+                //      (구조 변경은 연속 타이핑이 아니다 — 500ms 창 안이라도 합치지 않는다).
+                self.push_history(None);
                 self.sync_document();
             }
             Some(Err(e)) => self.toast(e),
@@ -185,6 +193,47 @@ impl EditorHandlers {
         match result {
             Some(Ok(_)) => {
                 *self.is_dirty.borrow_mut() = true;
+                // Why: 표 제목·행·열 변경도 사용자 편집 1스텝이다(MV-ED-14). 이력이 없으면 Undo 가
+                //      표 구조 변경을 건너뛰고 표 밖의 직전 편집을 되돌린다. 인자 None = 병합 금지
+                //      (구조 변경은 연속 타이핑이 아니다 — 500ms 창 안이라도 합치지 않는다).
+                self.push_history(None);
+                self.sync_document();
+            }
+            Some(Err(e)) => self.toast(e),
+            None => {}
+        }
+    }
+
+    /// 표에서 지정한 행을 삭제한다 (MV-ED-15).
+    ///
+    /// Why 최소 1행을 유지하는가: 헤더 행까지 지우면 첫 데이터 행이 헤더로 승격되고 편집 중인
+    ///      셀 좌표(`focused-row`/`focused-col`)가 다른 내용을 가리키게 된다. UI 버튼도 같은
+    ///      조건(`rows.length > 1`)에서만 나타나므로 판정이 두 곳에서 어긋나지 않는다.
+    /// Why `row_idx < 0` 을 먼저 거르는가: 표 밖에 포커스가 있을 때의 `focused-row` 는 -1 이고,
+    ///      이를 `usize` 로 캐스팅하면 거대한 인덱스가 되어 경계 검사가 무의미해진다.
+    pub(crate) fn handle_table_row_deleted(&self, line_idx: i32, row_idx: i32) {
+        if row_idx < 0 {
+            return;
+        }
+        let line_idx = line_idx as usize;
+        let row_idx = row_idx as usize;
+        let result = {
+            let mut lines = self.raw_lines.borrow_mut();
+            match TableEditViewModel::from_raw_lines(&lines, line_idx) {
+                Some(mut model) if model.rows.len() > 1 && row_idx < model.rows.len() => {
+                    model.delete_row(row_idx);
+                    Some(model.apply_to_raw_lines(&mut lines))
+                }
+                // 최소 1행 유지 또는 범위 밖 — 변경하지 않는다(이력도 남기지 않는다).
+                _ => None,
+            }
+        };
+        match result {
+            Some(Ok(_)) => {
+                *self.is_dirty.borrow_mut() = true;
+                // Why 이력 1스텝인가: 행 삭제는 구조 변경이고 Undo 가 유일한 복구 수단이다
+                //      (MV-ED-14 와 같은 계약 · 병합 금지 → 인자 None).
+                self.push_history(None);
                 self.sync_document();
             }
             Some(Err(e)) => self.toast(e),
@@ -283,6 +332,9 @@ impl EditorHandlers {
         }
         drop(lines);
         *self.is_dirty.borrow_mut() = true;
+        // Why: 표 삭제는 이력이 없으면 데이터 유실이 확정된다 — 본문·닫는 태그를 한 번에 지우는
+        //      경로라 Undo 가 유일한 복구 수단이다(MV-ED-14 누락 계열).
+        self.push_history(None);
         self.sync_document();
     }
 
@@ -310,6 +362,9 @@ impl EditorHandlers {
                 }
                 drop(lines);
                 *self.is_dirty.borrow_mut() = true;
+                // Why: 표 삽입도 사용자 편집 1스텝이다(MV-ED-14) — 빈 줄 치환이든 삽입이든 결과는
+                //      문서 변경이고 Undo 대상이다. 인자 None = 병합 금지.
+                self.push_history(None);
                 self.sync_document();
             }
         }

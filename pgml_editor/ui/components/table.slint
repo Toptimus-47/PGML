@@ -21,6 +21,8 @@ export component PGMLTable inherits Rectangle {
     callback escape-table(int);
     callback delete-requested();
     callback row-added(int, int);
+    // 행 삭제 (MV-ED-15) — 인자는 삭제 대상 행 인덱스.
+    callback row-deleted(int);
     callback col-added(int);
     callback focused();
     callback cursor-changed(int, int);
@@ -358,6 +360,40 @@ export component PGMLTable inherits Rectangle {
                             width: 1px;
                             height: 100%;
                             background: Theme.on-surface.with-alpha(0.35);
+                        }
+                    }
+
+                    // 행 삭제 버튼 (MV-ED-15) — 포커스된 행에만 나타난다.
+                    // Why 행 안에 두는가: 대상 행이 버튼 위치로 확정된다. 헤더의 `+`(열 추가) 옆에
+                    //   두면 `+`/`−` 가 같은 대상의 추가·삭제로 오독된다.
+                    // Why 높이를 바꾸지 않는가: 행 높이는 32px 고정이고 버튼은 가로 폭만 쓰므로
+                    //   활성 전환 시 세로 레이아웃 불변(MV-SC-02)이 유지된다.
+                    // Why 1행일 때 숨기는가: 헤더 행까지 지우면 첫 데이터 행이 헤더로 승격되어
+                    //   편집 중인 셀 좌표가 이동한다 — 최소 1행을 남긴다.
+                    if root.is-active && root.show-buttons && root.rows.length > 1 && root.focused-row == row_idx : Rectangle {
+                        width: 20px;
+                        background: row-delete-touch.has-hover ? Theme.error.with-alpha(0.2) : transparent;
+                        border-radius: Theme.radius-sm;
+                        Text {
+                            text: "−";
+                            color: Theme.error;
+                            font-size: Theme.font-size-body;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        row-delete-touch := TouchArea {
+                            clicked => {
+                                let remaining = root.rows.length - 1;
+                                root.row-deleted(row_idx);
+                                // Why 이 규칙인가: 삭제하면 다음 행이 같은 인덱스로 내려오므로 인덱스를
+                                //   유지하고, 마지막 행을 지웠을 때만 이전 행으로 옮긴다(표 밖으로
+                                //   나가지 않는다 — rows.length > 1 이라 remaining - 1 >= 0).
+                                if (row_idx >= remaining) {
+                                    root.focused-row = remaining - 1;
+                                } else {
+                                    root.focused-row = row_idx;
+                                }
+                            }
                         }
                     }
                 }
