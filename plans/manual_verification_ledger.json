@@ -240,7 +240,7 @@
       "source": ["TS-1-9"],
       "ledger_ref": "S4-8",
       "legacy": ["TS-1-9"],
-      "risk": "defect",
+      "risk": "verify",
       "measure": "manual",
       "env": { "profile": "both", "viewport": "1280x800", "dpi": "100", "locale": "ko", "fonts": "system" },
       "steps": ["표에서 행 추가", "Ctrl+Z", "이어서 열 추가", "Ctrl+Z"],
@@ -248,7 +248,7 @@
       "fail_if": "표가 깨지거나 되돌아가지 않으면 실패.",
       "evidence": ["screenshot/MV-ED-14.png"],
       "status": "active",
-      "note": "복원: Sprint 4 TS-1-9. **risk=defect** — 실측: handle_table_row_added(handlers/table.rs:151)·handle_table_col_added(:173) 는 sync_document() 만 호출하고 push_history() 를 호출하지 않아 행·열 추가가 이력에 남지 않는다(Undo 대상 아님). 결함을 기대값으로 고착하지 않기 위해 defect 로 등재하고 후속 결함 카드로 승계한다."
+      "note": "복원: Sprint 4 TS-1-9. **risk=defect** — 실측: handle_table_row_added(handlers/table.rs:151)·handle_table_col_added(:173) 는 sync_document() 만 호출하고 push_history() 를 호출하지 않아 행·열 추가가 이력에 남지 않는다(Undo 대상 아님). 결함을 기대값으로 고착하지 않기 위해 defect 로 등재하고 후속 결함 카드로 승계한다. **해소(S11 결함 카드):** risk defect→verify 재판정 — 같은 누락 계열 5지점(제목 편집·행 추가·열 추가·표 삭제·표 삽입)이 변경 직후 push_history(None) 를 호출한다(구조 변경은 병합 금지 — Some(line) 을 쓰면 500ms 창 안의 두 변경이 한 스텝이 된다). 자동 검증: table_history_contract_test.rs(테스트 4건 · 소스 계약 — 5지점 존재·병합 금지·셀 확정의 중복 스텝 부재). 실제 Ctrl+Z 육안 확인은 이 항목의 수동 판정으로 남는다."
     },
     {
       "id": "MV-ED-15",
@@ -257,7 +257,7 @@
       "source": ["TS-1-10"],
       "ledger_ref": "S4-8",
       "legacy": ["TS-1-10"],
-      "risk": "defect",
+      "risk": "verify",
       "measure": "manual",
       "env": { "profile": "both", "viewport": "1280x800", "dpi": "100", "locale": "ko", "fonts": "system" },
       "steps": ["표에서 행 삭제", "Ctrl+Z"],
@@ -265,7 +265,7 @@
       "fail_if": "행 내용이 유실되거나 복원되지 않으면 실패.",
       "evidence": ["screenshot/MV-ED-15.png"],
       "status": "active",
-      "note": "복원: Sprint 4 TS-1-10. **risk=defect** — 실측: 행 삭제 UI 진입점이 없다(테이블 컴포넌트 콜백은 row-added·col-added·delete-requested 뿐이고 delete-requested 는 표 전체 삭제 = handlers/table.rs:263). 모델 TableEditModel::delete_row(table_editor.rs:220) 는 존재하나 콜백 미배선. 후속 결함 카드로 승계한다."
+      "note": "복원: Sprint 4 TS-1-10. **risk=defect** — 실측: 행 삭제 UI 진입점이 없다(테이블 컴포넌트 콜백은 row-added·col-added·delete-requested 뿐이고 delete-requested 는 표 전체 삭제 = handlers/table.rs:263). 모델 TableEditModel::delete_row(table_editor.rs:220) 는 존재하나 콜백 미배선. 후속 결함 카드로 승계한다. **해소(S11 결함 카드):** risk defect→verify 재판정 — 행 삭제 진입점 신설(PGMLTable `row-deleted(row_idx)` → editor `table-row-deleted(idx, r)` → `handle_table_row_deleted`). 설계 결정: 버튼은 포커스된 행 우측 끝(대상 행이 위치로 확정) · 최소 1행 유지(rows.length > 1 — 헤더 행 소실로 셀 좌표가 이동하는 것을 막는다) · 삭제 후 포커스는 같은 인덱스, 마지막 행이면 이전 행 · 이력 1스텝. 자동 검증: table_row_delete_contract_test.rs(테스트 6건 — 진입점 사슬·최소 1행 가드·포커스 규칙·이력 1스텝·모델 동작). 실제 클릭·Undo 육안 확인은 이 항목의 수동 판정으로 남는다."
     },
     {
       "id": "MV-ED-16",
