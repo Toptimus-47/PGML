@@ -151,6 +151,24 @@
   table.grid td.num{text-align:right;font-family:var(--mono)}
   footer{color:var(--ink-soft);font-size:13px;border-top:1px solid var(--line);padding-top:var(--space-3);margin-top:var(--space-4)}
 
+  /* 기준서 참조 패널 — 내용은 생성기가 주입한다(템플릿은 기준서 문구를 담지 않는다). */
+  details.crit{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:var(--space-3);margin-bottom:var(--space-3)}
+  details.crit>summary{cursor:pointer;font-weight:600;font-size:15px}
+  details.crit>summary code{font-family:var(--mono);font-size:12px;background:#eef3ef;padding:1px 5px;border-radius:5px}
+  #criteria-body{margin-top:var(--space-3)}
+  #criteria-body h2,#criteria-body h3,#criteria-body h4{margin:var(--space-3) 0 var(--space-2);scroll-margin-top:12px}
+  #criteria-body p{margin:0 0 var(--space-2);font-size:13.5px;line-height:1.6}
+  #criteria-body code{font-family:var(--mono);font-size:12px;background:#eef3ef;padding:1px 5px;border-radius:5px}
+  #criteria-body ul,#criteria-body ol{margin:0 0 var(--space-2);padding-left:22px;font-size:13.5px;line-height:1.6}
+  #criteria-body blockquote{margin:0 0 var(--space-2);padding:var(--space-2) var(--space-3);border-left:3px solid var(--accent-soft);background:#f7faf8;border-radius:0 8px 8px 0}
+  #criteria-body blockquote p{margin:0 0 6px}
+  #criteria-body blockquote p:last-child{margin-bottom:0}
+  #criteria-body pre.crit-code{background:#eef3ef;border-radius:8px;padding:var(--space-2) var(--space-3);overflow:auto;font-family:var(--mono);font-size:12.5px}
+  #criteria-body table.crit-table{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 var(--space-3)}
+  a.ref{font-size:11px;margin-left:5px;color:var(--accent);text-decoration:none;border-bottom:1px dotted var(--accent-soft)}
+  a.ref:hover{border-bottom-style:solid}
+  a.ghost{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--accent);font-size:13px;text-decoration:none;cursor:pointer}
+
   @media print{
     body{background:#fff}
     .toolbar,.verdict,textarea.noteInput{display:none !important}
@@ -179,6 +197,7 @@
   <label class="switch"><input type="checkbox" id="onlyRisk"> 결함 후보만 보기</label>
   <label class="switch"><input type="checkbox" id="onlyBlocked"> 판정 불가만 보기</label>
   <span class="grow"></span>
+  <a class="ghost" href="#crit-5" id="linkProcedure">판정 절차 §5</a>
   <button class="ghost" id="btnReset" type="button">기록 초기화</button>
   <button class="ghost" id="btnCopy" type="button">요약 복사</button>
   <button id="btnPrint" type="button">인쇄 / PDF 저장</button>
@@ -203,10 +222,18 @@
 
 <div id="gaps"></div>
 
+<!-- 기준서 참조 패널 — 본문은 생성기가 criteria.md 에서 변환해 주입한다. -->
+<details class="crit" id="criteria-panel">
+  <summary>판정 기준서 <code id="criteriaSource"></code> — 원장 규칙 정본을 그대로 읽어온 참조입니다</summary>
+  <div id="criteria-body"></div>
+</details>
+
 <div id="groups"></div>
 
 <!-- 주입 지점 — 생성기가 이 자리에 대장 JSON 을 넣는다. 템플릿 자체에는 항목 데이터가 0건이다. -->
 <script type="application/json" id="ledger-data">{
+  "criteria_html": "\u003ch2 id=\"crit-sec-1\">검사 판정 기준서 (Manual Verification Criteria)\u003c/h2>\n\u003cblockquote class=\"crit-quote\">\u003cp>\u003cstrong>역할:\u003c/strong> 판정 \u003cstrong>규칙\u003c/strong>의 정본 — 어휘 · 환경 · 증거 요건 · 승격·이관 절차. \u003cstrong>상위 계약:\u003c/strong> [\u003ccode>plans/verification_ledger_design.md\u003c/code>](verification_ledger_design.md) (§4 스키마 · §6 커버리지 · §7 드리프트 검사) \u003cstrong>정본 분리:\u003c/strong> 항목 사실은 [\u003ccode>plans/manual_verification_ledger.json\u003c/code>](manual_verification_ledger.json) 하나, 표현은 [\u003ccode>plans/manual_verification_dashboard.template.html\u003c/code>](manual_verification_dashboard.template.html), 이 문서는 \u003cstrong>규칙만\u003c/strong> 담는다.\u003c/p>\u003c/blockquote>\n\u003ch3 id=\"crit-0\">0. 이 문서가 담지 않는 것\u003c/h3>\n\u003cul class=\"crit-list\">\u003cli>\u003cstrong>항목 목록·항목별 기대 결과\u003c/strong> — 대장(\u003ccode>items\u003c/code>)이 정본이다. 여기 복제하면 두 곳이 갈린다(설계 §5 \"쓰면 안 되는 것\").\u003c/li>\u003cli>\u003cstrong>통과/실패 기록\u003c/strong> — 대시보드 로컬 저장이 소유한다(설계 원칙 5: 대장은 판정 결과를 담지 않는다). 완료 선언 시점의 집계·판정·증거는 [\u003ccode>plans/manual_verification_result.md\u003c/code>](manual_verification_result.md) 스냅샷이 소유한다(설계 §8-9).\u003c/li>\u003cli>\u003cstrong>스키마 형식\u003c/strong> — [\u003ccode>plans/manual_verification_ledger.schema.json\u003c/code>](manual_verification_ledger.schema.json) 이 정본이다.\u003c/li>\u003c/ul>\n\u003chr>\n\u003ch3 id=\"crit-1\">1. 어휘 (닫힌 집합)\u003c/h3>\n\u003cp>세 필드는 정의된 값만 쓴다(설계 §7 검사 5: 어휘 고정).\u003c/p>\n\u003ch4 id=\"crit-1-1\">1.1 \u003ccode>risk\u003c/code>\u003c/h4>\n\u003ctable class=\"grid crit-table\">\u003cthead>\u003ctr>\u003cth>값\u003c/th>\u003cth>뜻\u003c/th>\u003cth>판정 가능 조건\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003ccode>verify\u003c/code>\u003c/td>\u003ctd>계약 준수를 확인하는 통상 검증\u003c/td>\u003ctd>절차를 그대로 수행하고 기대대로면 통과\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>defect\u003c/code>\u003c/td>\u003ctd>현재 코드에 결함이 있을 것으로 \u003cstrong>의심\u003c/strong>\u003c/td>\u003ctd>실패가 예상된다 — 통과하면 오히려 기록을 의심한다\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\n\u003ch4 id=\"crit-1-2\">1.2 \u003ccode>measure\u003c/code>\u003c/h4>\n\u003ctable class=\"grid crit-table\">\u003cthead>\u003ctr>\u003cth>값\u003c/th>\u003cth>뜻\u003c/th>\u003cth>판정 가능 조건\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003ccode>manual\u003c/code>\u003c/td>\u003ctd>사람이 화면·산출물을 육안 확인\u003c/td>\u003ctd>GUI(또는 뷰어) 실행이 가능해야 한다\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>harness\u003c/code>\u003c/td>\u003ctd>전용 측정 하네스 없이는 판정 불가\u003c/td>\u003ctd>하네스 미도입(\u003ccode>D-S8-5=A\u003c/code>) 동안 \u003cstrong>판정 차단\u003c/strong> — note 에 차단 사유를 적는다\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>auto\u003c/code>\u003c/td>\u003ctd>기본 게이트의 자동 테스트가 판정을 대신한다\u003c/td>\u003ctd>기본 게이트(\u003ccode>cargo test --workspace\u003c/code>)에서 실행되는 테스트가 있어야 한다\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\n\u003cp>\u003cstrong>규칙\u003c/strong>\u003c/p>\n\u003col class=\"crit-list\">\u003cli>\u003ccode>auto\u003c/code> 승격 근거는 \u003cstrong>기본 게이트에서 실행되는\u003c/strong> 테스트뿐이다. \u003ccode>#[ignore]\u003c/code> 하네스는 근거가 아니다(그 경우 \u003ccode>harness\u003c/code> 유지).\u003c/li>\u003cli>자동 테스트가 \u003cstrong>AST→모델까지만\u003c/strong> 검증하고 화면 픽셀은 검증하지 못하면 \u003ccode>auto\u003c/code> 로 올리지 않는다 — \u003ccode>manual\u003c/code> 유지 + \u003ccode>note\u003c/code> 에 자동 검증 범위를 병기한다(S10-1 신규 7건이 이 관행을 따른다).\u003c/li>\u003cli>대장에 \u003ccode>auto\u003c/code> 항목이 0건인 상태는 결함이 아니라 \u003cstrong>현행 기록\u003c/strong>이다(하네스 미도입).\u003c/li>\u003c/ol>\n\u003ch4 id=\"crit-1-3\">1.3 \u003ccode>status\u003c/code>\u003c/h4>\n\u003ctable class=\"grid crit-table\">\u003cthead>\u003ctr>\u003cth>값\u003c/th>\u003cth>뜻\u003c/th>\u003cth>요건\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003ccode>active\u003c/code>\u003c/td>\u003ctd>판정 대상\u003c/td>\u003ctd>—\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>retired\u003c/code>\u003c/td>\u003ctd>폐기\u003c/td>\u003ctd>\u003ccode>note\u003c/code> 에 폐기 사유 + 대체 항목 ID. \u003cstrong>레코드 삭제 금지\u003c/strong>, 번호 재사용 금지\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\n\u003cp>폐기 항목의 증거 파일명은 \u003ccode>-retired\u003c/code> 접미를 붙여 현행 증거와 구분한다(실측 예: \u003ccode>MV-ED-04-retired.png\u003c/code>).\u003c/p>\n\u003ch4 id=\"crit-1-4\">1.4 실측 분포 (S10-1 완료 시점)\u003c/h4>\n\u003cp>\u003ccode>risk\u003c/code> verify 88 / defect 4 · \u003ccode>measure\u003c/code> manual 89 / harness 3 / auto 0 · \u003ccode>status\u003c/code> active 91 / retired 1\u003c/p>\n\u003chr>\n\u003ch3 id=\"crit-2\">2. 환경 (\u003ccode>env\u003c/code> 5필드)\u003c/h3>\n\u003ctable class=\"grid crit-table\">\u003cthead>\u003ctr>\u003cth>필드\u003c/th>\u003cth>값 예\u003c/th>\u003cth>기본값\u003c/th>\u003cth>의미\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003ccode>profile\u003c/code>\u003c/td>\u003ctd>\u003ccode>both\u003c/code> · \u003ccode>debug\u003c/code> · \u003ccode>release\u003c/code>\u003c/td>\u003ctd>\u003ccode>both\u003c/code>\u003c/td>\u003ctd>측정 프로파일. 성능 항목은 \u003ccode>release\u003c/code> 명시\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>viewport\u003c/code>\u003c/td>\u003ctd>\u003ccode>1280x800\u003c/code>\u003c/td>\u003ctd>\u003ccode>1280x800\u003c/code>\u003c/td>\u003ctd>창 크기(논리 px)\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>dpi\u003c/code>\u003c/td>\u003ctd>\u003ccode>100\u003c/code>\u003c/td>\u003ctd>\u003ccode>100\u003c/code>\u003c/td>\u003ctd>배율\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>locale\u003c/code>\u003c/td>\u003ctd>\u003ccode>ko\u003c/code>\u003c/td>\u003ctd>\u003ccode>ko\u003c/code>\u003c/td>\u003ctd>UI 언어\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>fonts\u003c/code>\u003c/td>\u003ctd>\u003ccode>system\u003c/code>\u003c/td>\u003ctd>\u003ccode>system\u003c/code>\u003c/td>\u003ctd>폰트 소스\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\n\u003cp>\u003cstrong>규칙:\u003c/strong> 기본값과 다르면 그 이유를 \u003ccode>note\u003c/code> 또는 \u003ccode>steps\u003c/code> 에 적는다. \u003ccode>viewport\u003c/code> 는 복수 지정을 허용한다(실측 예: \u003ccode>1024x768 / 1280x800 / 1920x1080\u003c/code> — 레이아웃 항목 1건). 실측 분포: \u003ccode>profile\u003c/code> both 87 / release 5 · \u003ccode>dpi\u003c/code>·\u003ccode>fonts\u003c/code> 전건 기본값.\u003c/p>\n\u003chr>\n\u003ch3 id=\"crit-3\">3. 증거 요건 (\u003ccode>evidence\u003c/code>)\u003c/h3>\n\u003ctable class=\"grid crit-table\">\u003cthead>\u003ctr>\u003cth>종류\u003c/th>\u003cth>경로 규칙\u003c/th>\u003cth>실측\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>스크린샷\u003c/td>\u003ctd>\u003ccode>screenshot/MV-&lt;DOMAIN&gt;-&lt;NN&gt;.png\u003c/code> (폐기 시 \u003ccode>-retired\u003c/code> 접미)\u003c/td>\u003ctd>90건\u003c/td>\u003c/tr>\u003ctr>\u003ctd>수치 로그\u003c/td>\u003ctd>\u003ccode>log/MV-&lt;DOMAIN&gt;-&lt;NN&gt;-&lt;slug&gt;.txt\u003c/code>\u003c/td>\u003ctd>2건\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\n\u003cp>\u003cstrong>규칙\u003c/strong>\u003c/p>\n\u003col class=\"crit-list\">\u003cli>스크린샷은 \u003cstrong>판정 대상을 화면에 담아\u003c/strong> 자른다 — 창 전체 캡처는 실패 지점을 흐린다.\u003c/li>\u003cli>\u003ccode>threshold\u003c/code> 가 있는 항목은 수치 로그를 증거로 쓴다.\u003c/li>\u003cli>\u003ccode>threshold\u003c/code> 는 \u003ccode>value\u003c/code>·\u003ccode>unit\u003c/code>·\u003ccode>tolerance\u003c/code> \u003cstrong>3요소를 모두\u003c/strong> 채운다(설계 §4.2). 실측 예: \u003ccode>MV-PF-03\u003c/code> = 150ms ±0 · \u003ccode>MV-MS-01\u003c/code> = 1px ±0.\u003c/li>\u003cli>증거 파일이 없어도 판정은 진행할 수 있지만, 통과 기록에는 증거가 있어야 한다(대시보드 로컬 저장).\u003c/li>\u003c/ol>\n\u003chr>\n\u003ch3 id=\"crit-4\">4. 승격 · 이관 · 갱신 절차\u003c/h3>\n\u003ch4 id=\"crit-4-1\">4.1 항목 추가 (append 전용)\u003c/h4>\n\u003col class=\"crit-list\">\u003cli>도메인 \u003cstrong>예약 번호\u003c/strong> 확인 — 설계 §3.1 의 \"현재 예약 시작점\" 표(이 문서 §4.6 실측 포함).\u003c/li>\u003cli>대장 \u003ccode>items\u003c/code> 의 \u003cstrong>해당 도메인 블록 끝\u003c/strong>에 삽입한다. 대장은 손 형식(도메인 배열·\u003ccode>env\u003c/code> 한 줄)이므로 \u003cstrong>자동 재직렬화 금지\u003c/strong> — \u003ccode>json.dumps\u003c/code> 로 다시 쓰면 파일 전체가 재포맷되어 항목 단위 diff 가 사라진다.\u003c/li>\u003cli>키는 필수 12필드 + 선택(\u003ccode>ledger_ref\u003c/code>·\u003ccode>legacy\u003c/code>·\u003ccode>threshold\u003c/code>·\u003ccode>note\u003c/code>)만 쓴다(\u003ccode>additionalProperties: false\u003c/code>).\u003c/li>\u003cli>\u003ccode>legacy\u003c/code> 는 \u003cstrong>전역 유일\u003c/strong>해야 한다 — 새 항목에는 넣지 않는다(구 ID 가 없다).\u003c/li>\u003cli>대장 수정 직후 \u003cstrong>대시보드 재생성\u003c/strong>(§4.5)까지 같은 카드에서 한다.\u003c/li>\u003c/ol>\n\u003ch4 id=\"crit-4-2\">4.2 갱신 (드리프트 정정)\u003c/h4>\n\u003cul class=\"crit-list\">\u003cli>인용(테스트 이름·공식·경로)이 바뀌면 그 항목의 \u003ccode>note\u003c/code> 를 즉시 정정한다(원장 운영 규칙 3: 수치·인용은 실행 출력만).\u003c/li>\u003cli>\u003cstrong>라인 번호 인용을 피한다\u003c/strong> — 리팩터마다 드리프트한다. \u003ccode>MV-SC-07\u003c/code> 이 실제 사례다(거터 공식과 \u003ccode>:25\u003c/code> 인용이 낡아 S10-1 에서 개정).\u003c/li>\u003cli>판정 대상이 같은데 증상만 추가됐다면 \u003cstrong>신규 항목을 만들지 않고 \u003ccode>fail_if\u003c/code> 를 확장\u003c/strong>한다(설계 원칙 1: 항목은 한 번만 쓴다). 예: S10-1 은 \u003ccode>MV-SC-07\u003c/code> 에 \"창을 넓혔는데 본문이 좁아지면 실패\" 를 추가하고, 대신 표 셀 오버플로·각주 등 \u003cstrong>판정 대상이 다른\u003c/strong> 7건만 신규로 등재했다.\u003c/li>\u003c/ul>\n\u003ch4 id=\"crit-4-3\">4.3 \u003ccode>measure\u003c/code> 승격 (harness → auto)\u003c/h4>\n\u003cp>세 조건을 모두 만족할 때만 올린다.\u003c/p>\n\u003col class=\"crit-list\">\u003cli>기본 게이트에서 실행되는 자동 테스트가 있다.\u003c/li>\u003cli>그 테스트가 항목의 \u003ccode>expect\u003c/code>/\u003ccode>fail_if\u003c/code> 를 \u003cstrong>실제로 판정\u003c/strong>한다(고장 주입 시 실패해야 한다).\u003c/li>\u003cli>\u003ccode>note\u003c/code> 에 테스트 이름 + 파일 링크를 적는다.\u003c/li>\u003c/ol>\n\u003cp>\u003cstrong>현재 차단:\u003c/strong> \u003ccode>MV-MS-01\u003c/code>~\u003ccode>MV-MS-03\u003c/code> — 하네스 미도입(\u003ccode>D-S8-5=A\u003c/code>) 유지 중.\u003c/p>\n\u003ch4 id=\"crit-4-4\">4.4 폐기 (retired)\u003c/h4>\n\u003cp>레코드 삭제 금지. \u003ccode>status: \"retired\"\u003c/code> + \u003ccode>note\u003c/code> 사유·대체 ID. \u003ccode>legacy\u003c/code> ID 는 그대로 보존(전역 유일 규칙). 번호 재사용 금지.\u003c/p>\n\u003ch4 id=\"crit-4-5\">4.5 대장 변경 후 필수 후속\u003c/h4>\n\u003cpre class=\"crit-code\">cargo test -p pgml_editor --test manual_verification_dashboard_test -- --ignored --nocapture   # 대시보드 재생성\ncargo test --workspace                                                                        # 드리프트 검사 1·2·3·4·5 포함\n\u003c/pre>\n\u003cp>재생성을 빠뜨리면 검사 4(대시보드 == 대장)가 기본 게이트에서 실패한다 — 조용히 지나갈 수 없다. 검사 1·2·3·5 는 [\u003ccode>plans/manual_verification_ledger_test.rs\u003c/code>](../pgml_editor/tests/manual_verification_ledger_test.rs) 가 소유한다(검사 4 는 대시보드 테스트 파일).\u003c/p>\n\u003ch4 id=\"crit-4-6\">4.6 현재 규모 · 다음 예약 번호 (실측, S10-1 완료 시점)\u003c/h4>\n\u003ctable class=\"grid crit-table\">\u003cthead>\u003ctr>\u003cth>항목\u003c/th>\u003cth>값\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>항목 수\u003c/td>\u003ctd>\u003cstrong>92\u003c/strong> — ED 43 · RD 13 · SC 9 · IO 6 · EX 5 · SF 8 · PF 5 · MS 3\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>gaps\u003c/code>\u003c/td>\u003ctd>0\u003c/td>\u003c/tr>\u003ctr>\u003ctd>다음 예약 번호\u003c/td>\u003ctd>ED-44 · RD-14 · SC-10 · IO-07 · EX-06 · SF-09 · PF-06 · MS-04\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\n\u003cblockquote class=\"crit-quote\">\u003cp>설계 §6.3 의 커버리지 매트릭스 표는 \u003ccode>S9A-3\u003c/code>·\u003ccode>S9A-4\u003c/code> 완료 시점의 실측(85)을 기록한 이력이다. 현재 수치는 이 절이 정본이다.\u003c/p>\u003c/blockquote>\n\u003chr>\n\u003ch3 id=\"crit-5\">5. 판정 실행 절차 (사용자 수행)\u003c/h3>\n\u003cblockquote class=\"crit-quote\">\u003cp>\u003cstrong>현재 상태:\u003c/strong> \u003ccode>S4-8\u003c/code> 은 \u003ccode>[Carried]\u003c/code> 다 — \u003cstrong>육안 판정은 사용자 몫\u003c/strong>이고(\u003ccode>F4\u003c/code>: 완료 선언은 사용자만), 이 절은 그 수행 절차만 규정한다. 항목 목록·기대 결과는 여기 쓰지 않는다(§0).\u003c/p>\u003c/blockquote>\n\u003ch4 id=\"crit-5-1\">5.1 실행 순서 (배치 단위)\u003c/h4>\n\u003ctable class=\"grid crit-table\">\u003cthead>\u003ctr>\u003cth>순위\u003c/th>\u003cth>배치\u003c/th>\u003cth>이유\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>1\u003c/td>\u003ctd>\u003cstrong>렌더·타이포(\u003ccode>RD\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>눈으로 먼저 보이는 결함(정렬·위계·색)을 초반에 거른다 — 표·색·각주처럼 판정 대상을 화면에 담기가 쉬운 항목부터\u003c/td>\u003c/tr>\u003ctr>\u003ctd>2\u003c/td>\u003ctd>\u003cstrong>스크롤·레이아웃(\u003ccode>SC\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>창 크기 변경이 필요한 항목 — \u003ccode>RD\u003c/code> 판정과 같은 창을 재사용한다\u003c/td>\u003c/tr>\u003ctr>\u003ctd>3\u003c/td>\u003ctd>\u003cstrong>편집 동작(\u003ccode>ED\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>Undo/Redo·찾기/치환이 대부분. 관찰 포인트가 적힌 항목이 많다(note 확인)\u003c/td>\u003c/tr>\u003ctr>\u003ctd>4\u003c/td>\u003ctd>\u003cstrong>파일·세션(\u003ccode>IO\u003c/code>) · 내보내기(\u003ccode>EX\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>파일을 만들고 지우는 항목 — \u003ccode>ED\u003c/code> 뒤에 몰아서 한다\u003c/td>\u003c/tr>\u003ctr>\u003ctd>5\u003c/td>\u003ctd>\u003cstrong>표면·접근성(\u003ccode>SF\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>로케일·키보드 경로 — \u003ccode>locale=en\u003c/code> 전환이 필요할 수 있다\u003c/td>\u003c/tr>\u003ctr>\u003ctd>6\u003c/td>\u003ctd>\u003cstrong>성능(\u003ccode>PF\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>\u003ccode>env.profile\u003c/code> 이 \u003ccode>release\u003c/code> 인 항목이 있다 — 릴리스 빌드로 별도 실행\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\n\u003cp>\u003cstrong>규칙:\u003c/strong> \u003ccode>measure: harness\u003c/code> 항목은 이 순서에서 \u003cstrong>제외\u003c/strong>한다(하네스 미도입 동안 판정 불가 — 시도해도 결과가 판정이 아니다). \u003ccode>status: retired\u003c/code> 항목도 제외한다.\u003c/p>\n\u003ch4 id=\"crit-5-2\">5.2 표본 축소 금지\u003c/h4>\n\u003cp>전수 판정한다. 표본 검사는 \"미판정 칸 0\" 이라는 완료 기준([\u003ccode>plans/manual_verification_result.md\u003c/code>](manual_verification_result.md) §7)을 표현할 수 없다.\u003c/p>\n\u003ch4 id=\"crit-5-3\">5.3 판정 1건의 절차\u003c/h4>\n\u003col class=\"crit-list\">\u003cli>대장의 \u003ccode>steps\u003c/code> 를 \u003cstrong>그대로\u003c/strong> 수행한다(절차를 바꿔 수행하면 판정이 아니다).\u003c/li>\u003cli>관찰 결과를 \u003ccode>expect\u003c/code> 와 \u003ccode>fail_if\u003c/code> \u003cstrong>양쪽\u003c/strong>에 비추어 판정한다 — \u003ccode>fail_if\u003c/code> 문구가 실패 조건의 정본이다.\u003c/li>\u003cli>대시보드에서 통과/실패를 선택한다(로컬 저장). 실패면 \u003ccode>fail_if\u003c/code> 에 해당하는 화면을 증거로 남긴다.\u003c/li>\u003cli>증거 파일명은 §3 규칙을 따른다(\u003ccode>screenshot/MV-&lt;DOMAIN&gt;-&lt;NN&gt;.png\u003c/code> 등).\u003c/li>\u003cli>\u003ccode>risk: defect\u003c/code> 항목에서 \u003cstrong>통과\u003c/strong>가 나오면 기록을 의심한다 — 결함 카드가 해소됐는지 코드 이력을 확인하고, 해소됐다면 \u003ccode>risk\u003c/code> 재판정 사유를 대장 \u003ccode>note\u003c/code> 에 남긴다(§1.1).\u003c/li>\u003c/ol>\n\u003ch4 id=\"crit-5-4\">5.4 실패가 나온 즉시 할 일\u003c/h4>\n\u003col class=\"crit-list\">\u003cli>대장 \u003ccode>risk\u003c/code> 를 \u003ccode>defect\u003c/code> 로 올리고 \u003ccode>note\u003c/code> 에 재현 경로를 적는다(기대 결과를 결함에 맞춰 \u003cstrong>고쳐 쓰지 않는다\u003c/strong> — §0).\u003c/li>\u003cli>후속 결함 카드를 만든다(대장 레코드를 카드로 승계).\u003c/li>\u003cli>나머지 판정은 계속 진행한다 — 한 실패로 배치를 접지 않는다.\u003c/li>\u003c/ol>\n\u003ch4 id=\"crit-5-5\">5.5 자동 검증은 판정의 대체가 아니다\u003c/h4>\n\u003cp>대장 \u003ccode>note\u003c/code> 에 병기된 자동 검증 범위(예: \u003ccode>render_fidelity_test\u003c/code>)는 \u003cstrong>AST→모델\u003c/strong> 수준을 덮는다. 화면 픽셀·IME 실기 거동·체감 응답성은 덮지 못하므로 \u003ccode>measure\u003c/code> 를 \u003ccode>manual\u003c/code> 로 두고 육안 판정을 유지한다(§1.2 규칙 2 · §4.3).\u003c/p>\n\u003ch4 id=\"crit-5-6\">5.6 완료 선언\u003c/h4>\n\u003cul class=\"crit-list\">\u003cli>선언 시점에 스냅샷을 확정한다 — [\u003ccode>plans/manual_verification_result.md\u003c/code>](manual_verification_result.md) §1~§6 을 채우고 §7 체크리스트 7항을 모두 만족해야 \u003ccode>S4-8\u003c/code> 을 \u003ccode>[Done]\u003c/code> 로 옮긴다.\u003c/li>\u003cli>\u003cstrong>선언 권한은 사용자에게만 있다\u003c/strong>(\u003ccode>F4\u003c/code>). 에이전트는 스냅샷 초안과 집계만 준비한다.\u003c/li>\u003cli>선언 전까지 \u003ccode>S4-8\u003c/code> 은 \u003ccode>[Carried]\u003c/code> 이며, 미판정 항목은 \"남은 작업\" 으로 원장에 남는다.\u003c/li>\u003c/ul>\n\u003cblockquote class=\"crit-quote\">\u003cp>\u003cstrong>확장 기록:\u003c/strong> 이 절은 판정 트랙을 \"육안 판정 전수 실행\" 이 아니라 \u003cstrong>수행 가능한 절차 문서\u003c/strong>로 닫기 위해 추가됐다(\u003ccode>S4-8\u003c/code> 은 \u003ccode>[Carried]\u003c/code> 유지 — 육안 판정은 사용자 몫). 항목 수치는 여기 적지 않는다(집계는 대장이 정본 · 원장 운영 규칙 3).\u003c/p>\u003c/blockquote>\n",
+  "criteria_source": "plans/manual_verification_criteria.md",
   "domains": [
     {
       "code": "ED",
@@ -3300,6 +3327,10 @@
   /* v1 저장 키 — 이행 전용으로만 읽는다(삭제하지 않는다: 되돌리기 보존 · D5=A). */
   var LEGACY_STORE_KEY = "pgml.manual-verify.v1";
 
+  /* 기준서 참조 — 생성기가 criteria.md 를 HTML 로 변환해 넣는다(항목 사실과 같은 주입 경로). */
+  var CRITERIA_HTML = LEDGER.criteria_html || "";
+  var CRITERIA_SOURCE = LEDGER.criteria_source || "";
+
   var storeKey = LEDGER.store_key;
   var domains = LEDGER.domains || [];
   var items = LEDGER.items || [];
@@ -3353,6 +3384,11 @@
       .replace(/"/g, "\u0026quot;");
   }
 
+  /* 기준서 절로 점프하는 문맥 링크 — 판정자가 규칙을 찾아 다른 파일을 열지 않게 한다. */
+  function ref(anchor, label){
+    return '<a class="ref" href="#' + anchor + '">' + label + '</a>';
+  }
+
   function isBlocked(it){ return it.measure === "harness"; }
   function isRetired(it){ return it.status === "retired"; }
   function isJudgeable(it){ return !isBlocked(it) && !isRetired(it); }
@@ -3367,9 +3403,12 @@
     var retired = isRetired(it);
 
     var badges = '<span class="badge src">' + esc((it.source || []).join(" · ")) + '</span>';
-    if(it.risk === "defect") badges += '<span class="badge risk">결함 후보</span>';
+    /* 위험 등급은 전 항목에 표시한다 — 결함 후보가 아닌 항목도 §1.1 로 바로 갈 수 있어야 한다. */
+    badges += '<span class="badge' + (it.risk === "defect" ? " risk" : "") + '">' +
+      (it.risk === "defect" ? "결함 후보 · " : "") + 'risk <code>' + esc(it.risk) + '</code>' +
+      ref("crit-1-1", "§1.1") + '</span>';
     if(blocked) badges += '<span class="badge blocked">판정 불가 — 하네스 미도입</span>';
-    if(retired) badges += '<span class="badge retired">폐기 (retired)</span>';
+    if(retired) badges += '<span class="badge retired">폐기 (retired)' + ref("crit-1-3", "§1.3") + '</span>';
     if(it.measure === "auto") badges += '<span class="badge auto">자동 판정</span>';
     if(it.threshold){
       badges += '<span class="badge thr">임계 ' + esc(it.threshold.value + " " + it.threshold.unit) +
@@ -3385,13 +3424,13 @@
       '<code>dpi ' + esc(env.dpi || "-") + '</code>' +
       '<code>' + esc(env.locale || "-") + '</code>' +
       '<code>fonts ' + esc(env.fonts || "-") + '</code></span>' +
-      '<span>판정 수단 <code>' + esc(it.measure) + '</code></span>' +
+      '<span>판정 수단 <code>' + esc(it.measure) + '</code>' + ref("crit-1-2", "§1.2") + '</span>' +
       (it.ledger_ref ? '<span>원장 <code>' + esc(it.ledger_ref) + '</code></span>' : '') +
       ((it.legacy && it.legacy.length) ? '<span>구 ID <code>' + esc(it.legacy.join(" · ")) + '</code></span>' : '') +
       '</div>';
 
     var evidence = '<div class="facts"><span>요구 증거 <code>' +
-      esc((it.evidence || []).join(" · ")) + '</code></span></div>';
+      esc((it.evidence || []).join(" · ")) + '</code>' + ref("crit-3", "§3") + '</span></div>';
 
     var result;
     if(blocked){
@@ -3440,6 +3479,9 @@
   function render(){
     document.getElementById("storeKeyCell").textContent = storeKey;
 
+    document.getElementById("criteriaSource").textContent = CRITERIA_SOURCE;
+    document.getElementById("criteria-body").innerHTML = CRITERIA_HTML;
+
     var meta = '<span class="chip"><b>항목</b> ' + items.length + '건</span>' +
       '<span class="chip"><b>도메인</b> ' + domains.length + '개</span>' +
       '<span class="chip ' + (gaps.length ? "warn" : "ok") + '"><b>결손(gaps)</b> ' + gaps.length + '건</span>' +
@@ -3469,6 +3511,19 @@
     wire();
     refreshCounts();
   }
+
+  /* 문맥 링크 클릭 시 기준서 패널을 먼저 연다 — 접힌 details 안의 앵커로는 스크롤되지 않는다. */
+  document.addEventListener("click", function(ev){
+    var node = ev.target;
+    while(node && node !== document.body){
+      if(node.tagName === "A" && node.className.indexOf("ref") !== -1){
+        var panel = document.getElementById("criteria-panel");
+        if(panel) panel.open = true;
+        return;
+      }
+      node = node.parentNode;
+    }
+  });
 
   function wire(){
     document.querySelectorAll("input.toggle").forEach(function(cb){
