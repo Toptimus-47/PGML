@@ -255,8 +255,15 @@
 
 ---
 
-## Sprint 10 — 원장 정합 + 레이아웃 수정분 등재 `[In Progress]`
+## Sprint 10 — 원장 정합 + 레이아웃 수정분 등재 `[Done]` (S10-6 차단 이월)
 
+> **마감 요약 (실행 출력 기준)**
+> - 게이트: `cargo build --workspace` 성공 · `cargo test --workspace` **444 passed / 0 failed / 3 ignored** · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0** (커밋 후 재실행 동일)
+> - 원장: 항목 **85 → 92** (RD 13 · SC 9 · EX 5) · `gaps` 0 · 스키마 검증 위반 0
+> - 커밋: `247c41c`(코드 16파일) + `fd91870`(문서 11파일) — 각각 독립 revert 가능
+> - **미검증:** 신규 7항목의 화면 픽셀 판정(수동 검증 대기) · `MV-MS-01`~`03`(`measure: harness`, `D-S8-5=A` 차단)
+> - 이월: `S10-6`(목록 화면 카드·미리보기, 소스 부재) — `D2=b` 결정만 확정
+>
 > **계획·결정 기록:** [`plans/sprint10_ledger_alignment_plan.md`](sprint10_ledger_alignment_plan.md)
 > **선행 산출물:** [`plans/mola_rendering_fix_report.md`](mola_rendering_fix_report.md)(확정 결함 6건 · R3·R1 완료) · [`plans/remaining_work_plan.md`](remaining_work_plan.md)(`D1=A` 각주 인라인 · `D2=b` 경량 미리보기)
 > **사용자 승인 결정:** `D-L1` 신규 7건 유지 · `D-L2` `MV-SC-07` 개정 · `D-L3` 기준서 포함 · `D-L4` `manual` + 자동 검증 범위 병기
@@ -266,8 +273,8 @@
 | `S10-1` | 원장 갱신 — `MV-SC-07` 개정 + 신규 7건 append(`RD-09`~`13` · `SC-09` · `EX-05`) | `[Done]` | JSON 파싱 + 대시보드 검사 1~3 | 항목 **85 → 92**(RD 8→13 · SC 8→9 · EX 4→5 · `gaps` 0). 필수 12필드·ID 정규식·legacy 전역 유일·도메인 번호 연속성 스크립트 검증 **위반 0**. `MV-SC-07` 은 `steps`·`fail_if`·`note` 개정(거터 공식·낡은 라인 인용 정정) |
 | `S10-2` | 대시보드 재생성 + 검사 4 | `[Done]` | `--ignored` 하네스 → 일반 게이트 | `regenerate_dashboard` ok · `manual_verification_dashboard.html` 128,988B 갱신 · `cargo test --workspace` 전체 통과 |
 | `S10-3` | 판정 기준서 신설 — 어휘·환경·증거 요건·승격·이관 절차 | `[Done]` | `cargo test --workspace` | [`plans/manual_verification_criteria.md`](manual_verification_criteria.md) 신설 — 설계 §5 가 SSOT 로 지정했으나 부재였던 파일. 항목 목록 복제 금지·`auto` 승격 3조건·라인 인용 회피 규칙 명시 |
-| `S10-4` | 커밋 경계 정리 — 코드/문서 분할 커밋 계약 | `[In Progress]` | 게이트 3종 | 아래 `CMT-2` 절 |
-| `S10-5` | 원장·로드맵 등재 | `[To Do]` | 링크 위생 스윕 | 이 절 + [`sprint_roadmap.md`](sprint_roadmap.md) 개요 행 |
+| `S10-4` | 커밋 경계 정리 — 코드/문서 분할 커밋 계약 | `[Done]` | 게이트 3종 | **`247c41c`**(코드 16파일) + **`fd91870`**(문서 11파일). 커밋 후 게이트 재실행 444/0/3 · clippy 0. `CMT-2` 절 참조 |
+| `S10-5` | 원장·로드맵 등재 | `[Done]` | 링크 위생 스윕 | 이 절 + [`sprint_roadmap.md`](sprint_roadmap.md) 개요 행 + 로컬 보드 갱신. 링크 위생 위반 **0**(`Documents/`·`.ai/`·`.serena/`·`.local_data` 클릭 링크 스윕) |
 | `S10-6` | **(차단)** 목록 화면 카드·미리보기 (R2-1~R2-3) | `[Blocked]` | 소스 확보 후 재산정 | 이 워크스페이스 UI 컴포넌트 16종 인벤토리로 화면 부재 확인 · 결정은 `D2=b`(경량 미리보기 렌더러)로 확정 |
 
 **완료 기준:** 항목 92 · `gaps` 0 · 대시보드 재생성 · 기준서 존재 · 게이트 3종 통과 · 수정분 커밋 확정.
@@ -292,8 +299,8 @@
 
 | ID | 커밋 | 포함 파일 | 계약 | 상태 |
 |:--:|:--|:--|:--|:--:|
-| `CMT-2a` | 코드 — 레이아웃·렌더 결함 6건 + R3(명명색 단일화)·R1(각주 인라인) | `pgml/src/{span,renderer}.rs` · `pgml_editor/src/{ui_renderer,editor_adapter,html_renderer,pdf_renderer,wrap}.rs` · `pgml_editor/src/ui/{code,misc}.rs` · `pgml_editor/src/handlers/mod.rs` · `pgml_editor/ui/{editor,theme}.slint` · `pgml_editor/ui/components/table.slint` · `pgml_editor/tests/{layout_contract_test,render_fidelity_test,named_color_consistency_test}.rs` | 코드 커밋만 revert 해도 문서 계약이 깨지지 않는다 — 신규 테스트 2파일이 같은 커밋에 함께 되돌아간다 | `[To Do]` |
-| `CMT-2b` | 문서 — 원장·기준서·보고서·스펙·로드맵 | `plans/manual_verification_ledger.json` · `plans/manual_verification_dashboard.html`(생성물) · `plans/manual_verification_criteria.md` · `plans/mola_rendering_fix_report.md` · `plans/remaining_work_plan.md` · `plans/sprint10_ledger_alignment_plan.md` · `plans/sprint5_decision_record.md` · `plans/project_backlog.md` · `plans/sprint_roadmap.md` · `docs/LANGUAGE_SPEC.md` | **대장 ↔ 대시보드 쌍은 같은 커밋**이어야 검사 4 가 리뷰 시점에 성립한다(대장만 커밋하면 게이트 실패 상태가 이력에 남는다) | `[To Do]` |
+| `CMT-2a` | 코드 — 레이아웃·렌더 결함 6건 + R3(명명색 단일화)·R1(각주 인라인) | `pgml/src/{span,renderer}.rs` · `pgml_editor/src/{ui_renderer,editor_adapter,html_renderer,pdf_renderer,wrap}.rs` · `pgml_editor/src/ui/{code,misc}.rs` · `pgml_editor/src/handlers/mod.rs` · `pgml_editor/ui/{editor,theme}.slint` · `pgml_editor/ui/components/table.slint` · `pgml_editor/tests/{layout_contract_test,render_fidelity_test,named_color_consistency_test}.rs` | 코드 커밋만 revert 해도 문서 계약이 깨지지 않는다 — 신규 테스트 2파일이 같은 커밋에 함께 되돌아간다 | `[Done]` — `247c41c` (16 files changed, +724 −88) |
+| `CMT-2b` | 문서 — 원장·기준서·보고서·스펙·로드맵 | `plans/manual_verification_ledger.json` · `plans/manual_verification_dashboard.html`(생성물) · `plans/manual_verification_criteria.md` · `plans/mola_rendering_fix_report.md` · `plans/remaining_work_plan.md` · `plans/sprint10_ledger_alignment_plan.md` · `plans/sprint5_decision_record.md` · `plans/project_backlog.md` · `plans/sprint_roadmap.md` · `docs/LANGUAGE_SPEC.md` | **대장 ↔ 대시보드 쌍은 같은 커밋**이어야 검사 4 가 리뷰 시점에 성립한다(대장만 커밋하면 게이트 실패 상태가 이력에 남는다) | `[Done]` — `fd91870` (11 files changed, +883 −5) |
 
 **게이트(실행 출력):** `cargo build --workspace` 성공 · `cargo test --workspace` **444 passed / 0 failed / 3 ignored** · `cargo clippy --workspace --all-targets -- -D warnings` **경고 0**.
 `clippy` 첫 실행에서 `collapsible_if` 1건(`ui_renderer.rs` 각주 본문 부착부)이 걸려 `let`-체인으로 병합한 뒤 재실행 통과 — **수치를 먼저 적지 않고 실행 후 기록**했다.
