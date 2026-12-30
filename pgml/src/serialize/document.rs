@@ -19,8 +19,8 @@
 use crate::ast::{Block, BlockType, Document, InlineSpan};
 use crate::lexer::{ColorVal, SpanAttr};
 
-use super::table::{serialize_table_from_rendered, TableNotation};
 use super::SerializeError;
+use super::table::{TableNotation, serialize_table_from_rendered};
 
 /// 문서를 PGML 소스 문자열로 직렬화한다.
 ///
@@ -68,11 +68,7 @@ fn emit_block(block: &Block, depth: usize, out: &mut Vec<String>) -> Result<(), 
         }
         BlockType::CodeBlock { language, code } => {
             let mut header = String::from("[CD");
-            if let Some(lang) = language
-                .as_deref()
-                .map(str::trim)
-                .filter(|l| !l.is_empty())
-            {
+            if let Some(lang) = language.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
                 header.push(' ');
                 header.push_str(lang);
             }
@@ -127,7 +123,12 @@ fn emit_block(block: &Block, depth: usize, out: &mut Vec<String>) -> Result<(), 
         BlockType::Table { name, rows } => {
             let rendered: Vec<Vec<String>> = rows
                 .iter()
-                .map(|row| row.cells.iter().map(|cell| emit_inline(&cell.inline)).collect())
+                .map(|row| {
+                    row.cells
+                        .iter()
+                        .map(|cell| emit_inline(&cell.inline))
+                        .collect()
+                })
                 .collect();
             let title = name.as_deref().unwrap_or("");
             let table_lines =
@@ -170,7 +171,13 @@ fn emit_inline(inline: &[InlineSpan]) -> String {
 /// 속성 열기 태그를 **고정 순서**로 만든다 (ADR-S7 §2.1 인라인 방출 규칙).
 fn open_tags(attrs: &[SpanAttr]) -> String {
     let mut tags = String::new();
-    for probe in [SpanAttr::Bold, SpanAttr::Italic, SpanAttr::Underline, SpanAttr::Strikethrough, SpanAttr::Highlight] {
+    for probe in [
+        SpanAttr::Bold,
+        SpanAttr::Italic,
+        SpanAttr::Underline,
+        SpanAttr::Strikethrough,
+        SpanAttr::Highlight,
+    ] {
         if attrs.contains(&probe) {
             tags.push_str(match probe {
                 SpanAttr::Bold => "[B]",
@@ -237,26 +244,58 @@ fn is_blank_paragraph(block: &Block) -> bool {
 }
 
 fn blocks_eq(a: &[Block], b: &[Block]) -> bool {
-    let left: Vec<&Block> = a.iter().filter(|block| !is_blank_paragraph(block)).collect();
-    let right: Vec<&Block> = b.iter().filter(|block| !is_blank_paragraph(block)).collect();
+    let left: Vec<&Block> = a
+        .iter()
+        .filter(|block| !is_blank_paragraph(block))
+        .collect();
+    let right: Vec<&Block> = b
+        .iter()
+        .filter(|block| !is_blank_paragraph(block))
+        .collect();
     left.len() == right.len() && left.iter().zip(&right).all(|(x, y)| block_eq(x, y))
 }
 
 fn block_eq(a: &Block, b: &Block) -> bool {
     use BlockType::*;
     match (&a.kind, &b.kind) {
-        (Heading { level: l1, inline: i1 }, Heading { level: l2, inline: i2 }) => {
-            l1 == l2 && inline_eq(i1, i2)
-        }
+        (
+            Heading {
+                level: l1,
+                inline: i1,
+            },
+            Heading {
+                level: l2,
+                inline: i2,
+            },
+        ) => l1 == l2 && inline_eq(i1, i2),
         (Paragraph { inline: i1 }, Paragraph { inline: i2 }) => inline_eq(i1, i2),
-        (CodeBlock { language: g1, code: c1 }, CodeBlock { language: g2, code: c2 }) => {
-            g1 == g2 && c1 == c2
-        }
+        (
+            CodeBlock {
+                language: g1,
+                code: c1,
+            },
+            CodeBlock {
+                language: g2,
+                code: c2,
+            },
+        ) => g1 == g2 && c1 == c2,
         (BlockQuote { children: c1 }, BlockQuote { children: c2 }) => blocks_eq(c1, c2),
-        (List { ordered: o1, items: i1 }, List { ordered: o2, items: i2 }) => {
+        (
+            List {
+                ordered: o1,
+                items: i1,
+            },
+            List {
+                ordered: o2,
+                items: i2,
+            },
+        ) => {
             o1 == o2
                 && i1.len() == i2.len()
-                && i1.iter().zip(i2).all(|(x, y)| blocks_eq(&x.children, &y.children))
+                && i1
+                    .iter()
+                    .zip(i2)
+                    .all(|(x, y)| blocks_eq(&x.children, &y.children))
         }
         (Table { name: n1, rows: r1 }, Table { name: n2, rows: r2 }) => {
             n1 == n2
@@ -270,9 +309,16 @@ fn block_eq(a: &Block, b: &Block) -> bool {
                 })
         }
         (HorizontalRule, HorizontalRule) => true,
-        (Footnote { label: l1, children: c1 }, Footnote { label: l2, children: c2 }) => {
-            l1 == l2 && blocks_eq(c1, c2)
-        }
+        (
+            Footnote {
+                label: l1,
+                children: c1,
+            },
+            Footnote {
+                label: l2,
+                children: c2,
+            },
+        ) => l1 == l2 && blocks_eq(c1, c2),
         _ => false,
     }
 }
@@ -465,8 +511,14 @@ mod tests {
     #[test]
     fn fixtures_roundtrip_structurally() {
         let fixtures: [(&str, &str); 8] = [
-            ("basic", include_str!("../../../pgml_editor/tests/fixtures/sample_basic.pgml")),
-            ("complex", include_str!("../../../pgml_editor/tests/fixtures/sample_complex.pgml")),
+            (
+                "basic",
+                include_str!("../../../pgml_editor/tests/fixtures/sample_basic.pgml"),
+            ),
+            (
+                "complex",
+                include_str!("../../../pgml_editor/tests/fixtures/sample_complex.pgml"),
+            ),
             (
                 "comprehensive",
                 include_str!("../../../pgml_editor/tests/fixtures/sample_comprehensive.pgml"),

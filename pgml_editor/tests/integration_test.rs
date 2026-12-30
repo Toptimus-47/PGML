@@ -3,8 +3,8 @@
 //! 실제 PGML 구문으로 작성된 fixture를 파싱하고 각 렌더러(UI/HTML/Markdown/PDF)의
 //! 출력 정확성을 검증한다.
 
-use pgml::parse_pgml;
 use pgml::Renderer;
+use pgml::parse_pgml;
 use pgml_editor::html_renderer::HtmlRenderer;
 use pgml_editor::markdown_renderer::MarkdownRenderer;
 use pgml_editor::ui_renderer::UIRenderer;
@@ -40,7 +40,9 @@ fn test_comprehensive_parse_and_ui_render() {
     let has_hr = lines.iter().any(|l| l.is_hr);
     let has_code = lines.iter().any(|l| l.is_code_start);
     let has_table = lines.iter().any(|l| l.is_table_start);
-    let has_list = lines.iter().any(|l| l.is_unordered_list || l.is_ordered_list);
+    let has_list = lines
+        .iter()
+        .any(|l| l.is_unordered_list || l.is_ordered_list);
     let has_blockquote = lines.iter().any(|l| l.is_blockquote);
 
     assert!(has_heading, "Should have headings");
@@ -68,7 +70,10 @@ fn test_comprehensive_parse_and_html_render() {
     assert!(html.contains("<pre>"), "Should have code blocks");
     assert!(html.contains("<table>"), "Should have tables");
     assert!(html.contains("<blockquote>"), "Should have blockquotes");
-    assert!(html.contains("<ul>") || html.contains("<ol>"), "Should have lists");
+    assert!(
+        html.contains("<ul>") || html.contains("<ol>"),
+        "Should have lists"
+    );
 }
 
 #[test]
@@ -77,7 +82,9 @@ fn test_comprehensive_parse_and_markdown_render() {
     let doc = parse_pgml(&source).expect("Parsing should succeed");
 
     let renderer = MarkdownRenderer;
-    let md = renderer.render(&doc).expect("Markdown render should succeed");
+    let md = renderer
+        .render(&doc)
+        .expect("Markdown render should succeed");
 
     // Markdown 구조 검증
     assert!(md.contains("# "), "Should have headings");
@@ -102,18 +109,25 @@ fn test_parse_error_handling() {
 #[test]
 fn test_empty_document() {
     let doc = parse_pgml("").expect("Empty document should parse");
-    assert!(doc.blocks.is_empty(), "Empty document should have no blocks");
+    assert!(
+        doc.blocks.is_empty(),
+        "Empty document should have no blocks"
+    );
 
     // Why: raw-aware 경로는 raw_lines와 1:1을 보장하므로 빈 소스도 1줄을 반환한다 (S5-2).
     let ui = ui_lines(&doc, "");
     assert_eq!(ui.len(), 1, "raw_lines와 동일한 라인 수를 유지해야 한다");
     assert!(
-        ui.iter().all(|l| l.spans.is_empty() && l.header_level == 0 && !l.is_special),
+        ui.iter()
+            .all(|l| l.spans.is_empty() && l.header_level == 0 && !l.is_special),
         "빈 문서는 스타일 없는 기본 라인만 가져야 한다"
     );
 
     let html = HtmlRenderer.render(&doc).expect("HTML render of empty doc");
-    assert!(html.contains("</html>"), "Should still produce valid HTML skeleton");
+    assert!(
+        html.contains("</html>"),
+        "Should still produce valid HTML skeleton"
+    );
 }
 
 #[test]
@@ -123,7 +137,10 @@ fn test_inline_style_roundtrip() {
     let doc = parse_pgml(source).expect("Parsing should succeed");
 
     let html = HtmlRenderer.render(&doc).expect("HTML render");
-    assert!(html.contains("<strong>Bold</strong>"), "Bold should be <strong>");
+    assert!(
+        html.contains("<strong>Bold</strong>"),
+        "Bold should be <strong>"
+    );
     assert!(html.contains("<em>Italic</em>"), "Italic should be <em>");
 }
 
@@ -136,7 +153,9 @@ fn test_footnote_preserved_in_ui() {
 
     let ui = ui_lines(&doc, source);
     assert_eq!(ui.len(), 3, "raw_lines와 동일한 라인 수를 유지해야 한다");
-    let has_footnote_line = ui.iter().any(|l| l.is_special && l.clean_text.contains("Footnote"));
+    let has_footnote_line = ui
+        .iter()
+        .any(|l| l.is_special && l.clean_text.contains("Footnote"));
     assert!(has_footnote_line, "Footnote should appear in UI output");
 }
 
@@ -174,13 +193,28 @@ fn test_parse_error_variants_are_triggerable() {
     use pgml::error::ParseError;
 
     // UnclosedTag — 닫히지 않은 코드 블록
-    assert!(matches!(parse_pgml("[CD]\nunclosed code"), Err(ParseError::UnclosedTag { .. })));
+    assert!(matches!(
+        parse_pgml("[CD]\nunclosed code"),
+        Err(ParseError::UnclosedTag { .. })
+    ));
     // UnexpectedToken — 고아 닫기 태그
-    assert!(matches!(parse_pgml("[/TL]\n일반 텍스트"), Err(ParseError::UnexpectedToken { .. })));
+    assert!(matches!(
+        parse_pgml("[/TL]\n일반 텍스트"),
+        Err(ParseError::UnexpectedToken { .. })
+    ));
     // InvalidHeaderLevel — 1~6 밖의 헤더 레벨
-    assert!(matches!(parse_pgml("[H7] 헤더"), Err(ParseError::InvalidHeaderLevel { .. })));
+    assert!(matches!(
+        parse_pgml("[H7] 헤더"),
+        Err(ParseError::InvalidHeaderLevel { .. })
+    ));
     // InvalidColorValue — 잘못된 HEX 색상
-    assert!(matches!(parse_pgml("[C=#GGG]텍스트"), Err(ParseError::InvalidColorValue { .. })));
+    assert!(matches!(
+        parse_pgml("[C=#GGG]텍스트"),
+        Err(ParseError::InvalidColorValue { .. })
+    ));
     // MismatchedCloseTag — 열지 않은 태그 닫기
-    assert!(matches!(parse_pgml("[B]텍스트[/I]"), Err(ParseError::MismatchedCloseTag { .. })));
+    assert!(matches!(
+        parse_pgml("[B]텍스트[/I]"),
+        Err(ParseError::MismatchedCloseTag { .. })
+    ));
 }

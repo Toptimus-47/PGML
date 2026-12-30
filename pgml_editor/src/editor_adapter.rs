@@ -86,7 +86,10 @@ fn processed_line_to_line_data(
                 .into_iter()
                 .map(|row| WrappedRow {
                     spans: Rc::new(VecModel::from(
-                        row.spans.iter().map(span_to_slint).collect::<Vec<SpanData>>(),
+                        row.spans
+                            .iter()
+                            .map(span_to_slint)
+                            .collect::<Vec<SpanData>>(),
                     ))
                     .into(),
                 })
@@ -208,9 +211,7 @@ fn parse_color_to_slint(c: &str) -> Color {
         //   공용 변환식(`pgml::renderer::cmyk_to_rgb`)으로 RGB 로 내려야 한다(§2.6 CMYK 1급 문법).
         let parts: Vec<&str> = c[5..c.len() - 1].split(',').collect();
         if parts.len() == 4 {
-            let p = |i: usize| -> u8 {
-                parts[i].trim().trim_end_matches('%').parse().unwrap_or(0)
-            };
+            let p = |i: usize| -> u8 { parts[i].trim().trim_end_matches('%').parse().unwrap_or(0) };
             let (r, g, b) = pgml::renderer::cmyk_to_rgb(p(0), p(1), p(2), p(3));
             return Color::from_argb_u8(255, r, g, b);
         }
@@ -218,9 +219,8 @@ fn parse_color_to_slint(c: &str) -> Color {
         // Why 길이 분기인가: §2.6 정본은 3자리(`#175`)와 6자리(`#087f68`) 둘 다다.
         //   종전에는 `len()==7` 만 받아 3자리 HEX 가 전부 검정으로 폴백했다.
         if body.chars().all(|ch| ch.is_ascii_hexdigit()) {
-            let nibble = |i: usize| -> u8 {
-                (body.as_bytes()[i] as char).to_digit(16).unwrap_or(0) as u8
-            };
+            let nibble =
+                |i: usize| -> u8 { (body.as_bytes()[i] as char).to_digit(16).unwrap_or(0) as u8 };
             match body.len() {
                 // 3자리 → 각 니블을 복제(0x1 → 0x11)해 6자리로 확장한다.
                 3 => {
@@ -297,7 +297,10 @@ mod display_only_color_tests {
         let black = slint::Color::from_argb_u8(255, 0, 0, 0);
         // 3자리 HEX: 니블 복제(0x1 → 0x11)
         let hex3 = parse_color_to_slint("#175");
-        assert_ne!(hex3, black, "3자리 HEX 가 검정 폴백이면 `[C=#175]` 이 사라진다");
+        assert_ne!(
+            hex3, black,
+            "3자리 HEX 가 검정 폴백이면 `[C=#175]` 이 사라진다"
+        );
         assert_eq!(hex3, slint::Color::from_argb_u8(255, 0x11, 0x77, 0x55));
         // 6자리 HEX
         assert_eq!(
@@ -356,12 +359,19 @@ mod recent_adapter_tests {
         assert_eq!(model.row_count(), 1);
         let item = model.row_data(0).expect("row 0");
         assert_eq!(item.file_name, "report.pgml");
-        assert_eq!(item.path, "/docs/report.pgml", "전체 경로는 툴팁/식별용으로 보존");
+        assert_eq!(
+            item.path, "/docs/report.pgml",
+            "전체 경로는 툴팁/식별용으로 보존"
+        );
     }
 
     #[test]
     fn empty_input_produces_empty_model() {
         let model = recent_entries_to_model(&[]);
-        assert_eq!(model.row_count(), 0, "빈 목록은 빈 모델(빈 상태 문구 분기 근거)");
+        assert_eq!(
+            model.row_count(),
+            0,
+            "빈 목록은 빈 모델(빈 상태 문구 분기 근거)"
+        );
     }
 }

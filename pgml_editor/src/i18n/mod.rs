@@ -163,7 +163,10 @@ pub fn load_strings_in(dir: Option<&Path>, locale: Locale) -> (crate::Strings, L
             LoadOutcome::Fallback(tr_fmt(
                 &locale,
                 "toast.locale_read_failed",
-                &[("path", path.display().to_string()), ("error", e.to_string())],
+                &[
+                    ("path", path.display().to_string()),
+                    ("error", e.to_string()),
+                ],
             )),
         ),
     }
@@ -231,8 +234,15 @@ mod tests {
                 .filter(|v| v.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c)))
                 .count()
         };
-        assert!(count_hangul(&ko) > 0, "ko 로케일에 한국어 문구가 있어야 한다");
-        assert_eq!(count_hangul(&en), 0, "en 로케일에 한국어가 남아 있으면 안 된다");
+        assert!(
+            count_hangul(&ko) > 0,
+            "ko 로케일에 한국어 문구가 있어야 한다"
+        );
+        assert_eq!(
+            count_hangul(&en),
+            0,
+            "en 로케일에 한국어가 남아 있으면 안 된다"
+        );
     }
 
     #[test]
@@ -288,7 +298,10 @@ mod tests {
         std::fs::write(dir.join("en.json"), "{ not json").unwrap();
 
         let (strings, outcome) = load_strings_in(Some(&dir), Locale::En);
-        assert!(matches!(outcome, LoadOutcome::Fallback(_)), "폴백 사유가 보고돼야 한다");
+        assert!(
+            matches!(outcome, LoadOutcome::Fallback(_)),
+            "폴백 사유가 보고돼야 한다"
+        );
         assert_eq!(
             strings.recent_empty, "최근 문서가 없습니다",
             "폴백은 내장 ko 문구를 써야 한다(빈 라벨 금지)"

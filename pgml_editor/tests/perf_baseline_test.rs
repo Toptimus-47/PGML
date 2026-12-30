@@ -113,7 +113,15 @@ fn run_once(src: &str) -> Measurement {
     let model = document_to_line_model(&raw_lines, &processed);
     let model_ms = t.elapsed().as_secs_f64() * 1000.0;
 
-    (tokenize_ms, parse_ms, render_ms, model_ms, token_count, block_count, model.row_count())
+    (
+        tokenize_ms,
+        parse_ms,
+        render_ms,
+        model_ms,
+        token_count,
+        block_count,
+        model.row_count(),
+    )
 }
 
 fn median(values: &mut [f64]) -> f64 {
@@ -145,13 +153,32 @@ fn write_report(table: &str, reps: usize) {
     let mut out = String::new();
     let _ = writeln!(out, "# PGML Editor 성능 기준선 (A3)");
     let _ = writeln!(out);
-    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
-    let _ = writeln!(out, "> 생성: UNIX epoch {stamp} · **{profile}** 빌드 · 중앙값 of {reps}회 (워밍업 1회 선행)");
-    let _ = writeln!(out, "> 재현: `PERF_SIZES=1000,10000,100000 cargo test -p pgml_editor --release --test perf_baseline_test -- --ignored --nocapture`");
-    let _ = writeln!(out, "> 주의: debug 수치는 릴리스 대비 절대 성능이 아니며 **회귀 비교용 상대 지표**로만 쓴다.");
-    let _ = writeln!(out, "> 주의: `parse_ms` 는 내부 재토큰화를 포함한다(tokenize ≤ parse). 수치는 환경 의존이며 제품 계약이 아니다.");
+    let profile = if cfg!(debug_assertions) {
+        "debug"
+    } else {
+        "release"
+    };
+    let _ = writeln!(
+        out,
+        "> 생성: UNIX epoch {stamp} · **{profile}** 빌드 · 중앙값 of {reps}회 (워밍업 1회 선행)"
+    );
+    let _ = writeln!(
+        out,
+        "> 재현: `PERF_SIZES=1000,10000,100000 cargo test -p pgml_editor --release --test perf_baseline_test -- --ignored --nocapture`"
+    );
+    let _ = writeln!(
+        out,
+        "> 주의: debug 수치는 릴리스 대비 절대 성능이 아니며 **회귀 비교용 상대 지표**로만 쓴다."
+    );
+    let _ = writeln!(
+        out,
+        "> 주의: `parse_ms` 는 내부 재토큰화를 포함한다(tokenize ≤ parse). 수치는 환경 의존이며 제품 계약이 아니다."
+    );
     let _ = writeln!(out);
-    let _ = writeln!(out, "| 논리 라인 | 토큰화(ms) | 파싱(ms) | 렌더(ms) | 모델(ms) | 토큰 | 블록 | Slint 행 |");
+    let _ = writeln!(
+        out,
+        "| 논리 라인 | 토큰화(ms) | 파싱(ms) | 렌더(ms) | 모델(ms) | 토큰 | 블록 | Slint 행 |"
+    );
     let _ = writeln!(out, "|---:|---:|---:|---:|---:|---:|---:|---:|");
     out.push_str(table);
 

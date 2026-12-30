@@ -24,7 +24,11 @@ impl<'a> Lexer<'a> {
                 _ => break,
             }
         }
-        let level = if tabs > 0 { tabs } else { spaces / INDENT_SPACES_PER_LEVEL };
+        let level = if tabs > 0 {
+            tabs
+        } else {
+            spaces / INDENT_SPACES_PER_LEVEL
+        };
         level.min(MAX_NEST_DEPTH as usize) as u8
     }
 

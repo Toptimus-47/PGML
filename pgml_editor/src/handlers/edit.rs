@@ -10,7 +10,11 @@ impl EditorHandlers {
         let mut lines = self.raw_lines.borrow_mut();
 
         let parts: Vec<String> = new_text.split('\n').map(|s| s.to_string()).collect();
-        let parts = if parts.is_empty() { vec![String::new()] } else { parts };
+        let parts = if parts.is_empty() {
+            vec![String::new()]
+        } else {
+            parts
+        };
 
         if idx < lines.len() {
             lines.splice(idx..=idx, parts);
@@ -152,7 +156,10 @@ impl EditorHandlers {
         let table_line = ui.get_active_table_line();
         let table_row = ui.get_active_table_row();
         let table_col = ui.get_active_table_col();
-        if table_line > 0 && (table_line - 1) as usize == current_line_idx && table_row >= 0 && table_col >= 0
+        if table_line > 0
+            && (table_line - 1) as usize == current_line_idx
+            && table_row >= 0
+            && table_col >= 0
         {
             self.apply_tag_to_table_cell(current_line_idx, open_tag, close_tag);
             return;
@@ -176,7 +183,8 @@ impl EditorHandlers {
 
         // Why: 범위 판정을 순수 함수에 위임하는가 — 앵커 미동기화 회귀를
         //      GUI 없이 재현 테스트로 고정하려면 UI 핸들 없이 호출 가능해야 한다 (WS4).
-        let Some(applied) = apply_inline_toggle(&source, cursor, anchor, open_tag, close_tag) else {
+        let Some(applied) = apply_inline_toggle(&source, cursor, anchor, open_tag, close_tag)
+        else {
             return;
         };
 
@@ -225,8 +233,8 @@ impl EditorHandlers {
         let idx = (ui.get_current_line() - 1).max(0) as usize;
 
         // Why 라이브 버퍼 우선인가: 조합 중인 IME 문자열은 UI 버퍼에만 존재한다(MV-ED-05).
-        let live = (ui.get_active_line_idx() == idx as i32)
-            .then(|| ui.get_active_line_text().to_string());
+        let live =
+            (ui.get_active_line_idx() == idx as i32).then(|| ui.get_active_line_text().to_string());
         let source = match live {
             Some(t) => t,
             None => match self.raw_lines.borrow().get(idx) {
@@ -235,7 +243,9 @@ impl EditorHandlers {
             },
         };
 
-        let Some(new_text) = transform(&source) else { return };
+        let Some(new_text) = transform(&source) else {
+            return;
+        };
         {
             let mut lines = self.raw_lines.borrow_mut();
             if idx >= lines.len() {
@@ -300,7 +310,7 @@ impl EditorHandlers {
     }
 
     pub(crate) fn handle_split_line(&self, idx: i32, cursor_offset: i32) {
-        use crate::indent_ops::{split_line, SplitResult};
+        use crate::indent_ops::{SplitResult, split_line};
 
         if let Some(ui) = self.ui.upgrade() {
             let idx = idx as usize;
@@ -325,7 +335,11 @@ impl EditorHandlers {
                         ui.set_active_cursor_position(0);
                         ui.set_active_selection_anchor(0);
                     }
-                    SplitResult::Split { current, next, next_caret } => {
+                    SplitResult::Split {
+                        current,
+                        next,
+                        next_caret,
+                    } => {
                         lines[idx] = current;
                         lines.insert(idx + 1, next);
                         drop(lines);
@@ -431,7 +445,11 @@ pub(crate) fn apply_inline_toggle(
     if !text.is_char_boundary(start) || !text.is_char_boundary(end) {
         return None;
     }
-    let (lo, hi) = if start <= end { (start, end) } else { (end, start) };
+    let (lo, hi) = if start <= end {
+        (start, end)
+    } else {
+        (end, start)
+    };
 
     if hi > lo {
         let sel = &text[lo..hi];
@@ -620,10 +638,7 @@ fn attr_tokens_contain(upper_inner: &str, name: &str) -> bool {
 /// Why 선택 오프셋을 쓰지 않는가: 표 셀 TextInput 은 선택 구간을 Rust 로 전달하지 않는다.
 ///      셀 단위 서식은 "셀 전체" 계약으로 두어 조용한 원본 변조를 피한다.
 pub(crate) fn toggle_cell_format(cell: &str, open: &str, close: &str) -> String {
-    if cell.len() >= open.len() + close.len()
-        && cell.starts_with(open)
-        && cell.ends_with(close)
-    {
+    if cell.len() >= open.len() + close.len() && cell.starts_with(open) && cell.ends_with(close) {
         return cell[open.len()..cell.len() - close.len()].to_string();
     }
     format!("{open}{cell}{close}")
@@ -637,10 +652,15 @@ mod tests {
     #[test]
     fn color_open_forms_are_recognized_for_caret_toggle() {
         // 캐럿은 항상 줄 끝(= 열린 구간 내부) — 닫는 태그가 끝에 붙어야 한다.
-        for text in ["[C=red]빨강", "[RGB(255,0,0)]x", "[C(0,100,100,0)]x", "[HEX(AABBCC)]x"] {
+        for text in [
+            "[C=red]빨강",
+            "[RGB(255,0,0)]x",
+            "[C(0,100,100,0)]x",
+            "[HEX(AABBCC)]x",
+        ] {
             let caret = text.len();
-            let got = apply_inline_toggle(text, caret, caret, "[C=red]", "[/C]")
-                .expect("유효 범위");
+            let got =
+                apply_inline_toggle(text, caret, caret, "[C=red]", "[/C]").expect("유효 범위");
             assert_eq!(
                 got.text,
                 format!("{text}[/C]"),

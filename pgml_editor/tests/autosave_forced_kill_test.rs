@@ -95,7 +95,7 @@ fn forced_kill_after_idle_leaves_recoverable_snapshot() {
     );
 
     // 재시작 ② 문서 결정 → 복구본 + 원본 경로 + 저장 유도(dirty)
-    let document = decide_document(Some(candidate));
+    let document = decide_document(Some(candidate), None);
     let StartupDocument::Recovered {
         source: recovered,
         original_path,
@@ -104,7 +104,10 @@ fn forced_kill_after_idle_leaves_recoverable_snapshot() {
         panic!("복구 후보가 있으면 Recovered 여야 한다");
     };
     assert_eq!(recovered, source);
-    assert_eq!(original_path.as_deref(), Some(Path::new("/docs/report.pgml")));
+    assert_eq!(
+        original_path.as_deref(),
+        Some(Path::new("/docs/report.pgml"))
+    );
 
     let view = document.view();
     assert!(view.is_dirty, "복구본은 저장 전까지 dirty 여야 한다");
@@ -134,7 +137,9 @@ fn throttled_second_edit_is_not_lost_before_kill() {
     // 재예약된 tick: 7초에 스로틀 만족 → 기록.
     assert_eq!(schedule.next_delay_ms(7_000, true), Some(0));
 
-    store.write("두 번째 편집\n", None, 7_000).expect("2차 스냅샷");
+    store
+        .write("두 번째 편집\n", None, 7_000)
+        .expect("2차 스냅샷");
     schedule.note_snapshot(7_000);
 
     // ── 강제 종료 → 재시작: 마지막 편집 내용이 살아 있어야 한다 ──
@@ -178,7 +183,10 @@ fn defer_keeps_snapshot_for_next_run() {
         Locale::Ko,
     );
 
-    assert!(outcome.recovered.is_none(), "보류는 이번 실행에서 복구하지 않는다");
+    assert!(
+        outcome.recovered.is_none(),
+        "보류는 이번 실행에서 복구하지 않는다"
+    );
     let kept = inspect_recovery(&store).expect("보류는 스냅샷을 보존해야 한다");
     assert_eq!(kept.source, "보류될 내용\n");
 }

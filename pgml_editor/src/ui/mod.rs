@@ -4,15 +4,15 @@
 //! 렌더링 로직을 담당한다. [`UIRenderer`](super::ui_renderer::UIRenderer)는 이 모듈들의
 //! 함수를 호출하여 AST를 [`ProcessedLine`](super::renderer::ProcessedLine)으로 변환한다.
 
-pub mod heading;
-pub mod table;
-pub mod list;
 pub mod code;
-pub mod quote;
+pub mod heading;
+pub mod list;
 pub mod misc;
+pub mod quote;
+pub mod table;
 
-use pgml::ast::{Block, BlockType};
 use crate::process_line::ProcessedLine;
+use pgml::ast::{Block, BlockType};
 
 /// BlockType에 따라 적절한 블록 렌더러로 dispatch한다.
 /// (raw_lines-aware variant — render_with_raw_lines()에서 사용)

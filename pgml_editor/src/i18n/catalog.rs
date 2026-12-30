@@ -472,7 +472,10 @@ mod tests {
         );
         for (text, key) in rendered.iter().zip(SLINT_KEYS.iter()) {
             assert!(!text.trim().is_empty(), "'{key}' 가 빈 라벨이다");
-            assert_ne!(text, key, "'{key}' 가 키 원문으로 남았다 — build() 매핑 누락");
+            assert_ne!(
+                text, key,
+                "'{key}' 가 키 원문으로 남았다 — build() 매핑 누락"
+            );
         }
     }
 }

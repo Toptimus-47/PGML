@@ -1,11 +1,12 @@
 // Slint로 생성된 UI 타입(MainWindow 등)은 lib 크레이트의 include_modules!()가 제공한다.
 // 이진(binary)은 lib의 공개 API만 사용하는 얇은 진입점으로 유지한다.
+use pgml_editor::MainWindow;
 use pgml_editor::autosave::Snapshot;
+use pgml_editor::cli;
 use pgml_editor::handlers::EditorHandlers;
 use pgml_editor::i18n::{self, Locale};
 use pgml_editor::recent::RecentStore;
 use pgml_editor::startup::{self, RecoveryChoice, RecoveryPrompt};
-use pgml_editor::MainWindow;
 use slint::ComponentHandle;
 
 /// rfd 기반 복구 프롬프트 — 시작 시퀀스가 GUI 를 알지 않도록 주입하는 유일한 지점 (S7-4b).
@@ -43,11 +44,31 @@ impl RecoveryPrompt for RfdRecoveryPrompt {
 
 #[tokio::main]
 async fn main() -> Result<(), slint::PlatformError> {
+    // Why CLI 해석이 GUI 생성보다 먼저인가: `--version`/`--help` 는 창을 띄우지 않고 끝나야 한다.
+    let initial_file = match cli::parse(std::env::args().skip(1)) {
+        Ok(cli::CliCommand::Run { initial_file }) => initial_file,
+        Ok(cli::CliCommand::Version) => {
+            println!("{}", cli::version_line());
+            return Ok(());
+        }
+        Ok(cli::CliCommand::Help) => {
+            println!("{}", cli::help_text());
+            return Ok(());
+        }
+        Err(error) => {
+            // Why 2 인가: 사용법 오류가 정상 종료(0)와 구분되어야 스크립트·패키지가 감지한다.
+            eprintln!("{error}\n\n{}", cli::help_text());
+            std::process::exit(2);
+        }
+    };
+
     // ① 경로 → ② prefs → ③ 스냅샷 검사 → ④ 복구/폐기 프롬프트 → ⑤ 문서 결정.
     // Why 복구가 먼저인가: 강제 종료된 작업을 시작 문서로 덮으면 복구가 무의미해진다 (ADR-S7 §2.5).
-    let outcome = startup::prepare_startup(&RfdRecoveryPrompt);
+    let outcome = startup::prepare_startup_with(&RfdRecoveryPrompt, initial_file.as_deref());
 
     let ui = MainWindow::new()?;
+    // About 오버레이 버전 표기 — 패키지 버전 파생(배포 파이프라인 P0-5).
+    ui.set_about_version(cli::version_label().into());
     // 로케일 라벨 주입 — 표면 전체가 `strings` 하나만 받는다 (S8-3, `D-S8-2=A`).
     ui.set_strings(outcome.strings.clone());
     // Why: 매핑은 `TableEditMode::to_index` 단일 구현 — 설정 화면 재로드(S7-5a)와 같은 규칙.

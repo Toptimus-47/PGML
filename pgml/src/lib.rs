@@ -1,4 +1,4 @@
- //! PGML (Paged Markup Language) 코어 파서 라이브러리.
+//! PGML (Paged Markup Language) 코어 파서 라이브러리.
 //!
 //! # 공개 API
 //!
@@ -18,17 +18,17 @@
 //! - [`format`] — 원문 라인 포맷 정규화, 표기 보존 (ADR-S7 §2.4)
 
 pub mod ast;
+pub mod error;
+pub mod format;
 pub mod lexer;
 pub mod parser;
-pub mod span;
-pub mod error;
 pub mod renderer;
 pub mod serialize;
-pub mod format;
+pub mod span;
 
 use crate::ast::Document;
-use crate::lexer::Lexer;
 use crate::error::{ParseError, RenderError};
+use crate::lexer::Lexer;
 
 /// PGML 소스 문자열을 AST [`Document`]로 파싱한다.
 ///
@@ -126,8 +126,14 @@ mod tests {
     #[test]
     fn test_extract_title_from_h1() {
         // 제목 추출은 파서 결과(AST)를 재사용한다 — 문법과 동일 규칙 (L2-5).
-        assert_eq!(parse_pgml("[H1] My Title").unwrap().metadata.title, "My Title");
-        assert_eq!(parse_pgml("[H1]My Title").unwrap().metadata.title, "My Title");
+        assert_eq!(
+            parse_pgml("[H1] My Title").unwrap().metadata.title,
+            "My Title"
+        );
+        assert_eq!(
+            parse_pgml("[H1]My Title").unwrap().metadata.title,
+            "My Title"
+        );
         assert_eq!(parse_pgml("[H1]  ").unwrap().metadata.title, "");
         assert_eq!(parse_pgml("No header here").unwrap().metadata.title, "");
     }

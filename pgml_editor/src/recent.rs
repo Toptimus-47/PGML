@@ -222,10 +222,7 @@ mod tests {
         assert_eq!(entries.len(), MAX_RECENT_ENTRIES);
         assert_eq!(entries[0].path, "/docs/12.pgml", "최신 시각이 최상단");
         assert_eq!(
-            entries
-                .iter()
-                .filter(|e| e.path == "/docs/12.pgml")
-                .count(),
+            entries.iter().filter(|e| e.path == "/docs/12.pgml").count(),
             1,
             "중복 경로는 1건으로 병합"
         );

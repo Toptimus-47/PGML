@@ -94,7 +94,10 @@ fn s6_parent_item_text_is_not_merged_with_children() {
         .expect("부모 항목 줄이 있어야 한다");
 
     // Why: 종전 구현은 모든 Paragraph 자식을 병합해 자식 텍스트를 부모 줄에 중복 출력했다.
-    assert!(!parent.clean_text.contains("2단계"), "자식 텍스트가 부모 줄에 병합되었다");
+    assert!(
+        !parent.clean_text.contains("2단계"),
+        "자식 텍스트가 부모 줄에 병합되었다"
+    );
     assert!(
         lines.iter().any(|l| l.indent_level == 2),
         "3단계 항목이 별도 ProcessedLine 으로 렌더되어야 한다"
@@ -113,7 +116,11 @@ fn s6_nested_quote_lines_carry_increasing_indent() {
         .collect();
 
     // 인용문 자식은 한 단계 깊게 렌더된다: 1단계 2줄 → 2단계 → 3단계 → 복귀 1단계.
-    assert_eq!(levels, vec![1, 1, 2, 3, 1], "인용 중첩 깊이 전파가 어긋났다");
+    assert_eq!(
+        levels,
+        vec![1, 1, 2, 3, 1],
+        "인용 중첩 깊이 전파가 어긋났다"
+    );
 }
 
 #[test]
@@ -142,7 +149,10 @@ fn s6_flat_fixture_has_no_injected_indent() {
         if line.is_blockquote {
             continue;
         }
-        assert_eq!(line.indent_level, 0, "line {i}: 인용문 밖 라인에 깊이가 주입되었다");
+        assert_eq!(
+            line.indent_level, 0,
+            "line {i}: 인용문 밖 라인에 깊이가 주입되었다"
+        );
     }
     assert!(
         lines
@@ -228,17 +238,24 @@ fn s6_special_blocks_receive_depth_when_nested() {
 
     let raw = |_: usize| String::new();
 
-    let para = Block::new(BlockType::Paragraph { inline: vec![InlineSpan::new("문단")] });
+    let para = Block::new(BlockType::Paragraph {
+        inline: vec![InlineSpan::new("문단")],
+    });
     let lines = render_block_with_raw(&para, &raw, 1, 2);
     assert_eq!(lines[0].indent_level, 2, "문단 depth 전파");
 
-    let heading = Block::new(BlockType::Heading { level: 3, inline: vec![InlineSpan::new("헤더")] });
+    let heading = Block::new(BlockType::Heading {
+        level: 3,
+        inline: vec![InlineSpan::new("헤더")],
+    });
     let lines = render_block_with_raw(&heading, &raw, 1, 2);
     assert_eq!(lines[0].indent_level, 2, "헤더 depth 전파");
 
     let table = Block::new(BlockType::Table {
         name: None,
-        rows: vec![TableRow::new(vec![TableCell::new(vec![InlineSpan::new("a")])])],
+        rows: vec![TableRow::new(vec![TableCell::new(vec![InlineSpan::new(
+            "a",
+        )])])],
     });
     let lines = render_block_with_raw(&table, &raw, 3, 2);
     assert!(
@@ -246,7 +263,10 @@ fn s6_special_blocks_receive_depth_when_nested() {
         "표의 모든 줄이 depth 를 받아야 한다"
     );
 
-    let code = Block::new(BlockType::CodeBlock { language: None, code: "a\nb".to_string() });
+    let code = Block::new(BlockType::CodeBlock {
+        language: None,
+        code: "a\nb".to_string(),
+    });
     let lines = render_block_with_raw(&code, &raw, 4, 2);
     assert_eq!(lines.len(), 4, "여는 줄 + 본문 2줄 + 닫는 줄");
     assert!(
@@ -258,7 +278,10 @@ fn s6_special_blocks_receive_depth_when_nested() {
     let lines = render_block_with_raw(&hr, &raw, 1, 3);
     assert_eq!(lines[0].indent_level, 3, "수평선 depth 전파");
 
-    let footnote = Block::new(BlockType::Footnote { label: None, children: vec![] });
+    let footnote = Block::new(BlockType::Footnote {
+        label: None,
+        children: vec![],
+    });
     let lines = render_block_with_raw(&footnote, &raw, 1, 2);
     assert_eq!(lines[0].indent_level, 2, "각주 depth 전파");
 }

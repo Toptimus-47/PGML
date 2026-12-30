@@ -40,13 +40,29 @@ impl EditorHandlers {
     }
 
     /// Called on every keystroke in a table cell — updates raw_lines only, no re-render.
-    pub(crate) fn handle_table_cell_edited(&self, line_idx: i32, row_idx: i32, col_idx: i32, new_text: &str) {
-        self.apply_cell_edit(line_idx as usize, row_idx as usize, col_idx as usize, new_text);
+    pub(crate) fn handle_table_cell_edited(
+        &self,
+        line_idx: i32,
+        row_idx: i32,
+        col_idx: i32,
+        new_text: &str,
+    ) {
+        self.apply_cell_edit(
+            line_idx as usize,
+            row_idx as usize,
+            col_idx as usize,
+            new_text,
+        );
     }
 
     /// Called when the user confirms a cell edit (navigation away, Enter, etc.).
     /// Triggers a full re-parse and re-render so formatting spans are computed.
-    pub(crate) fn handle_table_cell_confirm_edit(&self, line_idx: i32, _row_idx: i32, _col_idx: i32) {
+    pub(crate) fn handle_table_cell_confirm_edit(
+        &self,
+        line_idx: i32,
+        _row_idx: i32,
+        _col_idx: i32,
+    ) {
         let line_idx = line_idx as usize;
         // The raw_lines are already updated by handle_table_cell_edited.
         // Now trigger full document sync to compute formatted spans.
@@ -67,7 +83,13 @@ impl EditorHandlers {
     /// Unlike `apply_cell_edit`, this directly updates the Slint model's cell text
     /// so the TextInput reflects the change immediately — without triggering a full
     /// `sync_document()` that would drop PGML tags and reset cell focus.
-    pub(crate) fn handle_table_cell_tab_inserted(&self, line_idx: i32, row_idx: i32, col_idx: i32, cursor_pos: i32) {
+    pub(crate) fn handle_table_cell_tab_inserted(
+        &self,
+        line_idx: i32,
+        row_idx: i32,
+        col_idx: i32,
+        cursor_pos: i32,
+    ) {
         let line_idx = line_idx as usize;
         let row = row_idx as usize;
         let col = col_idx as usize;

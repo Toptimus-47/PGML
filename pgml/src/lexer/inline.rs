@@ -52,11 +52,7 @@ impl<'a> Lexer<'a> {
     ///
     /// Why: 괄호 안 색상 인자(`C(255,0,0)`)의 쉼표·공백을 속성 구분자로 오인하면 색상이 깨진다.
     ///      그래서 괄호 깊이와 `C=` 유무를 추적하며 분해한다.
-    pub(super) fn parse_span_open(
-        &mut self,
-        trimmed: &str,
-        consumed: usize,
-    ) -> Option<Token<'a>> {
+    pub(super) fn parse_span_open(&mut self, trimmed: &str, consumed: usize) -> Option<Token<'a>> {
         let mut parts = Vec::new();
         let mut start = 0;
         let mut in_parens = 0;
@@ -69,30 +65,53 @@ impl<'a> Lexer<'a> {
                 in_parens += 1;
                 i += 1;
             } else if c == ')' {
-                if in_parens > 0 { in_parens -= 1; }
+                if in_parens > 0 {
+                    in_parens -= 1;
+                }
                 i += 1;
-            } else if i + 2 <= chars.len() && (chars[i].eq_ignore_ascii_case(&'C') && chars[i + 1] == '=') {
+            } else if i + 2 <= chars.len()
+                && (chars[i].eq_ignore_ascii_case(&'C') && chars[i + 1] == '=')
+            {
                 in_c_equals = true;
                 i += 2;
-            } else if (c == ' ' || c == ',' || c == '\t' || c == '\n' || c == '\r') && in_parens == 0 {
+            } else if (c == ' ' || c == ',' || c == '\t' || c == '\n' || c == '\r')
+                && in_parens == 0
+            {
                 let mut should_split = true;
                 if in_c_equals {
                     let mut next_start = i + 1;
-                    while next_start < chars.len() && (chars[next_start] == ' ' || chars[next_start] == ',' || chars[next_start] == '\t' || chars[next_start] == '\n' || chars[next_start] == '\r') {
+                    while next_start < chars.len()
+                        && (chars[next_start] == ' '
+                            || chars[next_start] == ','
+                            || chars[next_start] == '\t'
+                            || chars[next_start] == '\n'
+                            || chars[next_start] == '\r')
+                    {
                         next_start += 1;
                     }
                     let mut next_end = next_start;
-                    while next_end < chars.len() && chars[next_end] != ' ' && chars[next_end] != ',' && chars[next_end] != '\t' && chars[next_end] != '\n' && chars[next_end] != '\r' && chars[next_end] != '(' && chars[next_end] != '=' {
+                    while next_end < chars.len()
+                        && chars[next_end] != ' '
+                        && chars[next_end] != ','
+                        && chars[next_end] != '\t'
+                        && chars[next_end] != '\n'
+                        && chars[next_end] != '\r'
+                        && chars[next_end] != '('
+                        && chars[next_end] != '='
+                    {
                         next_end += 1;
                     }
-                    if next_end < chars.len() && (chars[next_end] == '(' || chars[next_end] == '=') {
+                    if next_end < chars.len() && (chars[next_end] == '(' || chars[next_end] == '=')
+                    {
                         next_end += 1;
                     }
                     if next_start < next_end {
                         let next_word: String = chars[next_start..next_end].iter().collect();
                         let next_word_upper = next_word.to_uppercase();
                         match next_word_upper.as_str() {
-                            "B" | "굵게" | "I" | "기울임" | "UL" | "밑줄" | "U" | "CL" | "가운뎃줄" | "HL" | "강조" | "C" | "RGB(" | "HEX(" | "C(" | "C=" => {
+                            "B" | "굵게" | "I" | "기울임" | "UL" | "밑줄" | "U" | "CL"
+                            | "가운뎃줄" | "HL" | "강조" | "C" | "RGB(" | "HEX(" | "C(" | "C=" =>
+                            {
                                 should_split = true;
                                 in_c_equals = false;
                             }
@@ -178,7 +197,9 @@ impl<'a> Lexer<'a> {
             }
 
             // 3. 그 외의 단어는 사용자 정의 스타일(SpanAttr::Color(Named)) 혹은 일단 무시하거나 커스텀 색상으로 간주
-            attrs.push(SpanAttr::Color(Self::normalize_color(ColorVal::Named(part.to_string()))));
+            attrs.push(SpanAttr::Color(Self::normalize_color(ColorVal::Named(
+                part.to_string(),
+            ))));
         }
 
         if !attrs.is_empty() {

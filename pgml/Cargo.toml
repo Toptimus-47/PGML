@@ -3,6 +3,11 @@ name = "pgml"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "PGML (PilGi Markup Language) 파서·렌더러·직렬화 라이브러리"
+keywords = ["pgml", "markup", "parser", "renderer"]
 
 [dependencies]
 serde = { version = "1.0.228", features = ["derive"] }

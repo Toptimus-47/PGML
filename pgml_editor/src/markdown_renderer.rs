@@ -24,10 +24,10 @@
 //! 이스케이프(최소 규칙, ADR-S5 F3-2): `*` `_` `` ` `` `[` `]` `<` `>` 는 항상,
 //! `#` 는 행두에서만, `|` 는 표 셀에서만 백슬래시로 이스케이프한다.
 
-use pgml::error::RenderError;
-use pgml::ast::{Block, BlockType, Document, InlineSpan};
-use pgml::lexer::SpanAttr;
 use pgml::Renderer;
+use pgml::ast::{Block, BlockType, Document, InlineSpan};
+use pgml::error::RenderError;
+use pgml::lexer::SpanAttr;
 use std::fmt::Write;
 
 /// AST → Markdown 문자열 변환기.
@@ -107,9 +107,10 @@ impl MarkdownRenderer {
             }
             BlockType::Table { name, rows } => {
                 if let Some(title) = name
-                    && !title.is_empty() {
-                        writeln!(out, "<!-- {} -->", title).unwrap();
-                    }
+                    && !title.is_empty()
+                {
+                    writeln!(out, "<!-- {} -->", title).unwrap();
+                }
                 if rows.is_empty() {
                     return Ok(());
                 }
@@ -122,7 +123,16 @@ impl MarkdownRenderer {
                     .map(|c| self.render_inline_to_cell(&c.inline).unwrap_or_default())
                     .collect();
                 writeln!(out, "| {} |", header_cells.join(" | ")).unwrap();
-                writeln!(out, "|{}|", header_cells.iter().map(|_| " --- ").collect::<Vec<_>>().join("|")).unwrap();
+                writeln!(
+                    out,
+                    "|{}|",
+                    header_cells
+                        .iter()
+                        .map(|_| " --- ")
+                        .collect::<Vec<_>>()
+                        .join("|")
+                )
+                .unwrap();
 
                 for row in &rows[1..] {
                     let cells: Vec<String> = row
@@ -181,13 +191,22 @@ impl MarkdownRenderer {
 
             for attr in &span.attrs {
                 match attr {
-                    SpanAttr::Bold => { pre.push_str("**"); post.insert_str(0, "**"); }
-                    SpanAttr::Italic => { pre.push('*'); post.insert(0, '*'); }
+                    SpanAttr::Bold => {
+                        pre.push_str("**");
+                        post.insert_str(0, "**");
+                    }
+                    SpanAttr::Italic => {
+                        pre.push('*');
+                        post.insert(0, '*');
+                    }
                     SpanAttr::Underline => {
                         pre.push_str("<u>");
                         post.insert_str(0, "</u>");
                     }
-                    SpanAttr::Strikethrough => { pre.push_str("~~"); post.insert_str(0, "~~"); }
+                    SpanAttr::Strikethrough => {
+                        pre.push_str("~~");
+                        post.insert_str(0, "~~");
+                    }
                     // Why: 존재하지 않는 Markdown 문법 대신 인라인 HTML 로 보존한다 (F3-3).
                     SpanAttr::Highlight => {
                         pre.push_str("<mark>");
@@ -250,35 +269,36 @@ mod tests {
     }
 
     fn render_md(doc: &Document) -> String {
-        MarkdownRenderer.render(doc).expect("MD render should succeed")
+        MarkdownRenderer
+            .render(doc)
+            .expect("MD render should succeed")
     }
 
     #[test]
     fn test_md_heading() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::Heading { level: 1, inline: make_inline("Title") }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::Heading {
+            level: 1,
+            inline: make_inline("Title"),
+        })]);
         let md = render_md(&doc);
         assert!(md.starts_with("# Title"));
     }
 
     #[test]
     fn test_md_paragraph() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::Paragraph { inline: make_inline("Hello") }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph {
+            inline: make_inline("Hello"),
+        })]);
         let md = render_md(&doc);
         assert!(md.contains("Hello"));
     }
 
     #[test]
     fn test_md_code_block() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::CodeBlock {
-                language: Some("rust".to_string()),
-                code: "fn main() {}".to_string(),
-            }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::CodeBlock {
+            language: Some("rust".to_string()),
+            code: "fn main() {}".to_string(),
+        })]);
         let md = render_md(&doc);
         assert!(md.contains("```rust"));
         assert!(md.contains("fn main()"));
@@ -299,9 +319,7 @@ mod tests {
 
     #[test]
     fn test_md_strikethrough() {
-        let inline = vec![
-            InlineSpan::new("Struck").with_attrs(vec![SpanAttr::Strikethrough]),
-        ];
+        let inline = vec![InlineSpan::new("Struck").with_attrs(vec![SpanAttr::Strikethrough])];
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let md = render_md(&doc);
         assert!(md.contains("~~Struck~~"));
@@ -310,11 +328,9 @@ mod tests {
     #[test]
     fn test_md_color_renders_inline_html() {
         // Why: F3-3 — 미지원 주석을 제거하고 인라인 HTML 로 보존한다.
-        let inline = vec![
-            InlineSpan::new("Red").with_attrs(vec![SpanAttr::Color(
-                pgml::lexer::ColorVal::Named("red".to_string()),
-            )]),
-        ];
+        let inline = vec![InlineSpan::new("Red").with_attrs(vec![SpanAttr::Color(
+            pgml::lexer::ColorVal::Named("red".to_string()),
+        )])];
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let md = render_md(&doc);
         assert!(
@@ -332,7 +348,10 @@ mod tests {
         let inline = vec![InlineSpan::new("HL").with_attrs(vec![SpanAttr::Highlight])];
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let md = render_md(&doc);
-        assert!(md.contains("<mark>HL</mark>"), "Highlight 는 mark 로 출력: {md}");
+        assert!(
+            md.contains("<mark>HL</mark>"),
+            "Highlight 는 mark 로 출력: {md}"
+        );
     }
 
     #[test]
@@ -386,7 +405,10 @@ mod tests {
     #[test]
     fn test_md_inline_special_characters_are_escaped() {
         // Why: F3-2 최소 규칙 — `*` `_` `[` `]` `<` `>` 및 행두 `#`.
-        let inline = vec![InlineSpan::new("*not bold* _x_ [y] <t>"), InlineSpan::new("# tail")];
+        let inline = vec![
+            InlineSpan::new("*not bold* _x_ [y] <t>"),
+            InlineSpan::new("# tail"),
+        ];
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let md = render_md(&doc);
         assert!(md.contains("\\*not bold\\*"), "`*` 이스케이프 누락: {md}");

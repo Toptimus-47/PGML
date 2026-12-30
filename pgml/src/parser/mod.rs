@@ -11,8 +11,8 @@
 pub mod block;
 pub mod inline;
 
-use crate::error::ParseError;
 use crate::ast::{Block, Document, SourceSpan};
+use crate::error::ParseError;
 use crate::lexer::Token;
 
 /// Token 스트림 → `Document` 변환기.
@@ -31,7 +31,12 @@ pub fn parse(tokens: Vec<Token<'_>>, title: impl Into<String>) -> Result<Documen
 
 impl<'a> Parser<'a> {
     pub fn new(tokens: Vec<Token<'a>>) -> Self {
-        Self { tokens, pos: 0, line_no: 1, footnotes: Vec::new() }
+        Self {
+            tokens,
+            pos: 0,
+            line_no: 1,
+            footnotes: Vec::new(),
+        }
     }
 
     /// 전체 토큰 스트림을 소비하여 `Document`를 만든다.
@@ -102,7 +107,12 @@ impl<'a> Parser<'a> {
     }
 
     pub(crate) fn span_from(&self, start_line: u32) -> SourceSpan {
-        SourceSpan { start_line, start_col: 0, end_line: self.line_no, end_col: 0 }
+        SourceSpan {
+            start_line,
+            start_col: 0,
+            end_line: self.line_no,
+            end_col: 0,
+        }
     }
 }
 
@@ -163,7 +173,10 @@ mod tests {
         for tag in ["[HR]", "[HZ]", "[HRZ]"] {
             let doc = parse_source(tag);
             assert_eq!(doc.blocks.len(), 1, "tag={tag}");
-            assert!(matches!(doc.blocks[0].kind, BlockType::HorizontalRule), "tag={tag}");
+            assert!(
+                matches!(doc.blocks[0].kind, BlockType::HorizontalRule),
+                "tag={tag}"
+            );
         }
     }
 
@@ -243,7 +256,10 @@ mod tests {
             BlockType::Table { rows, .. } => {
                 assert_eq!(rows[0].cells.len(), 3);
                 assert_eq!(rows[0].cells[0].inline[0].text, "A");
-                assert!(rows[0].cells[1].inline.is_empty(), "middle cell must be empty");
+                assert!(
+                    rows[0].cells[1].inline.is_empty(),
+                    "middle cell must be empty"
+                );
                 assert_eq!(rows[0].cells[2].inline[0].text, "C");
             }
             other => panic!("unexpected: {:?}", other),
@@ -325,7 +341,12 @@ mod tests {
         let doc = parse_source("[C=red]빨간색 텍스트[/TC]");
         match &doc.blocks[0].kind {
             BlockType::Paragraph { inline } => {
-                assert!(inline[0].attrs.iter().any(|a| matches!(a, SpanAttr::Color(_))));
+                assert!(
+                    inline[0]
+                        .attrs
+                        .iter()
+                        .any(|a| matches!(a, SpanAttr::Color(_)))
+                );
             }
             other => panic!("unexpected: {:?}", other),
         }
@@ -333,16 +354,22 @@ mod tests {
 
     #[test]
     fn test_footnote_reference_and_content_split() {
-        let doc = parse_source("본문 내용입니다.[fn]첫 번째 각주 내용입니다.[/fn]\n다른 내용입니다.");
+        let doc =
+            parse_source("본문 내용입니다.[fn]첫 번째 각주 내용입니다.[/fn]\n다른 내용입니다.");
         let paragraph_has_ref = doc.blocks.iter().any(|b| match &b.kind {
-            BlockType::Paragraph { inline } => inline
-                .iter()
-                .any(|s| s.attrs.iter().any(|a| matches!(a, SpanAttr::FootnoteRef(1)))),
+            BlockType::Paragraph { inline } => inline.iter().any(|s| {
+                s.attrs
+                    .iter()
+                    .any(|a| matches!(a, SpanAttr::FootnoteRef(1)))
+            }),
             _ => false,
         });
         assert!(paragraph_has_ref);
 
-        let footnote_block = doc.blocks.iter().find(|b| matches!(b.kind, BlockType::Footnote { .. }));
+        let footnote_block = doc
+            .blocks
+            .iter()
+            .find(|b| matches!(b.kind, BlockType::Footnote { .. }));
         assert!(footnote_block.is_some());
         if let BlockType::Footnote { children, .. } = &footnote_block.unwrap().kind {
             match &children[0].kind {
@@ -376,21 +403,33 @@ mod tests {
     fn test_invalid_header_level_is_error() {
         // [H0]/[H7]~[H9]은 명세(1~6) 밖 → 유령이던 InvalidHeaderLevel을 실검증으로 승격.
         let err = try_parse_source("[H7] 잘못된 헤더 레벨").unwrap_err();
-        assert!(matches!(err, ParseError::InvalidHeaderLevel { level: 7, .. }), "got: {err:?}");
+        assert!(
+            matches!(err, ParseError::InvalidHeaderLevel { level: 7, .. }),
+            "got: {err:?}"
+        );
 
         let err0 = try_parse_source("[H0] 0레벨").unwrap_err();
-        assert!(matches!(err0, ParseError::InvalidHeaderLevel { level: 0, .. }), "got: {err0:?}");
+        assert!(
+            matches!(err0, ParseError::InvalidHeaderLevel { level: 0, .. }),
+            "got: {err0:?}"
+        );
     }
 
     #[test]
     fn test_invalid_color_value_is_error() {
         // HEX 값에 16진수 아닌 문자 → 유령이던 InvalidColorValue를 실검증으로 승격.
         let err = try_parse_source("[C=#ZZZZZZ]텍스트[/TC]").unwrap_err();
-        assert!(matches!(err, ParseError::InvalidColorValue { .. }), "got: {err:?}");
+        assert!(
+            matches!(err, ParseError::InvalidColorValue { .. }),
+            "got: {err:?}"
+        );
 
         // u8 범위(0~255) 초과 RGB 컴포넌트.
         let err2 = try_parse_source("[RGB(300,0,0)]텍스트[/TC]").unwrap_err();
-        assert!(matches!(err2, ParseError::InvalidColorValue { .. }), "got: {err2:?}");
+        assert!(
+            matches!(err2, ParseError::InvalidColorValue { .. }),
+            "got: {err2:?}"
+        );
     }
 
     #[test]
@@ -417,7 +456,10 @@ mod tests {
         //      종전에는 줄 선두 여백이 SoftLineBreak 토큰이 되어 빈 Paragraph 가 AST 에 끼어들었다.
         let doc = parse_source("   [H3] 들여쓴 헤더");
         assert_eq!(doc.blocks.len(), 1, "유령 블록이 없어야 한다");
-        assert!(matches!(doc.blocks[0].kind, BlockType::Heading { level: 3, .. }));
+        assert!(matches!(
+            doc.blocks[0].kind,
+            BlockType::Heading { level: 3, .. }
+        ));
     }
 
     #[test]
@@ -470,7 +512,10 @@ mod tests {
         let items = list_items(&doc.blocks[0]);
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].children.len(), 2, "본문 + 중첩 목록");
-        assert!(matches!(items[0].children[0].kind, BlockType::Paragraph { .. }));
+        assert!(matches!(
+            items[0].children[0].kind,
+            BlockType::Paragraph { .. }
+        ));
         let nested = list_items(&items[0].children[1]);
         assert_eq!(nested.len(), 2);
         assert_eq!(items[1].children.len(), 1, "형제 항목에는 자식이 없다");
@@ -510,8 +555,14 @@ mod tests {
         // Why: §1.5.4 — 같은 깊이 혼합은 종전대로 새 목록 블록으로 분리한다.
         let doc = parse_source("- a\n#. b");
         assert_eq!(doc.blocks.len(), 2);
-        assert!(matches!(doc.blocks[0].kind, BlockType::List { ordered: false, .. }));
-        assert!(matches!(doc.blocks[1].kind, BlockType::List { ordered: true, .. }));
+        assert!(matches!(
+            doc.blocks[0].kind,
+            BlockType::List { ordered: false, .. }
+        ));
+        assert!(matches!(
+            doc.blocks[1].kind,
+            BlockType::List { ordered: true, .. }
+        ));
     }
 
     #[test]
@@ -552,7 +603,11 @@ mod tests {
         match &doc.blocks[1].kind {
             BlockType::BlockQuote { children } => {
                 assert_eq!(children.len(), 2);
-                assert!(children.iter().all(|c| matches!(c.kind, BlockType::Paragraph { .. })));
+                assert!(
+                    children
+                        .iter()
+                        .all(|c| matches!(c.kind, BlockType::Paragraph { .. }))
+                );
             }
             other => panic!("unexpected: {:?}", other),
         }

@@ -15,10 +15,10 @@ use std::io::Cursor;
 use std::sync::OnceLock;
 
 use crate::config;
-use pgml::error::RenderError;
-use pgml::ast::{Block, BlockType, Document, InlineSpan, TableRow};
-use pgml::lexer::{ColorVal, SpanAttr};
 use pgml::Renderer;
+use pgml::ast::{Block, BlockType, Document, InlineSpan, TableRow};
+use pgml::error::RenderError;
+use pgml::lexer::{ColorVal, SpanAttr};
 
 /// AST → PDF 바이트 변환기.
 pub struct PdfRenderer;
@@ -323,11 +323,14 @@ impl PdfRenderer {
         }
 
         doc_pdf.with_pages(pages);
-    
+
         // PDF 저장 → 바이트 벡터
         let mut warnings = Vec::new();
         let bytes = doc_pdf.save(&PdfSaveOptions::default(), &mut warnings);
-        Ok(PdfRenderOutcome { bytes, font: font_status })
+        Ok(PdfRenderOutcome {
+            bytes,
+            font: font_status,
+        })
     }
 }
 
@@ -919,11 +922,8 @@ impl RenderState {
         self.ops.push(Op::SetTextCursor {
             pos: Point::new(Mm(x_mm), Mm(y_mm)),
         });
-        let needs_face_switch = faces.has_bold()
-            && line
-                .runs
-                .iter()
-                .any(|r| r.style.bold && !r.text.is_empty());
+        let needs_face_switch =
+            faces.has_bold() && line.runs.iter().any(|r| r.style.bold && !r.text.is_empty());
         if !needs_face_switch {
             self.ops.push(Op::SetFont {
                 font: faces.regular.clone(),
@@ -1034,22 +1034,30 @@ mod tests {
     #[test]
     fn test_pdf_render_returns_bytes() {
         let doc = make_doc(vec![
-            Block::new(BlockType::Heading { level: 1, inline: make_inline("Test Doc") }),
-            Block::new(BlockType::Paragraph { inline: make_inline("Hello, World!") }),
+            Block::new(BlockType::Heading {
+                level: 1,
+                inline: make_inline("Test Doc"),
+            }),
+            Block::new(BlockType::Paragraph {
+                inline: make_inline("Hello, World!"),
+            }),
         ]);
         let result = PdfRenderer.render(&doc);
         assert!(result.is_ok());
         let bytes = result.unwrap();
         assert!(!bytes.is_empty(), "PDF bytes should not be empty");
-        assert!(bytes.starts_with(b"%PDF"), "Should start with PDF signature");
+        assert!(
+            bytes.starts_with(b"%PDF"),
+            "Should start with PDF signature"
+        );
     }
 
     #[test]
     fn test_render_with_outcome_returns_pdf_signature() {
         // Why: S3-1 계약 — 진단 포함 렌더가 실제 파일 핸들 경로 없이도 %PDF 시그니처를 낸다.
-        let doc = make_doc(vec![
-            Block::new(BlockType::Paragraph { inline: make_inline("Hello, PDF!") }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph {
+            inline: make_inline("Hello, PDF!"),
+        })]);
         let outcome = PdfRenderer
             .render_with_outcome(&doc)
             .expect("render_with_outcome should succeed");
@@ -1067,9 +1075,18 @@ mod tests {
     #[test]
     fn test_pdf_heading_sizes() {
         let doc = make_doc(vec![
-            Block::new(BlockType::Heading { level: 1, inline: make_inline("H1") }),
-            Block::new(BlockType::Heading { level: 3, inline: make_inline("H3") }),
-            Block::new(BlockType::Heading { level: 6, inline: make_inline("H6") }),
+            Block::new(BlockType::Heading {
+                level: 1,
+                inline: make_inline("H1"),
+            }),
+            Block::new(BlockType::Heading {
+                level: 3,
+                inline: make_inline("H3"),
+            }),
+            Block::new(BlockType::Heading {
+                level: 6,
+                inline: make_inline("H6"),
+            }),
         ]);
         let result = PdfRenderer.render(&doc);
         assert!(result.is_ok());
@@ -1077,27 +1094,24 @@ mod tests {
 
     #[test]
     fn test_pdf_table() {
-        let rows = vec![
-            pgml::ast::TableRow::new(vec![
-                pgml::ast::TableCell::new(make_inline("A1")),
-                pgml::ast::TableCell::new(make_inline("B1")),
-            ]),
-        ];
-        let doc = make_doc(vec![
-            Block::new(BlockType::Table { name: Some("Test".to_string()), rows }),
-        ]);
+        let rows = vec![pgml::ast::TableRow::new(vec![
+            pgml::ast::TableCell::new(make_inline("A1")),
+            pgml::ast::TableCell::new(make_inline("B1")),
+        ])];
+        let doc = make_doc(vec![Block::new(BlockType::Table {
+            name: Some("Test".to_string()),
+            rows,
+        })]);
         let result = PdfRenderer.render(&doc);
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_pdf_code_block() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::CodeBlock {
-                language: Some("rust".to_string()),
-                code: "fn main() {\n    println!(\"hello\");\n}".to_string(),
-            }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::CodeBlock {
+            language: Some("rust".to_string()),
+            code: "fn main() {\n    println!(\"hello\");\n}".to_string(),
+        })]);
         let result = PdfRenderer.render(&doc);
         assert!(result.is_ok());
     }
@@ -1138,7 +1152,10 @@ mod tests {
             s.push(ch);
             let units = FontMetrics::text_width_units(&s);
             let mm = FontMetrics::text_width_mm(&s, 11.0);
-            assert!(units >= prev_units, "text_width_units must be non-decreasing");
+            assert!(
+                units >= prev_units,
+                "text_width_units must be non-decreasing"
+            );
             assert!(mm >= prev_mm, "text_width_mm must be non-decreasing");
             prev_units = units;
             prev_mm = mm;
@@ -1164,8 +1181,16 @@ mod tests {
         let over: String = "가".repeat(fit_count + 1); // 1단위 초과
 
         assert_eq!(wrap_text_mm(&under, pt, max_mm).len(), 1, "직전: 한 줄");
-        assert_eq!(wrap_text_mm(&exact, pt, max_mm).len(), 1, "정확 일치: 한 줄");
-        assert_eq!(wrap_text_mm(&over, pt, max_mm).len(), 2, "1단위 초과: 두 줄");
+        assert_eq!(
+            wrap_text_mm(&exact, pt, max_mm).len(),
+            1,
+            "정확 일치: 한 줄"
+        );
+        assert_eq!(
+            wrap_text_mm(&over, pt, max_mm).len(),
+            2,
+            "1단위 초과: 두 줄"
+        );
     }
 
     #[test]
@@ -1173,7 +1198,10 @@ mod tests {
         let pt = 11.0;
         let text: String = "漢字".repeat(200); // 공백 없음 → 문자(음절) 단위 강제 분할
         let lines = wrap_text_mm(&text, pt, CONTENT_WIDTH_MM);
-        assert!(lines.len() > 1, "공백 없는 CJK 는 여러 줄로 분할되어야 한다");
+        assert!(
+            lines.len() > 1,
+            "공백 없는 CJK 는 여러 줄로 분할되어야 한다"
+        );
         assert_eq!(lines.concat(), text, "절단 없음: 결합 == 입력");
         for line in &lines {
             assert!(!line.is_empty(), "빈 라인 미생성");
@@ -1200,13 +1228,18 @@ mod tests {
 
     #[test]
     fn test_wrap_text_mm_empty_input_returns_single_empty_line() {
-        assert_eq!(wrap_text_mm("", 11.0, CONTENT_WIDTH_MM), vec![String::new()]);
+        assert_eq!(
+            wrap_text_mm("", 11.0, CONTENT_WIDTH_MM),
+            vec![String::new()]
+        );
     }
 
     #[test]
     fn test_block_to_pdf_lines_wraps_long_paragraph() {
         let long: String = "가".repeat(400);
-        let block = Block::new(BlockType::Paragraph { inline: make_inline(&long) });
+        let block = Block::new(BlockType::Paragraph {
+            inline: make_inline(&long),
+        });
         let layout = block_to_pdf_lines(&block);
         let texts: Vec<String> = layout
             .elements
@@ -1266,7 +1299,10 @@ mod tests {
         assert_eq!(offsets.len(), 4, "n+1 경계");
         for _row in &table.rows {
             let row_offsets = table_column_offsets(&table.col_widths_mm);
-            assert_eq!(offsets, row_offsets, "그리드 x 좌표가 모든 행에서 동일해야 함");
+            assert_eq!(
+                offsets, row_offsets,
+                "그리드 x 좌표가 모든 행에서 동일해야 함"
+            );
         }
     }
 
@@ -1310,9 +1346,11 @@ mod tests {
             .elements
             .iter()
             .flat_map(|e| match e {
-                PdfElement::Text(line) => {
-                    line.runs.iter().map(|r| r.style.clone()).collect::<Vec<PdfStyle>>()
-                }
+                PdfElement::Text(line) => line
+                    .runs
+                    .iter()
+                    .map(|r| r.style.clone())
+                    .collect::<Vec<PdfStyle>>(),
                 _ => Vec::new(),
             })
             .collect();
@@ -1335,7 +1373,10 @@ mod tests {
         // Why: xz 자산이 손상되면 조용히 FallbackBuiltin 으로 떨어진다 — 자산 무결성을 직접 고정한다.
         let regular = xz_decompress(EMBEDDED_REGULAR_XZ).expect("내장 Regular 해제 성공");
         let bold = xz_decompress(EMBEDDED_BOLD_XZ).expect("내장 Bold 해제 성공");
-        assert!(looks_like_font(&regular), "Regular 는 TrueType 시그니처여야 한다");
+        assert!(
+            looks_like_font(&regular),
+            "Regular 는 TrueType 시그니처여야 한다"
+        );
         assert!(looks_like_font(&bold), "Bold 는 TrueType 시그니처여야 한다");
         assert!(regular.len() > 1_000_000, "해제 결과가 잘리지 않았다");
     }
@@ -1366,7 +1407,11 @@ mod tests {
         })]);
         let _ = PdfRenderer.render_inner(&doc, &[]).expect("렌더 성공");
 
-        assert_eq!(count(&dir), before, "내장 폴백 경로는 디스크에 파일을 만들지 않는다");
+        assert_eq!(
+            count(&dir),
+            before,
+            "내장 폴백 경로는 디스크에 파일을 만들지 않는다"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1381,17 +1426,17 @@ mod tests {
 
         let mut pdf = PdfDocument::new("lazy");
         let called = std::cell::Cell::new(false);
-        let (faces, status) = load_font_with(
-            &mut pdf,
-            &[font_path.to_string_lossy().to_string()],
-            || {
+        let (faces, status) =
+            load_font_with(&mut pdf, &[font_path.to_string_lossy().to_string()], || {
                 called.set(true);
                 None
-            },
-        )
-        .expect("시스템 폰트 로드");
+            })
+            .expect("시스템 폰트 로드");
 
-        assert!(!called.get(), "시스템 폰트가 있으면 내장 해제를 호출하지 않는다");
+        assert!(
+            !called.get(),
+            "시스템 폰트가 있으면 내장 해제를 호출하지 않는다"
+        );
         assert!(matches!(status, FontStatus::External(_)));
         assert!(!faces.has_bold(), "시스템 경로는 Bold face 미탐색(D4 소관)");
 

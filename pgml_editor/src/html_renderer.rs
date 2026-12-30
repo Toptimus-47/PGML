@@ -18,11 +18,11 @@
 //! - Strikethrough → `<s>`, Color → `<span style="color:...">`
 //! - Highlight → `<mark>`, FootnoteRef → `<sup>`
 
-use pgml::error::RenderError;
+use pgml::Renderer;
 use pgml::ast::{Block, BlockType, Document, InlineSpan};
+use pgml::error::RenderError;
 use pgml::lexer::{ColorVal, SpanAttr};
 use pgml::renderer::{cmyk_to_rgb, escape_html, is_valid_html_color};
-use pgml::Renderer;
 use std::fmt::Write;
 
 /// AST → HTML 문자열 변환기.
@@ -40,7 +40,9 @@ impl Renderer for HtmlRenderer {
         ));
         html.push_str("<style>\n");
         html.push_str("body { font-family: sans-serif; max-width: 800px; margin: 0 auto; padding: 2em; line-height: 1.6; }\n");
-        html.push_str("pre { background: #f4f4f4; padding: 1em; border-radius: 4px; overflow-x: auto; }\n");
+        html.push_str(
+            "pre { background: #f4f4f4; padding: 1em; border-radius: 4px; overflow-x: auto; }\n",
+        );
         html.push_str("code { font-family: monospace; }\n");
         html.push_str("blockquote { border-left: 4px solid #ddd; margin: 1em 0; padding-left: 1em; color: #666; }\n");
         html.push_str("table { border-collapse: collapse; width: 100%; margin: 1em 0; }\n");
@@ -110,9 +112,10 @@ fn render_block_to_html(
             out.push_str("<table>\n");
             // Why: <caption>은 <table>의 첫 자식이어야 W3C 표준상 유효 (Sprint 1 T5)
             if let Some(title) = name
-                && !title.is_empty() {
-                    writeln!(out, "<caption>{}</caption>", escape_html(title, false)).unwrap();
-                }
+                && !title.is_empty()
+            {
+                writeln!(out, "<caption>{}</caption>", escape_html(title, false)).unwrap();
+            }
             for row in rows {
                 out.push_str("<tr>");
                 for cell in &row.cells {
@@ -162,11 +165,26 @@ fn render_inline_to_html(inline: &[InlineSpan], out: &mut String) -> Result<(), 
 
         for attr in &span.attrs {
             match attr {
-                SpanAttr::Bold => { pre.push_str("<strong>"); post.insert_str(0, "</strong>"); }
-                SpanAttr::Italic => { pre.push_str("<em>"); post.insert_str(0, "</em>"); }
-                SpanAttr::Underline => { pre.push_str("<u>"); post.insert_str(0, "</u>"); }
-                SpanAttr::Strikethrough => { pre.push_str("<s>"); post.insert_str(0, "</s>"); }
-                SpanAttr::Highlight => { pre.push_str("<mark>"); post.insert_str(0, "</mark>"); }
+                SpanAttr::Bold => {
+                    pre.push_str("<strong>");
+                    post.insert_str(0, "</strong>");
+                }
+                SpanAttr::Italic => {
+                    pre.push_str("<em>");
+                    post.insert_str(0, "</em>");
+                }
+                SpanAttr::Underline => {
+                    pre.push_str("<u>");
+                    post.insert_str(0, "</u>");
+                }
+                SpanAttr::Strikethrough => {
+                    pre.push_str("<s>");
+                    post.insert_str(0, "</s>");
+                }
+                SpanAttr::Highlight => {
+                    pre.push_str("<mark>");
+                    post.insert_str(0, "</mark>");
+                }
                 SpanAttr::Color(cv) => {
                     let css_color = color_val_to_css(cv);
                     if is_valid_html_color(&css_color) {
@@ -224,8 +242,14 @@ mod tests {
     #[test]
     fn test_html_heading() {
         let doc = make_doc(vec![
-            Block::new(BlockType::Heading { level: 1, inline: make_inline("Title") }),
-            Block::new(BlockType::Heading { level: 3, inline: make_inline("Sub") }),
+            Block::new(BlockType::Heading {
+                level: 1,
+                inline: make_inline("Title"),
+            }),
+            Block::new(BlockType::Heading {
+                level: 3,
+                inline: make_inline("Sub"),
+            }),
         ]);
         let html = HtmlRenderer.render(&doc).unwrap();
         assert!(html.contains("<h1>"));
@@ -235,21 +259,19 @@ mod tests {
 
     #[test]
     fn test_html_paragraph() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::Paragraph { inline: make_inline("Hello, PGML!") }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph {
+            inline: make_inline("Hello, PGML!"),
+        })]);
         let html = HtmlRenderer.render(&doc).unwrap();
         assert!(html.contains("<p>Hello, PGML!</p>"));
     }
 
     #[test]
     fn test_html_code_block() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::CodeBlock {
-                language: Some("rust".to_string()),
-                code: "fn main() {}".to_string(),
-            }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::CodeBlock {
+            language: Some("rust".to_string()),
+            code: "fn main() {}".to_string(),
+        })]);
         let html = HtmlRenderer.render(&doc).unwrap();
         assert!(html.contains("<pre><code class=\"language-rust\">"));
         assert!(html.contains("fn main()"));
@@ -278,11 +300,9 @@ mod tests {
 
     #[test]
     fn test_html_table() {
-        let rows = vec![
-            pgml::ast::TableRow::new(vec![
-                pgml::ast::TableCell::new(make_inline("A1")),
-            ]),
-        ];
+        let rows = vec![pgml::ast::TableRow::new(vec![pgml::ast::TableCell::new(
+            make_inline("A1"),
+        )])];
         let doc = make_doc(vec![Block::new(BlockType::Table { name: None, rows })]);
         let html = HtmlRenderer.render(&doc).unwrap();
         assert!(html.contains("<table>"));
@@ -321,7 +341,13 @@ mod tests {
         let doc = make_doc(vec![body, footnote]);
         let html = HtmlRenderer.render(&doc).unwrap();
         // Why: 참조 앵커와 각주 앵커 id가 일치해야 클릭 시 이동 가능 (T6)
-        assert!(html.contains("href=\"#fn1\""), "reference anchor missing: {html}");
-        assert!(html.contains("id=\"fn1\""), "footnote anchor id missing: {html}");
+        assert!(
+            html.contains("href=\"#fn1\""),
+            "reference anchor missing: {html}"
+        );
+        assert!(
+            html.contains("id=\"fn1\""),
+            "footnote anchor id missing: {html}"
+        );
     }
 }

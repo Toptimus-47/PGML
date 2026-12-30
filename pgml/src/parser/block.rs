@@ -1,10 +1,10 @@
 //! 블록 파싱 — [`Parser`](super::Parser)의 개별 블록 타입별 파싱 메서드.
 
-use crate::error::ParseError;
-use crate::ast::{Block, BlockType, InlineSpan, ListItem, SourceSpan, TableCell, TableRow};
-use crate::lexer::Token;
-use super::inline::{ActiveAttrs, StopReason};
 use super::Parser;
+use super::inline::{ActiveAttrs, StopReason};
+use crate::ast::{Block, BlockType, InlineSpan, ListItem, SourceSpan, TableCell, TableRow};
+use crate::error::ParseError;
+use crate::lexer::Token;
 
 impl<'a> Parser<'a> {
     /// 다음 블록 하나를 파싱한다. 빈 줄이나 주석은 `None`을 반환한다.
@@ -25,13 +25,18 @@ impl<'a> Parser<'a> {
                 let start_line = self.line_no;
                 self.bump();
                 let inline = self.parse_inline_line()?;
-                Ok(Some(Block::new(BlockType::Heading { level, inline }).with_span(self.span_from(start_line))))
+                Ok(Some(
+                    Block::new(BlockType::Heading { level, inline })
+                        .with_span(self.span_from(start_line)),
+                ))
             }
             Some(Token::HorizontalRule) => {
                 let start_line = self.line_no;
                 self.bump();
                 self.consume_optional_newline();
-                Ok(Some(Block::new(BlockType::HorizontalRule).with_span(self.span_from(start_line))))
+                Ok(Some(
+                    Block::new(BlockType::HorizontalRule).with_span(self.span_from(start_line)),
+                ))
             }
             Some(Token::CodeBlockOpen(_)) => self.parse_code_block(),
             Some(Token::TableOpen(_)) => self.parse_table(),
@@ -63,7 +68,12 @@ impl<'a> Parser<'a> {
         let mut buf = String::new();
         loop {
             match self.peek() {
-                None => return Err(ParseError::UnclosedTag { tag: "CD".to_string(), start_line }),
+                None => {
+                    return Err(ParseError::UnclosedTag {
+                        tag: "CD".to_string(),
+                        start_line,
+                    });
+                }
                 Some(Token::CodeBlockClose) => {
                     self.bump();
                     break;
@@ -91,7 +101,13 @@ impl<'a> Parser<'a> {
         }
 
         self.consume_optional_newline();
-        Ok(Some(Block::new(BlockType::CodeBlock { language, code: buf }).with_span(self.span_from(start_line))))
+        Ok(Some(
+            Block::new(BlockType::CodeBlock {
+                language,
+                code: buf,
+            })
+            .with_span(self.span_from(start_line)),
+        ))
     }
 
     /// `[TL]`/`[TB]`/`[TBL]` ~ `[/TL]` 등 표.
@@ -108,12 +124,21 @@ impl<'a> Parser<'a> {
         let mut current_text: String = String::new();
         let mut active = ActiveAttrs::default();
 
-        let flush_text = |current_text: &mut String, active: &ActiveAttrs, inlines: &mut Vec<InlineSpan>, line_no: u32| {
+        let flush_text = |current_text: &mut String,
+                          active: &ActiveAttrs,
+                          inlines: &mut Vec<InlineSpan>,
+                          line_no: u32| {
             if !current_text.is_empty() {
                 let text = std::mem::take(current_text);
-                let span = InlineSpan::new(text)
-                    .with_attrs(active.to_vec())
-                    .with_span(SourceSpan { start_line: line_no, start_col: 0, end_line: line_no, end_col: 0 });
+                let span =
+                    InlineSpan::new(text)
+                        .with_attrs(active.to_vec())
+                        .with_span(SourceSpan {
+                            start_line: line_no,
+                            start_col: 0,
+                            end_line: line_no,
+                            end_col: 0,
+                        });
                 inlines.push(span);
             }
         };
@@ -133,10 +158,21 @@ impl<'a> Parser<'a> {
 
         loop {
             match self.peek() {
-                None => return Err(ParseError::UnclosedTag { tag: "TL/TB/TBL".to_string(), start_line }),
+                None => {
+                    return Err(ParseError::UnclosedTag {
+                        tag: "TL/TB/TBL".to_string(),
+                        start_line,
+                    });
+                }
                 Some(Token::TableClose) => {
                     self.bump();
-                    finish_cell(&mut current_text, &active, &mut current_cell_inlines, &mut current_row_cells, self.line_no);
+                    finish_cell(
+                        &mut current_text,
+                        &active,
+                        &mut current_cell_inlines,
+                        &mut current_row_cells,
+                        self.line_no,
+                    );
                     if !current_row_cells.is_empty() {
                         rows.push(Self::build_table_row_from_spans(&current_row_cells));
                         current_row_cells.clear();
@@ -144,7 +180,13 @@ impl<'a> Parser<'a> {
                     break;
                 }
                 Some(Token::Newline) => {
-                    finish_cell(&mut current_text, &active, &mut current_cell_inlines, &mut current_row_cells, self.line_no);
+                    finish_cell(
+                        &mut current_text,
+                        &active,
+                        &mut current_cell_inlines,
+                        &mut current_row_cells,
+                        self.line_no,
+                    );
                     if !current_row_cells.is_empty() {
                         rows.push(Self::build_table_row_from_spans(&current_row_cells));
                         current_row_cells.clear();
@@ -159,7 +201,12 @@ impl<'a> Parser<'a> {
                         for (i, part) in parts.iter().enumerate() {
                             let trimmed = part.trim();
                             if i > 0 {
-                                flush_text(&mut current_text, &active, &mut current_cell_inlines, self.line_no);
+                                flush_text(
+                                    &mut current_text,
+                                    &active,
+                                    &mut current_cell_inlines,
+                                    self.line_no,
+                                );
                                 // Why: 구분자를 만날 때마다 빈 셀도 push해 열 위치를 보존한다 (G3, WS2-b).
                                 //      기존 `!is_empty()` 가드는 연속 구분자 사이의 빈 셀을 소실시켰다.
                                 current_row_cells.push(std::mem::take(&mut current_cell_inlines));
@@ -171,7 +218,12 @@ impl<'a> Parser<'a> {
                     }
                 }
                 Some(Token::SpanOpen(attrs)) => {
-                    flush_text(&mut current_text, &active, &mut current_cell_inlines, self.line_no);
+                    flush_text(
+                        &mut current_text,
+                        &active,
+                        &mut current_cell_inlines,
+                        self.line_no,
+                    );
                     active.apply_open(attrs);
                     self.bump();
                 }
@@ -206,7 +258,9 @@ impl<'a> Parser<'a> {
         Self::normalize_table_rows(&mut rows);
 
         self.consume_optional_newline();
-        Ok(Some(Block::new(BlockType::Table { name, rows }).with_span(self.span_from(start_line))))
+        Ok(Some(
+            Block::new(BlockType::Table { name, rows }).with_span(self.span_from(start_line)),
+        ))
     }
 
     /// Pad all rows to the maximum number of cells found in the table.
@@ -237,7 +291,8 @@ impl<'a> Parser<'a> {
             self.bump();
             let item_start_line = self.line_no;
             let inline = self.parse_inline_line()?;
-            let paragraph = Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(item_start_line));
+            let paragraph = Block::new(BlockType::Paragraph { inline })
+                .with_span(self.span_from(item_start_line));
 
             // Why: 중첩 블록은 항목 본문(children[0] = Paragraph) 뒤에 등장 순서대로 붙는다 (ADR-S6 §2.1-2).
             //      같은 깊이 = 다음 항목, 더 깊음 = 자식, 그 외 = 상위로 제어 반환.
@@ -254,7 +309,9 @@ impl<'a> Parser<'a> {
             }
         }
 
-        Ok(Some(Block::new(BlockType::List { ordered, items }).with_span(self.span_from(start_line))))
+        Ok(Some(
+            Block::new(BlockType::List { ordered, items }).with_span(self.span_from(start_line)),
+        ))
     }
 
     /// `> ` 인용문. `indent` 는 이 인용문의 들여쓰기 깊이(0-based)다.
@@ -266,7 +323,9 @@ impl<'a> Parser<'a> {
             self.bump();
             let line_start = self.line_no;
             let inline = self.parse_inline_line()?;
-            children.push(Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(line_start)));
+            children.push(
+                Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(line_start)),
+            );
 
             while let Some(child) = self.parse_nested_child(indent)? {
                 children.push(child);
@@ -278,7 +337,9 @@ impl<'a> Parser<'a> {
             }
         }
 
-        Ok(Some(Block::new(BlockType::BlockQuote { children }).with_span(self.span_from(start_line))))
+        Ok(Some(
+            Block::new(BlockType::BlockQuote { children }).with_span(self.span_from(start_line)),
+        ))
     }
 
     /// `parent_indent` 보다 깊은 표식이 있으면 자식 블록으로 파싱한다.
@@ -325,7 +386,12 @@ impl<'a> Parser<'a> {
                         break;
                     }
                     let ended_line = self.line_no.saturating_sub(1);
-                    let span = SourceSpan { start_line: ended_line, start_col: 0, end_line: ended_line, end_col: 0 };
+                    let span = SourceSpan {
+                        start_line: ended_line,
+                        start_col: 0,
+                        end_line: ended_line,
+                        end_col: 0,
+                    };
                     inline.push(InlineSpan::new(" ").with_span(span));
                 }
                 StopReason::FootnoteClose => {
@@ -337,6 +403,8 @@ impl<'a> Parser<'a> {
         if inline.is_empty() {
             return Ok(None);
         }
-        Ok(Some(Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(start_line))))
+        Ok(Some(
+            Block::new(BlockType::Paragraph { inline }).with_span(self.span_from(start_line)),
+        ))
     }
 }

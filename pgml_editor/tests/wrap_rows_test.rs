@@ -78,10 +78,7 @@ fn char_cells(c: char) -> usize {
 fn long_line_is_split_into_multiple_rows_without_losing_characters() {
     let korean = "가나다라마바사아자차카타파하".repeat(6); // 13 × 6 = 78자(전각)
     let latin = " tail-text-with-ascii-only-characters";
-    let processed = vec![line_with(vec![
-        span(&korean, true),
-        span(latin, false),
-    ])];
+    let processed = vec![line_with(vec![span(&korean, true), span(latin, false)])];
     let raw_lines = vec!["(raw)".to_string()];
 
     let model = document_to_line_model(&raw_lines, &processed);
@@ -141,9 +138,9 @@ fn every_wrapped_row_stays_within_char_budget() {
 fn split_fragments_keep_style_flags() {
     let text = "가".repeat(60); // 120셀 → 최소 2행
     let mut styled = span(&text, true);
-    styled.flags.insert(
-        pgml::span::FormatFlags::UNDERLINE | pgml::span::FormatFlags::HIGHLIGHT,
-    );
+    styled
+        .flags
+        .insert(pgml::span::FormatFlags::UNDERLINE | pgml::span::FormatFlags::HIGHLIGHT);
     styled.footnote = Some(7);
     let processed = vec![line_with(vec![styled])];
     let raw_lines = vec!["(raw)".to_string()];

@@ -74,7 +74,12 @@ pub struct SourceSpan {
 impl SourceSpan {
     /// 위치 정보가 아직 없는 경우(예: 프로그램에서 직접 생성한 노드)를 위한 기본값.
     pub fn unknown() -> Self {
-        Self { start_line: 0, start_col: 0, end_line: 0, end_col: 0 }
+        Self {
+            start_line: 0,
+            start_col: 0,
+            end_line: 0,
+            end_col: 0,
+        }
     }
 }
 
@@ -94,7 +99,11 @@ pub struct Block {
 
 impl Block {
     pub fn new(kind: BlockType) -> Self {
-        Self { id: NodeId::new(), span: SourceSpan::unknown(), kind }
+        Self {
+            id: NodeId::new(),
+            span: SourceSpan::unknown(),
+            kind,
+        }
     }
 
     pub fn with_span(mut self, span: SourceSpan) -> Self {
@@ -110,17 +119,26 @@ pub enum BlockType {
     /// 일반 단락.
     Paragraph { inline: Vec<InlineSpan> },
     /// `[CD]` 코드 블록. 내부 텍스트는 인라인 스타일이 적용되지 않는 순수 문자열이다.
-    CodeBlock { language: Option<String>, code: String },
+    CodeBlock {
+        language: Option<String>,
+        code: String,
+    },
     /// `> ` 인용문. 중첩 블록(문단/목록 등)을 포함할 수 있다.
     BlockQuote { children: Vec<Block> },
     /// `- `/`#. ` 순서 없는/있는 목록.
     List { ordered: bool, items: Vec<ListItem> },
     /// `[TL]`/`[TB]`/`[TBL]` 표.
-    Table { name: Option<String>, rows: Vec<TableRow> },
+    Table {
+        name: Option<String>,
+        rows: Vec<TableRow>,
+    },
     /// `[HR]`/`[HZ]`/`[HRZ]` 가로줄.
     HorizontalRule,
     /// `[fn]` 각주 내용(문서 하단에 별도 표시). 참조 마커는 `SpanAttr::FootnoteRef`로 본문에 남는다.
-    Footnote { label: Option<String>, children: Vec<Block> },
+    Footnote {
+        label: Option<String>,
+        children: Vec<Block>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -133,7 +151,11 @@ pub struct ListItem {
 
 impl ListItem {
     pub fn new(children: Vec<Block>) -> Self {
-        Self { id: NodeId::new(), span: SourceSpan::unknown(), children }
+        Self {
+            id: NodeId::new(),
+            span: SourceSpan::unknown(),
+            children,
+        }
     }
 }
 
@@ -145,7 +167,10 @@ pub struct TableRow {
 
 impl TableRow {
     pub fn new(cells: Vec<TableCell>) -> Self {
-        Self { id: NodeId::new(), cells }
+        Self {
+            id: NodeId::new(),
+            cells,
+        }
     }
 }
 
@@ -158,7 +183,11 @@ pub struct TableCell {
 
 impl TableCell {
     pub fn new(inline: Vec<InlineSpan>) -> Self {
-        Self { id: NodeId::new(), span: SourceSpan::unknown(), inline }
+        Self {
+            id: NodeId::new(),
+            span: SourceSpan::unknown(),
+            inline,
+        }
     }
 }
 
@@ -175,7 +204,12 @@ pub struct InlineSpan {
 
 impl InlineSpan {
     pub fn new(text: impl Into<String>) -> Self {
-        Self { id: NodeId::new(), span: SourceSpan::unknown(), text: text.into(), attrs: Vec::new() }
+        Self {
+            id: NodeId::new(),
+            span: SourceSpan::unknown(),
+            text: text.into(),
+            attrs: Vec::new(),
+        }
     }
 
     pub fn with_attrs(mut self, attrs: Vec<SpanAttr>) -> Self {
@@ -241,7 +275,8 @@ mod tests {
         let doc = Document::new("Test Document".to_string()).with_blocks(vec![paragraph]);
 
         let serialized = serde_json::to_string(&doc).expect("Serialization failed");
-        let deserialized: Document = serde_json::from_str(&serialized).expect("Deserialization failed");
+        let deserialized: Document =
+            serde_json::from_str(&serialized).expect("Deserialization failed");
 
         assert_eq!(doc.metadata.title, deserialized.metadata.title);
         assert_eq!(doc.blocks.len(), deserialized.blocks.len());
@@ -281,7 +316,10 @@ mod tests {
         let item = ListItem::new(vec![Block::new(BlockType::Paragraph {
             inline: vec![InlineSpan::new("첫 번째 항목")],
         })]);
-        let list = Block::new(BlockType::List { ordered: false, items: vec![item] });
+        let list = Block::new(BlockType::List {
+            ordered: false,
+            items: vec![item],
+        });
         match list.kind {
             BlockType::List { ordered, items } => {
                 assert!(!ordered);
@@ -295,7 +333,10 @@ mod tests {
     fn test_table_structure() {
         let cell = TableCell::new(vec![InlineSpan::new("데이터1")]);
         let row = TableRow::new(vec![cell]);
-        let table = Block::new(BlockType::Table { name: Some("테이블 이름".to_string()), rows: vec![row] });
+        let table = Block::new(BlockType::Table {
+            name: Some("테이블 이름".to_string()),
+            rows: vec![row],
+        });
         match table.kind {
             BlockType::Table { name, rows } => {
                 assert_eq!(name.as_deref(), Some("테이블 이름"));

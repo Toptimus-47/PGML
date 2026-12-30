@@ -2,9 +2,9 @@
 //!
 //! [`UIRenderer`](super::super::ui_renderer::UIRenderer)의 dispatch 함수에서 호출된다.
 
-use pgml::ast::{Block, BlockType};
 use crate::process_line::ProcessedLine;
 use crate::ui_renderer::inline_spans_to_span_data;
+use pgml::ast::{Block, BlockType};
 
 /// List 블록이 차지하는 raw_lines 라인 수.
 ///
@@ -97,4 +97,3 @@ pub fn render_list_block(
         Vec::new()
     }
 }
-

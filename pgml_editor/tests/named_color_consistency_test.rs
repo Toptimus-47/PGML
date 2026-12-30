@@ -10,8 +10,8 @@
 //! 색 값 일치는 동작 테스트로 확인되지만 "각 경로가 자기 표를 다시 들고 있지 않다"는 구조 계약은
 //! GUI·PDF 렌더 없이는 관측되지 않는다. 표 복제는 조용히 되살아나는 종류의 회귀다.
 
-use pgml::renderer::named_color;
 use pgml::Renderer;
+use pgml::renderer::named_color;
 use pgml_editor::editor_adapter::document_to_line_model;
 use pgml_editor::html_renderer::HtmlRenderer;
 use slint::Model;
@@ -74,7 +74,10 @@ fn ui_path_falls_back_to_black_for_unknown_name() {
         slint::Color::from_argb_u8(255, 0, 0, 0),
         "미지원 이름은 검정 폴백이되 색 속성 자체는 유지된다(패닉 금지)"
     );
-    assert!(colored.has_color, "색 속성이 사라지면 폴백이 아니라 유실이다");
+    assert!(
+        colored.has_color,
+        "색 속성이 사라지면 폴백이 아니라 유실이다"
+    );
 }
 
 #[test]

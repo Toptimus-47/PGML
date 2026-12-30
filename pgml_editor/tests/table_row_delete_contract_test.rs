@@ -96,7 +96,8 @@ fn row_delete_moves_focus_to_a_valid_row() {
         "삭제 후 남는 행 수를 계산하지 않는다 — 포커스가 존재하지 않는 행을 가리킬 수 있다"
     );
     assert!(
-        TABLE_SLINT.contains("if (row_idx >= remaining)") && TABLE_SLINT.contains("root.focused-row = remaining - 1;"),
+        TABLE_SLINT.contains("if (row_idx >= remaining)")
+            && TABLE_SLINT.contains("root.focused-row = remaining - 1;"),
         "마지막 행 삭제 시 이전 행으로 옮기지 않는다"
     );
 }
@@ -122,7 +123,11 @@ fn row_delete_pushes_exactly_one_history_step() {
 fn delete_row_removes_only_the_target_row() {
     let mut lines = sample_table();
     let mut model = TableEditViewModel::from_raw_lines(&lines, 0).expect("표 파싱 실패");
-    assert_eq!(model.rows.len(), 3, "샘플 표는 헤더 + 데이터 2행이어야 한다");
+    assert_eq!(
+        model.rows.len(),
+        3,
+        "샘플 표는 헤더 + 데이터 2행이어야 한다"
+    );
 
     model.delete_row(1);
     model.apply_to_raw_lines(&mut lines).expect("직렬화 실패");

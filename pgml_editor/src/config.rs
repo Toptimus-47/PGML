@@ -12,15 +12,13 @@ use std::path::Path;
 use crate::i18n::Locale;
 use crate::paths::PgmlPaths;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub enum TableEditMode {
     #[default]
     Wysiwyg,
     Hybrid,
     Text,
 }
-
 
 impl TableEditMode {
     /// Slint 인덱스로 변환한다(0=Wysiwyg, 1=Hybrid, 2=Text) — `table-edit-mode` 속성 계약.
@@ -113,7 +111,12 @@ fn get_default_font_paths() -> Vec<String> {
     ]
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios")))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "ios"
+)))]
 fn get_default_font_paths() -> Vec<String> {
     Vec::new()
 }
@@ -278,7 +281,10 @@ mod tests {
         let t = TempPaths::new("first_run");
         let loaded = load_preferences_with_report(&t.paths);
         assert_eq!(loaded.migration, MigrationOutcome::NotNeeded);
-        assert!(t.paths.prefs_path().exists(), "신 경로에 기본 설정이 저장되어야 한다");
+        assert!(
+            t.paths.prefs_path().exists(),
+            "신 경로에 기본 설정이 저장되어야 한다"
+        );
     }
 
     #[test]
@@ -293,15 +299,24 @@ mod tests {
         assert_eq!(loaded.migration, MigrationOutcome::Migrated);
         assert_eq!(loaded.prefs.table_edit_mode, TableEditMode::Hybrid);
         assert_eq!(loaded.prefs.font_paths, vec!["/tmp/f.ttf".to_string()]);
-        assert!(t.paths.migration_marker_path().exists(), "마이그레이션 표식 필요");
-        assert!(t.paths.legacy_prefs_path().exists(), "구 파일은 삭제 금지(롤백 자산)");
+        assert!(
+            t.paths.migration_marker_path().exists(),
+            "마이그레이션 표식 필요"
+        );
+        assert!(
+            t.paths.legacy_prefs_path().exists(),
+            "구 파일은 삭제 금지(롤백 자산)"
+        );
     }
 
     #[test]
     fn marker_prevents_second_migration() {
         let t = TempPaths::new("marker");
         write_legacy(&t.paths, r#"{"font_paths":["/a.ttf"]}"#);
-        assert_eq!(load_preferences_with_report(&t.paths).migration, MigrationOutcome::Migrated);
+        assert_eq!(
+            load_preferences_with_report(&t.paths).migration,
+            MigrationOutcome::Migrated
+        );
 
         // 구 파일을 바꿔도 재이전하지 않는다(1회 규칙).
         write_legacy(&t.paths, r#"{"font_paths":["/b.ttf"]}"#);
@@ -395,7 +410,11 @@ mod tests {
         let loaded = load_preferences_with_report(&t.paths);
         assert_eq!(loaded.prefs.font_paths, prefs.font_paths);
         assert_eq!(loaded.prefs.table_edit_mode, prefs.table_edit_mode);
-        assert_eq!(loaded.prefs.language, Locale::En, "로케일도 저장·복원 대상이다");
+        assert_eq!(
+            loaded.prefs.language,
+            Locale::En,
+            "로케일도 저장·복원 대상이다"
+        );
     }
 
     #[test]

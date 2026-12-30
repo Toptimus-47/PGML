@@ -153,9 +153,7 @@ pub fn toggle_code_block(lines: &[String], idx: usize) -> Option<CodeBlockEdit> 
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        cycle_heading, toggle_code_block, toggle_list_marker, toggle_quote_marker,
-    };
+    use super::{cycle_heading, toggle_code_block, toggle_list_marker, toggle_quote_marker};
 
     fn lines(src: &[&str]) -> Vec<String> {
         src.iter().map(|s| s.to_string()).collect()
@@ -208,7 +206,10 @@ mod tests {
         let src = lines(&["앞", "본문", "뒤"]);
         let wrapped = toggle_code_block(&src, 1).expect("변경 있음");
         assert_eq!(wrapped.lines, lines(&["앞", "[CD]", "본문", "[/CD]", "뒤"]));
-        assert_eq!(wrapped.caret_line, 2, "캐럿은 원래 라인(코드 본문)에 남는다");
+        assert_eq!(
+            wrapped.caret_line, 2,
+            "캐럿은 원래 라인(코드 본문)에 남는다"
+        );
 
         let unwrapped = toggle_code_block(&wrapped.lines, 2).expect("변경 있음");
         assert_eq!(unwrapped.lines, lines(&["앞", "본문", "뒤"]));
