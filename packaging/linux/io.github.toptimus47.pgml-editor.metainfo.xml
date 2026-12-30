@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AppStream 메타데이터. `@VERSION@`·`@DATE@` 는 빌드 스크립트가 치환한다
+  (버전 문자열을 여기에 하드코딩하면 배포마다 어긋난다).
+
+  Why `<id>` 가 역DNS 인가: appstreamcli 1.0 은 `cid-desktopapp-is-not-rdns` 로 거부한다
+  (`pgml-editor.desktop` 형태의 id 는 구식). 파일명도 id 와 일치시킨다.
+  `.desktop` 파일과의 연결은 `<launchable type="desktop-id">` 가 담당한다.
+-->
+<component type="desktop-application">
+  <id>io.github.toptimus47.pgml-editor</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>PGML Editor</name>
+  <name xml:lang="ko">PGML 에디터</name>
+  <summary>Edit and render PGML documents</summary>
+  <summary xml:lang="ko">PGML 문서를 편집하고 렌더링합니다</summary>
+
+  <description>
+    <p>
+      PGML Editor is a native desktop editor for PGML (PilGi Markup Language)
+      documents. It renders formatting live with a hybrid WYSIWYG model: the active
+      line is edited as text while every other line is shown rendered.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Hybrid WYSIWYG line editing with keyboard navigation</li>
+      <li>Tables, code blocks, block quotes, footnotes and nested lists</li>
+      <li>Export to PDF, HTML and Markdown</li>
+      <li>Autosave with crash recovery prompt</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">pgml-editor.desktop</launchable>
+  <provides>
+    <binary>pgml-editor</binary>
+  </provides>
+  <categories>
+    <category>Utility</category>
+    <category>TextEditor</category>
+  </categories>
+
+  <url type="homepage">https://github.com/Toptimus-47/PGML</url>
+  <url type="bugtracker">https://github.com/Toptimus-47/PGML/issues</url>
+
+  <developer id="io.github.toptimus47">
+    <name>Toptimus-47</name>
+  </developer>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

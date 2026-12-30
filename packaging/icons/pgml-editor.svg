@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="PGML Editor">
+  <!-- 색은 Theme 토큰에서 가져온다: #d6e6f5(Pastel Sky Blue) · #a3cca3/#426745(Calm Green) · #f9faf4(surface) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d6e6f5"/>
+      <stop offset="1" stop-color="#a3cca3"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 캔버스: 둥근 사각형 -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+
+  <!-- 문서 본문 -->
+  <rect x="62" y="52" width="132" height="152" rx="16" fill="#f9faf4"/>
+
+  <!-- 렌더된 줄: 굵은 제목 1줄 + 본문 3줄 (하이브리드 WYSIWYG 의 "렌더된 라인" 표현) -->
+  <rect x="82" y="76" width="74" height="14" rx="7" fill="#426745"/>
+  <rect x="82" y="104" width="92" height="10" rx="5" fill="#426745" fill-opacity="0.55"/>
+  <rect x="82" y="126" width="64" height="10" rx="5" fill="#426745" fill-opacity="0.55"/>
+  <rect x="82" y="148" width="80" height="10" rx="5" fill="#426745" fill-opacity="0.55"/>
+
+  <!-- 편집 중인 활성 라인 표시 -->
+  <rect x="82" y="170" width="92" height="10" rx="5" fill="#a3cca3"/>
+</svg>

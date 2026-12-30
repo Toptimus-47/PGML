@@ -14,3 +14,11 @@ license = "GPL-3.0-or-later"
 authors = ["Toptimus-47"]
 repository = "https://github.com/Toptimus-47/PGML"
 homepage = "https://github.com/Toptimus-47/PGML"
+
+[profile.release]
+# Why: 배포물 크기를 줄인다 — 스트립 전 바이너리 43 MiB(2025-12-28 실측).
+# 비교표는 [`plans/sprint12_packaging_decision_record.md`](plans/sprint12_packaging_decision_record.md) §3.
+# `panic = "abort"` 는 넣지 않는다 — 릴리스 테스트 프로파일과 동작이 갈리고, 이득이 검증되지 않았다.
+strip = "symbols"
+lto = "thin"
+codegen-units = 1

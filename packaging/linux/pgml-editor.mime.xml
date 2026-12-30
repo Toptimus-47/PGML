@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PGML 문서의 MIME 형식 정의.
+  Why glob 이 정본인가: PGML 문서는 `[H1]` 로 시작할 수도, 목록으로 시작할 수도 있다 —
+  확장자(`*.pgml`)가 유일하게 안정적인 판별자이고, magic 은 보조 힌트로만 둔다.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-pgml">
+    <comment>PGML document</comment>
+    <comment xml:lang="ko">PGML 문서</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.pgml"/>
+    <magic priority="50">
+      <match value="[H1]" type="string" offset="0"/>
+    </magic>
+  </mime-type>
+</mime-info>

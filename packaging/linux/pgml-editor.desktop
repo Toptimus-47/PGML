@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=PGML Editor
+Name[ko]=PGML 에디터
+GenericName=Document Editor
+GenericName[ko]=문서 편집기
+Comment=Edit and render PGML (PilGi Markup Language) documents
+Comment[ko]=PGML(PilGi Markup Language) 문서를 편집하고 렌더링합니다
+Exec=pgml-editor %F
+Icon=pgml-editor
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=application/x-pgml;
+Keywords=PGML;markup;editor;text;document;
+StartupNotify=true

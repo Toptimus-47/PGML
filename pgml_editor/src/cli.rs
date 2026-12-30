@@ -94,9 +94,12 @@ pub fn version_label() -> String {
 }
 
 /// `--help` 출력 본문.
+///
+/// Why 설치명(`pgml-editor`)인가: 배포 패키지가 설치하는 실행 파일 이름이 정본이다
+/// (Debian 관례상 하이픈). 사용자가 실제로 치는 이름과 사용법이 어긋나면 안 된다.
 pub fn help_text() -> String {
     format!(
-        "{}\n\nUSAGE:\n    pgml_editor [OPTIONS] [FILE]\n\nARGS:\n    <FILE>    열 문서 경로 (.pgml). 생략하면 시작 문서로 실행\n\nOPTIONS:\n    -h, --help       이 도움말을 출력\n    -V, --version    버전을 출력\n    --               이후 인자를 옵션으로 해석하지 않음\n",
+        "{}\n\nUSAGE:\n    pgml-editor [OPTIONS] [FILE]\n\nARGS:\n    <FILE>    열 문서 경로 (.pgml). 생략하면 시작 문서로 실행\n\nOPTIONS:\n    -h, --help       이 도움말을 출력\n    -V, --version    버전을 출력\n    --               이후 인자를 옵션으로 해석하지 않음\n",
         version_line()
     )
 }
