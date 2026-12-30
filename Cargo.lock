@@ -3958,7 +3958,6 @@ dependencies = [
 name = "pgml_editor"
 version = "0.1.0"
 dependencies = [
- "bumpalo",
  "chrono",
  "lzma-rs",
  "mockall",

@@ -2,6 +2,14 @@
 #
 # Why 고정하는가: 린트 경고 집합과 codegen 이 툴체인 버전에 따라 달라져
 # "로컬 통과 · CI 실패" 또는 산출물 크기 편차가 발생한다. 배포 파이프라인의 전제 조건이다.
+#
+# Why `stable` 이 아니라 정확한 버전인가: `stable` 은 시점에 따라 움직이므로 고정이 아니다.
+# 승격은 의도적 작업(게이트 재측정 → 커밋)으로만 한다 — P0-4 초기값 1.92.0 은 MSRV 근거 없이
+# 박은 값이라 12개월 노후화됐고, 그 사이 편집기 계층은 1년 전 std 를 기준으로 진단했다.
+#
+# Why rust-analyzer·rust-src 를 포함하는가: 편집기(rust-analyzer)는 이 툴체인의 sysroot 로
+# 진단·완성을 계산한다. 컴포넌트를 빼면 rustup 프록시가 실패해 확장 번들 서버로 떨어지고,
+# std 지식만 옛 툴체인에 묶여 오탐이 난다.
 [toolchain]
-channel = "1.92.0"
-components = ["rustfmt", "clippy"]
+channel = "1.101.0"
+components = ["rustfmt", "clippy", "rust-analyzer", "rust-src"]

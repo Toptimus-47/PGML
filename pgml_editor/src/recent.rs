@@ -86,7 +86,9 @@ impl RecentStore {
 fn normalize(entries: Vec<RecentEntry>) -> Vec<RecentEntry> {
     // Why: 빈 경로는 열 수 없다 — 표시만 되고 실패하는 항목을 만들지 않는다.
     let mut sorted: Vec<RecentEntry> = entries.into_iter().filter(|e| !e.path.is_empty()).collect();
-    sorted.sort_by(|a, b| b.opened_at_ms.cmp(&a.opened_at_ms));
+    // Why Reverse: 최신순(내림차순)을 유지하되 rustc 1.101 의 clippy
+    // `unnecessary_sort_by` 를 피한다 — 비교 클로저가 키 추출로 대체 가능하다.
+    sorted.sort_by_key(|e| std::cmp::Reverse(e.opened_at_ms));
 
     let mut seen: Vec<String> = Vec::with_capacity(sorted.len());
     sorted.retain(|e| {

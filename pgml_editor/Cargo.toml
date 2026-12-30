@@ -5,17 +5,16 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 description = "PGML (PilGi Markup Language) 문서를 실시간으로 편집·렌더링하는 Slint 네이티브 데스크톱 에디터"
 keywords = ["pgml", "markup", "editor", "slint", "desktop"]
 categories = ["gui", "text-editors"]
 
 [dependencies]
-bumpalo = "3.20.3"
+# Why 제거했는가: cargo 1.101 의 `unused dependency` 진단 — bumpalo 는 어느 모듈에서도
+# 참조하지 않고, slint-build 는 build.rs 전용이라 [build-dependencies] 에만 있어야 한다.
 printpdf = "0.10.0"
 rfd = "0.17.2"
 slint = { version = "1.17.1", features = ["renderer-skia"] }
-slint-build = "1.17.1"
 tokio = { version = "1.52.3", features = ["rt-multi-thread", "macros"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"

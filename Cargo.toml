@@ -12,8 +12,9 @@ license = "GPL-3.0-or-later"
 # Why 워크스페이스에 두는가: 패키지 메타데이터(제어 파일·번들 plist·About 표기)가
 # 전부 이 값을 파생 원천으로 삼는다 — 크레이트마다 갈라지면 배포물마다 식별자가 달라진다.
 authors = ["Toptimus-47"]
+# Why homepage 를 두지 않는가: 저장소 URL 과 같은 값이면 cargo 1.101 이
+# `package.homepage is redundant with package.repository` 경고를 낸다.
 repository = "https://github.com/Toptimus-47/PGML"
-homepage = "https://github.com/Toptimus-47/PGML"
 
 [profile.release]
 # Why: 배포물 크기를 줄인다 — 스트립 전 바이너리 43 MiB(2025-12-28 실측).
