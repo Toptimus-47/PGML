@@ -61,3 +61,35 @@
 | `.desktop` 의 `MimeType` 미등록 경고 | 검증 호스트 MIME DB 에 `application/x-pgml` 이 없으면 경고가 날 수 있다 — 패키지 설치 후 `gio mime` 로 확인한다 |
 | metainfo 버전 불일치 | `@VERSION@`·`@DATE@` 를 빌드 스크립트가 치환(하드코딩 0) |
 | 아이콘 품질 | 현재 임시 SVG — 사용자 원본 수령 시 교체 |
+
+## 5. 툴체인 승격 재측정 — 1.92.0 → 1.101.0
+
+**Why 승격했는가:** P0-4 로 넣은 채널 1.92.0 은 MSRV 근거(`Cargo.toml` 에 `rust-version` 없음)가
+없이 그 시점 환경값을 박은 것이었고, 12개월 노후화됐다. 편집기 계층은 `/usr/bin/rust-analyzer`
+(rustup 프록시)가 그 툴체인에 `rust-analyzer` 컴포넌트가 없어 실패 → 확장 번들 서버(0.3.3113)로
+폴백했고, sysroot 는 1년 전 std 를 가리켰다. 승격과 함께 `components` 에 `rust-analyzer`·`rust-src`
+를 추가해 편집기가 같은 툴체인을 쓰게 했다.
+
+| 항목 | 1.92.0 (이전) | 1.101.0 (승격 후) |
+|---|---|---|
+| `rustc` / `cargo` | 1.92.0 (2025-12-08) | 1.101.0 (2026-12-22) / 1.101.0 (2026-12-16) |
+| 편집기 | `rustup which rust-analyzer` 실패 | `rust-analyzer 1.101.0 (4fe83d8 2026-12-22)` |
+| `cargo test --workspace` | 483 passed / 0 failed / 3 ignored | **483 passed / 0 failed / 3 ignored** |
+| `cargo clippy --all-targets` | 경고 0 | 0 → **신규 경고 4건 해소 후 0** |
+| `cargo fmt --all -- --check` | rc=0 | rc=0 |
+| 바이너리 | 33 MiB (Installed-Size 33116 KiB) | **31.16 MiB** (32,671,120 B · Installed-Size 32048 KiB) |
+| `.deb` | 14 MiB | **13.66 MiB** (14,319,084 B) |
+| Depends (`dpkg-shlibdeps`) | 5종 | **동일 5종** |
+| `desktop-file-validate` / `appstreamcli validate` | 통과 | 통과 |
+| `docker run ubuntu:24.04` 설치 | `install ok installed` | `install ok installed` · `0.1.0-1` · 32048 KiB · `pgml-editor --version` → `PGML Editor 0.1.0` |
+
+**승격이 드러낸 신규 진단 4건(모두 해소):**
+
+| 진단 | 위치 | 처리 |
+|---|---|---|
+| `clippy::unnecessary_sort_by` | `pgml_editor/src/recent.rs` `normalize` | `sort_by_key(|e| Reverse(e.opened_at_ms))` — 안정 정렬 유지, 순서 동치 |
+| `unused dependency bumpalo` | `pgml_editor/Cargo.toml` | 제거 (소스 참조 0건 · `Cargo.lock` 의존 간선 1줄 감소) |
+| `unused dependency slint-build` | `pgml_editor/Cargo.toml [dependencies]` | 중복 선언 제거(`[build-dependencies]` 만 유지) |
+| `package.homepage is redundant with package.repository` ×2 | `Cargo.toml` · `pgml_editor/Cargo.toml` · `pgml/Cargo.toml` | `homepage` 제거(저장소 URL 과 동일값) |
+
+**미측정:** 승격 전후 릴리스 빌드 시간 비교(§3 의 미측정 항목과 동일 사유). `lintian` 정적 검사(미설치).
