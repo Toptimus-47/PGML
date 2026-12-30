@@ -1,0 +1,78 @@
+# CI 게이트 — Sprint 11 (`S11-1` · `S11-2`)
+#
+# Why 3 OS matrix 인가: 이 저장소는 Linux 에서만 개발됐고 Windows·macOS 빌드는 한 번도
+# 검증된 적이 없다. 패키징(S12~S14)의 전제이므로 가장 먼저 관측한다.
+# Why fmt 잡이 ubuntu 단독인가: 서식은 OS 무관이고, 줄바꿈은 `.gitattributes` 가 고정한다.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gates:
+    name: gates (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      # skia 의 fontconfig 가 pkg-config 를 요구한다(실측: yeslogic-fontconfig-sys 의존).
+      # ubuntu 24.04 는 libfontconfig-dev, 22.04 는 libfontconfig1-dev 이름이다.
+      - name: Linux 빌드 의존성
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig-dev \
+            || sudo apt-get install -y --no-install-recommends libfontconfig1-dev
+
+      # rust-toolchain.toml 이 툴체인과 컴포넌트(rustfmt·clippy)를 고정한다 — 여기서 설치를 유도한다.
+      - name: Rust 툴체인
+        run: rustup show
+
+      # target 캐시에 skia 사전 빌드 산출물이 들어 있다(실측: target/*/build/skia-bindings-*/out/skia).
+      - name: Cargo 캐시
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: build
+        run: cargo build --workspace --locked
+
+      - name: test
+        run: cargo test --workspace --locked
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  fmt:
+    name: fmt (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust 툴체인
+        run: rustup show
+
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
