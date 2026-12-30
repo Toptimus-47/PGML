@@ -180,7 +180,15 @@ impl EditorHandlers {
             let mut lines = self.raw_lines.borrow_mut();
             match TableEditViewModel::from_raw_lines(&lines, line_idx) {
                 Some(mut model) => {
-                    model.add_row(row_idx as usize, num_cols as usize);
+                    // Why 분기가 필요한가: 빈 표(행 0개)에는 "after_row" 로 가리킬 행이 없다.
+                    //   종전 `row_idx as usize` 는 -1 을 usize::MAX 로 만들어 add_row 의
+                    //   `after_row >= len` 분기에 **우연히** 걸려 push 됐다 — 의도를 코드로 고정한다.
+                    let after_row = if row_idx < 0 {
+                        model.rows.len()
+                    } else {
+                        row_idx as usize
+                    };
+                    model.add_row(after_row, num_cols as usize);
                     Some(model.apply_to_raw_lines(&mut lines))
                 }
                 None => None,

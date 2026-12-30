@@ -362,6 +362,51 @@ mod tests {
         assert!(space_model.try_to_pgml_markup().is_err());
     }
 
+    // ── ADR-004 F-7 — 빈 표(행 0개) 진입 계약 ────────────────────
+
+    #[test]
+    fn empty_table_parses_to_zero_rows() {
+        let lines = vec!["[TL]".to_string(), "[/TL]".to_string()];
+        let model = TableEditViewModel::from_raw_lines(&lines, 0).expect("빈 표도 파싱돼야 한다");
+        assert!(model.rows.is_empty(), "빈 표는 rows 0 이어야 한다");
+    }
+
+    #[test]
+    fn first_row_added_to_empty_table() {
+        let lines = vec!["[TL]".to_string(), "[/TL]".to_string()];
+        let mut model = TableEditViewModel::from_raw_lines(&lines, 0).unwrap();
+        // 핸들러가 after_row = rows.len() 으로 호출하는 경로 (ADR-004 §17.4)
+        model.add_row(model.rows.len(), 2);
+        assert_eq!(model.rows.len(), 1);
+        assert_eq!(model.rows[0].len(), 2, "2열 첫 행");
+
+        let markup = model.try_to_pgml_markup().expect("직렬화 성공");
+        assert_eq!(markup.len(), 3, "여는 줄 + 행 1 + 닫는 줄");
+        assert_eq!(markup[1].split('\t').count(), 2, "탭 조인 2열");
+    }
+
+    #[test]
+    fn first_row_round_trips() {
+        let lines = vec!["[TL]".to_string(), "[/TL]".to_string()];
+        let mut model = TableEditViewModel::from_raw_lines(&lines, 0).unwrap();
+        model.add_row(model.rows.len(), 2);
+        let markup = model.try_to_pgml_markup().unwrap();
+
+        let reparsed = TableEditViewModel::from_raw_lines(&markup, 0).expect("왕복 파싱");
+        assert_eq!(reparsed.rows.len(), 1);
+        assert_eq!(reparsed.rows[0].len(), 2);
+    }
+
+    #[test]
+    fn applying_first_row_grows_raw_lines_by_one() {
+        let mut lines = vec!["[TL]".to_string(), "[/TL]".to_string()];
+        let mut model = TableEditViewModel::from_raw_lines(&lines, 0).unwrap();
+        model.add_row(model.rows.len(), 2);
+        let new_len = model.apply_to_raw_lines(&mut lines).expect("적용 성공");
+        assert_eq!(new_len, 3);
+        assert_eq!(lines.len(), 3, "raw_lines 가 2줄 → 3줄");
+    }
+
     #[test]
     fn test_apply_to_raw_lines_preserves_original_on_error() {
         // 직렬화 실패 시 raw_lines는 그대로여야 한다(원본 보존).

@@ -1,8 +1,10 @@
 import { Theme } from "../theme.slint";
-import { FormatFlags, SpanData, SlintCell, TableRow } from "../types.slint";
+import { FormatFlags, SpanData, SlintCell, Strings, TableRow } from "../types.slint";
 
 export component PGMLTable inherits Rectangle {
     in property <string> title;
+    // ADR-004 F-7 — 빈 상태 안내 문구는 i18n 정본을 따른다(하드코딩 금지).
+    in property <Strings> strings;
     in property <[TableRow]> rows;
     in property <bool> is-active: false;
     in property <int> entry-direction: 1;
@@ -187,6 +189,49 @@ export component PGMLTable inherits Rectangle {
 
         VerticalLayout {
             spacing: 1px;
+            // ADR-004 F-7 — 빈 표(행 0개)에는 셀 TouchArea 가 하나도 없어 포커스 진입점이 사라진다.
+            //   여기서 ＋ 를 제공하고 기존 `row-added` 경로로 첫 행을 만들게 한다(자동 삽입 금지).
+            if root.rows.length == 0 && root.table-edit-mode != 2 : Rectangle {
+                height: 64px;
+                border-radius: Theme.radius-sm;
+                background: Theme.surface-variant;
+
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: Theme.space-sm;
+
+                    Text {
+                        text: root.strings.table-empty-hint;
+                        font-size: Theme.font-size-label;
+                        color: Theme.on-surface-variant;
+                        vertical-alignment: center;
+                    }
+
+                    // Why is-active 조건인가: 비활성 표에서 우발적으로 구조를 바꾸지 않는다.
+                    if root.is-active : Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: Theme.radius-sm;
+                        background: empty-add-touch.has-hover ? Theme.primary.with-alpha(0.2) : transparent;
+
+                        Text {
+                            text: "+";
+                            color: Theme.primary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        empty-add-touch := TouchArea {
+                            clicked => {
+                                // after_row = -1 = "첫 행 생성" 신호(핸들러가 rows.len() 으로 해석).
+                                root.row-added(-1, 2);
+                                root.focused-row = 0;
+                                root.focused-col = 0;
+                            }
+                        }
+                    }
+                }
+            }
+
             for row_data[row_idx] in root.rows : Rectangle {
                 background: row_idx == 0 
                     ? Theme.primary.with-alpha(0.08)

@@ -1095,6 +1095,7 @@ component EditorCanvas inherits Rectangle {
                                 padding-left: line.indent-level * Theme.indent-step;
                                 if root.table-edit-mode != 2 : PGMLTable {
                                     title: line.table-title;
+                                    strings: root.strings;
                                     rows: line.table-rows;
                                     is-active: (idx + 1) == root.current-line;
                                     entry-direction: root.table-entry-direction;
@@ -1506,6 +1507,8 @@ export component MainWindow inherits Window {
         about-font-notice: "내장 폰트: 나눔고딕 Regular/Bold · Copyright (c) NAVER Corp. / NHN",
         about-license-link: "SIL Open Font License 1.1 — 전문: https://openfontlicense.org",
         about-close: "닫기",
+        table-empty-hint: "빈 표 — 행 추가",
+        footnotes-panel-title: "각주",
     };
 
     callback table-edit-mode-changed(int);

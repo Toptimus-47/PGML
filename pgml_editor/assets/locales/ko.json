@@ -76,6 +76,8 @@
   "about.font_notice": "내장 폰트: 나눔고딕 Regular/Bold · Copyright (c) NAVER Corp. / NHN · SIL Open Font License 1.1",
   "about.license_link": "라이선스 전문: https://openfontlicense.org · 저장소의 THIRD_PARTY_NOTICES 에 동봉되어 있습니다",
   "about.close": "닫기",
+  "table.empty_hint": "빈 표 — 행 추가",
+  "footnotes.panel_title": "각주",
   "toast.new_document": "새 문서를 만들었습니다",
   "toast.file_loaded": "파일을 열었습니다",
   "toast.load_failed": "파일 열기 실패: {error}",

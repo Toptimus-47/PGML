@@ -76,6 +76,8 @@
   "about.font_notice": "Bundled font: Nanum Gothic Regular/Bold · Copyright (c) NAVER Corp. / NHN · SIL Open Font License 1.1",
   "about.license_link": "Full license text: https://openfontlicense.org · also shipped as THIRD_PARTY_NOTICES in the repository",
   "about.close": "Close",
+  "table.empty_hint": "Empty table — add a row",
+  "footnotes.panel_title": "Footnotes",
   "toast.new_document": "New document created",
   "toast.file_loaded": "File loaded successfully",
   "toast.load_failed": "Error loading file: {error}",

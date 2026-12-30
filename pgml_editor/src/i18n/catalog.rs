@@ -54,7 +54,7 @@ pub const RUST_ONLY_KEYS: [&str; 31] = [
 ];
 
 /// Slint `Strings` 필드와 1:1 인 키 — 순서가 `build()` 매핑 순서와 같다.
-pub const SLINT_KEYS: [&str; 71] = [
+pub const SLINT_KEYS: [&str; 73] = [
     // 기존 표면 라벨 (S8-3)
     "sidebar.workspace",
     "sidebar.explorer",
@@ -133,11 +133,14 @@ pub const SLINT_KEYS: [&str; 71] = [
     "about.font_notice",
     "about.license_link",
     "about.close",
+    // ADR-004 — 빈 표 안내(F-7) · 각주 패널 제목(F-10)
+    "table.empty_hint",
+    "footnotes.panel_title",
 ];
 
 /// 카탈로그 키 전량 — JSON·`KEYS` 가 1:1 로 유지된다.
-pub const KEYS: [&str; 102] = [
-    // ── Slint 표면 (71) ──
+pub const KEYS: [&str; 104] = [
+    // ── Slint 표면 (73) ──
     "sidebar.workspace",
     "sidebar.explorer",
     "sidebar.recent",
@@ -209,6 +212,8 @@ pub const KEYS: [&str; 102] = [
     "about.font_notice",
     "about.license_link",
     "about.close",
+    "table.empty_hint",
+    "footnotes.panel_title",
     // ── Rust 동적 (31) ──
     "toast.new_document",
     "toast.file_loaded",
@@ -321,6 +326,8 @@ pub fn build(cat: &Catalog) -> crate::Strings {
         about_font_notice: get("about.font_notice"),
         about_license_link: get("about.license_link"),
         about_close: get("about.close"),
+        table_empty_hint: get("table.empty_hint"),
+        footnotes_panel_title: get("footnotes.panel_title"),
     }
 }
 
@@ -464,6 +471,9 @@ mod tests {
             strings.about_font_notice.to_string(),
             strings.about_license_link.to_string(),
             strings.about_close.to_string(),
+            // ADR-004 — F-7 빈 표 안내 · F-10 각주 패널 제목
+            strings.table_empty_hint.to_string(),
+            strings.footnotes_panel_title.to_string(),
         ];
         assert_eq!(
             rendered.len(),
