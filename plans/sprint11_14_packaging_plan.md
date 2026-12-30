@@ -181,3 +181,57 @@ graph LR
 | GitHub Actions 접근 | 저장소 소유자 권한 | CI 로그는 사용자가 전달하거나 PR 화면에서 확인 |
 
 **PR 생성 수단 결정:** ① 은 인증 1회가 필요하고 ② 는 즉시 가능하다. **②를 기본으로 하고**, 반복 작업이 잦아지면 ①로 전환한다(전환 시점은 S11 머지 후).
+
+---
+
+## 전환: Linux 우선 슬라이스 (2026-12-28 사용자 판단)
+
+> **상황:** Windows 검증이 현재 불가(로컬 실행 환경 없음, CI 로그는 사용자 확인 필요) → **Linux 수직 슬라이스(`.deb`)를 먼저 완성**한다.
+> **원칙:** Linux 슬라이스는 **3 OS 설계의 부분집합**으로 구현한다 — 공용 부품(버전 파생·`packaging/` 레이아웃·release 프로파일)은 나중에 Windows/macOS 를 붙일 때 재작업이 없도록 OS 중립으로 둔다.
+
+### 상태 변경
+
+| 항목 | 변경 |
+|---|---|
+| Sprint 11 | 종료 조건을 잠정 완화 — **ubuntu 게이트 + fmt 게이트 = Linux 확정**. Windows/macOS 는 `[Blocked]`(사유: 현재 실행 불가)로 원장 상주. CI 워크플로는 그대로 유지하므로 로그가 오면 즉시 재개 |
+| `S12-5`(tar.gz) | **생략** — `.deb` 가 상위집합(바이너리 + 메타데이터 + 라이선스)이므로 중복 산출물 |
+| `S13-1`(.deb) | **앞당김** — 이번 착수분에 포함 |
+
+### Linux 슬라이스 스코프
+
+| ID | 항목 |
+|---|---|
+| `L-1` | 배포 ADR(Linux 결정분) — 패키지명·표시명·Maintainer·버전 표기·아이콘·섹션/카테고리 |
+| `L-2` | `packaging/` 레이아웃 + 아이콘 원본 1벌 → hicolor 파생(SVG + 256/128/48 PNG). `.ico`·`.icns` 는 보류(디렉터리만 예약) |
+| `L-3` | 버전 파생 단일 지점 — 스크립트가 `[workspace.package].version` 을 읽는다(하드코딩 0) |
+| `L-4` | `[profile.release]` 정리(`strip`·`lto`·`codegen-units`) + 43 MiB 기준선 대비 크기 표 |
+| `L-5` | `.deb` 생성 — `control`(Depends 는 **`dpkg-shlibdeps` 자동 산출**, 수동 매핑 금지 — noble/bookworm 패키지명이 다르다) · `.desktop`(`Exec=pgml_editor %F`, `MimeType=application/x-pgml`) · MIME xml · hicolor · `/usr/share/doc/pgml-editor/`(LICENSE·THIRD_PARTY_NOTICES·copyright) · AppStream metainfo |
+| `L-6` | 검증 게이트(아래 표) |
+
+### 검증 게이트 (로컬 실측 가능 — 도구 확인됨)
+
+| 게이트 | 수단 | 가용성 |
+|---|---|---|
+| 데스크톱 항목 규격 | `desktop-file-validate` | ✅ |
+| AppStream 메타데이터 | `appstreamcli validate` | ✅ |
+| 패키지 구조 | `dpkg-deb -I` · `-c` · `--root-owner-group --build` | ✅ (fakeroot 불필요) |
+| 격리 실행 | `bwrap`(userns OK) 추출 루트에서 `pgml_editor --version` | ✅ |
+| 실제 설치 | `docker run --rm -v $PWD:/w:ro debian:bookworm-slim` → `apt-get install /w/*.deb` | ✅ (이미지 pull 네트워크 필요) |
+| MIME 등록 | `gio mime application/x-pgml` | ✅ |
+| 정적 패키지 검사 | `lintian` | ❌ 미설치 — `apt install` 가능하면 선택 실행 |
+
+### 브랜치 전략 (스택 PR) — CI 취소 방지
+
+- 지금 도는 CI 는 `chore/s11-packaging-foundation` 의 실행이다. 그 브랜치에 push 하면 `concurrency: cancel-in-progress` 로 **취소**된다.
+- 이번 작업은 새 브랜치 `feat/linux-deb-packaging` 에서 진행하고 PR base 를 `chore/s11-packaging-foundation` 으로 두는 **스택 PR** 로 올린다(concurrency 그룹이 ref 별로 달라 동시 실행이 서로 취소되지 않는다).
+- PR #1 머지 후 PR #2 의 base 를 `main` 으로 전환한다.
+
+### 결정 목록 (축소 — 기본값 제안)
+
+| 결정 | 제안 기본값 |
+|---|---|
+| deb 패키지명 / 표시명 | `pgml-editor` / `PGML Editor` |
+| Maintainer | `Toptimus-47 <toptimus47@gmail.com>` (git config 값 — 이메일 노출 동의 확인 필요) |
+| 버전 표기 | 앱 `0.1.0` · 태그 `v0.1.0` · deb `0.1.0-1` |
+| Debian 섹션 / XDG 카테고리 | `editors` / `Utility;TextEditor;` |
+| 아이콘 | 임시 아이콘 생성(원본 SVG/PNG 주시면 교체) |
