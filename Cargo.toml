@@ -9,3 +9,8 @@ members = [
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
+# Why 워크스페이스에 두는가: 패키지 메타데이터(제어 파일·번들 plist·About 표기)가
+# 전부 이 값을 파생 원천으로 삼는다 — 크레이트마다 갈라지면 배포물마다 식별자가 달라진다.
+authors = ["Toptimus-47"]
+repository = "https://github.com/Toptimus-47/PGML"
+homepage = "https://github.com/Toptimus-47/PGML"

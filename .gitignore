@@ -18,7 +18,8 @@ secrets.json
 
 # Build and dependencies
 target/
-Cargo.lock
+# Why Cargo.lock 을 커밋하는가: 이 워크스페이스는 배포 대상 **바이너리 크레이트**를 포함한다.
+# lock 을 고정하지 않으면 릴리스 산출물이 빌드 시점에 따라 달라져 재현성이 깨진다.
 *.rlib
 *.so
 *.dylib

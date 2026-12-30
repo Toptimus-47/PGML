@@ -3,6 +3,12 @@ name = "pgml_editor"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "PGML (PilGi Markup Language) 문서를 실시간으로 편집·렌더링하는 Slint 네이티브 데스크톱 에디터"
+keywords = ["pgml", "markup", "editor", "slint", "desktop"]
+categories = ["gui", "text-editors"]
 
 [dependencies]
 bumpalo = "3.20.3"

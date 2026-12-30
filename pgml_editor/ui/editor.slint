@@ -1423,6 +1423,8 @@ export component MainWindow inherits Window {
     in-out property <bool>   show-menu: false;
     // 정보(About) 오버레이 — 내장 폰트 라이선스 고지 (S3-5 / R8).
     in-out property <bool>   show-about: false;
+    // About 버전 표기 — Rust 가 패키지 버전에서 채운다(배포 파이프라인 P0-5).
+    in-out property <string> about-version: "";
     in-out property <bool>   show-sidebar: true;
     in-out property <int>    table-edit-mode: 0; // 0: Wysiwyg, 1: Hybrid, 2: Text
     // 최근 문서 목록 — `recent::RecentStore` 파생 뷰 (S8-1).
@@ -2076,6 +2078,11 @@ export component MainWindow inherits Window {
                         text: root.strings.about-title;
                         font-size: Theme.font-size-body;
                         color: Theme.on-surface;
+                    }
+                    Text {
+                        text: root.about-version;
+                        font-size: Theme.font-size-label;
+                        color: Theme.on-surface-variant;
                     }
                     Text {
                         text: root.strings.about-font-notice;

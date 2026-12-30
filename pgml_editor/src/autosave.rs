@@ -164,8 +164,12 @@ impl AutosaveSchedule {
 
     /// 스냅샷 후보인지 판정한다(계약 원시 함수에 위임).
     pub fn should_snapshot(&self, now_ms: u64, dirty: bool) -> bool {
-        self.policy
-            .should_snapshot(now_ms, self.last_edit_at_ms, self.last_snapshot_at_ms, dirty)
+        self.policy.should_snapshot(
+            now_ms,
+            self.last_edit_at_ms,
+            self.last_snapshot_at_ms,
+            dirty,
+        )
     }
 
     /// 다음 tick 까지의 대기 시간을 판정한다 — **순수 함수**.
@@ -349,10 +353,7 @@ pub enum SnapshotDeleteTrigger {
 /// Why 인자 `trigger` 를 소비하는가: 조건별 분기를 지금 만들지 않는다는 결정을 타입으로
 /// 드러내기 위해서다. 세 갈래가 같은 팔(arm)로 묶여 있으므로 "무엇이든 동일하게 삭제"가
 /// 코드에 명시된다.
-pub fn delete_snapshot_on(
-    store: &AutosaveStore,
-    trigger: SnapshotDeleteTrigger,
-) -> io::Result<()> {
+pub fn delete_snapshot_on(store: &AutosaveStore, trigger: SnapshotDeleteTrigger) -> io::Result<()> {
     match trigger {
         SnapshotDeleteTrigger::SaveSucceeded
         | SnapshotDeleteTrigger::NewDocument
@@ -541,7 +542,8 @@ mod tests {
 
     #[test]
     fn from_paths_uses_cache_autosave_contract_paths() {
-        let paths = PgmlPaths::resolve(|key| match key {
+        // Why OS 를 명시하는가: 이 계약은 XDG 규약 자체를 검증한다 — 러너 OS 에 좌우되면 안 된다.
+        let paths = PgmlPaths::resolve_for(crate::paths::TargetOs::Linux, |key| match key {
             "XDG_CACHE_HOME" => Some("/cache".to_string()),
             "HOME" => Some("/home/u".to_string()),
             _ => None,
@@ -679,7 +681,10 @@ mod tests {
     fn snapshot_survives_without_a_delete_trigger() {
         let t = TempStore::new("survive");
         t.store.write("본문", None, 10).expect("write");
-        assert!(t.store.read().is_some(), "삭제 트리거 없이는 복구 후보 유지");
+        assert!(
+            t.store.read().is_some(),
+            "삭제 트리거 없이는 복구 후보 유지"
+        );
     }
 
     #[test]
