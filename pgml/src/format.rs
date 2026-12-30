@@ -257,7 +257,10 @@ mod tests {
 
     #[test]
     fn s7_3a_rule2_trims_trailing_space_and_tab() {
-        assert_eq!(normalized(&["a  ", "b\t\t", "c \t"]), lines(&["a", "b", "c"]));
+        assert_eq!(
+            normalized(&["a  ", "b\t\t", "c \t"]),
+            lines(&["a", "b", "c"])
+        );
         // 선행 공백은 표기(들여쓰기)이므로 보존한다.
         assert_eq!(normalized(&["   a  "]), lines(&["   a"]));
     }
@@ -306,7 +309,11 @@ mod tests {
     #[test]
     fn s7_3a_table_block_is_verbatim_including_last_empty_cell() {
         let input = lines(&["[TBL]", "A\tB\t", "", "C\tD", "[/TBL]  "]);
-        assert_eq!(normalize_lines(&input), input, "표 블록은 말미 빈 셀·빈 줄까지 원문 유지");
+        assert_eq!(
+            normalize_lines(&input),
+            input,
+            "표 블록은 말미 빈 셀·빈 줄까지 원문 유지"
+        );
     }
 
     #[test]
@@ -336,7 +343,11 @@ mod tests {
     #[test]
     fn s7_3a_marker_notation_is_preserved() {
         let input = lines(&["* 항목", "# 관용", "[HZ]", "[TL]", "a\tb", "[/TL]"]);
-        assert_eq!(normalize_lines(&input), input, "표기 변환 금지(§2.4 금지 규칙)");
+        assert_eq!(
+            normalize_lines(&input),
+            input,
+            "표기 변환 금지(§2.4 금지 규칙)"
+        );
     }
 
     #[test]
@@ -356,7 +367,11 @@ mod tests {
             "[/TBL]",
         ]);
         let once = normalize_lines(&input);
-        assert_eq!(normalize_lines(&once), once, "format(format(x)) == format(x)");
+        assert_eq!(
+            normalize_lines(&once),
+            once,
+            "format(format(x)) == format(x)"
+        );
     }
 
     #[test]
@@ -394,6 +409,9 @@ mod tests {
         let a = parse_pgml("Hello   \nworld\n").expect("parse");
         let b = parse_pgml("Hello\nworld\n").expect("parse");
         assert!(!crate::serialize::structural_eq(&a, &b), "전제 확인");
-        assert!(trailing_ws_insensitive_eq(&a, &b), "프로젝션은 동등으로 판정");
+        assert!(
+            trailing_ws_insensitive_eq(&a, &b),
+            "프로젝션은 동등으로 판정"
+        );
     }
 }

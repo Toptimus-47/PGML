@@ -115,7 +115,11 @@ fn document_to_line_model_preserves_row_count_and_raw_text() {
     ];
     let model = document_to_line_model(&raw, &[]);
 
-    assert_eq!(model.row_count(), raw.len(), "행 수가 원문 라인 수와 다르다");
+    assert_eq!(
+        model.row_count(),
+        raw.len(),
+        "행 수가 원문 라인 수와 다르다"
+    );
     for (i, expected) in raw.iter().enumerate() {
         let row = model.row_data(i).expect("행이 있어야 한다");
         assert_eq!(
@@ -184,8 +188,7 @@ fn virtualization_uses_row_index_window_not_pixel_estimate() {
 
     // 창 경계는 하한/상한에서 파생되어야 한다(보이는 행을 숨기지 않는 상위집합 보장).
     assert!(
-        EDITOR_SLINT
-            .contains("Math.floor(root.content-top / (root.row-height-max / 1px))"),
+        EDITOR_SLINT.contains("Math.floor(root.content-top / (root.row-height-max / 1px))"),
         "창 시작 경계가 행 높이 상한에서 파생되지 않았다 — 첫 보이는 행을 숨길 수 있다"
     );
     assert!(
@@ -335,10 +338,7 @@ fn slint_span_data_uses_flags_field_only() {
             "SpanData 에 bool 필드 `{field}` 가 남아 있다 — 두 표현 공존 금지"
         );
     }
-    assert!(
-        body.contains("flags:"),
-        "SpanData 에 flags 필드가 없다"
-    );
+    assert!(body.contains("flags:"), "SpanData 에 flags 필드가 없다");
     assert!(
         TYPES_SLINT.contains("pure public function has("),
         "표면 판정 헬퍼(FormatFlags.has)가 없다 — Slint 에는 `&` 연산자가 없다"
@@ -379,8 +379,7 @@ fn selection_anchor_is_wired_from_text_input_to_rust_handler() {
         "TextInput 의 anchor-position-byte-offset 을 읽지 않는다 — 선택 시작점이 사라진다"
     );
     assert!(
-        EDITOR_SLINT
-            .contains("root.active-selection-anchor = self.anchor-position-byte-offset"),
+        EDITOR_SLINT.contains("root.active-selection-anchor = self.anchor-position-byte-offset"),
         "TextInput → EditorCanvas 앵커 전파가 없다 — Rust 는 앵커 0 을 읽는다"
     );
     assert!(

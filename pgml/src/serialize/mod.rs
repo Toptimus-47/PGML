@@ -15,8 +15,8 @@ pub mod table;
 
 pub use document::{serialize_document, serialize_document_lines, structural_eq};
 pub use table::{
-    escape_cell, serialize_table, serialize_table_from_rendered, DelimiterKind, TableNotation,
-    TableTag,
+    DelimiterKind, TableNotation, TableTag, escape_cell, serialize_table,
+    serialize_table_from_rendered,
 };
 
 /// 직렬화 실패 — 표면 계층이 문구로 변환한다.

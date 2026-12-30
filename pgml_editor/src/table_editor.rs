@@ -1,4 +1,4 @@
-use pgml::serialize::{serialize_table, DelimiterKind, SerializeError, TableNotation, TableTag};
+use pgml::serialize::{DelimiterKind, SerializeError, TableNotation, TableTag, serialize_table};
 
 /// 코어 직렬화 오류 → 사용자향 한국어 문구.
 /// Why: 오류 타입은 코어가, 표시 문구는 표면이 책임진다 (ADR-S7 §2.1 오류 계약).
@@ -80,21 +80,29 @@ impl TableEditViewModel {
         let mut title = String::new();
         let mut title_delim: Option<char> = None;
         // 1) () 괄호 형식 (최우선)
-        if upper_start.contains('(') && upper_start.contains(')')
+        if upper_start.contains('(')
+            && upper_start.contains(')')
             && let Some(start_pos) = start_line.find('(')
-                && let Some(end_pos) = start_line.find(')')
-                    && start_pos < end_pos {
-                        title = start_line[start_pos + 1..end_pos].to_string();
-                        title_delim = Some('(');
-                    }
+            && let Some(end_pos) = start_line.find(')')
+            && start_pos < end_pos
+        {
+            title = start_line[start_pos + 1..end_pos].to_string();
+            title_delim = Some('(');
+        }
         // 2) : 콜론 형식
         else if let Some(col_idx) = start_line.find(':') {
-            title = start_line[col_idx + 1..].trim_end_matches(']').trim().to_string();
+            title = start_line[col_idx + 1..]
+                .trim_end_matches(']')
+                .trim()
+                .to_string();
             title_delim = Some(':');
         }
         // 3) ; 세미콜론 형식
         else if let Some(semi_idx) = start_line.find(';') {
-            title = start_line[semi_idx + 1..].trim_end_matches(']').trim().to_string();
+            title = start_line[semi_idx + 1..]
+                .trim_end_matches(']')
+                .trim()
+                .to_string();
             title_delim = Some(';');
         }
 
@@ -154,8 +162,7 @@ impl TableEditViewModel {
     /// [`pgml::serialize::table::serialize_table`] 이 정본이며, 여기서는 **문구 변환만** 한다
     /// (ADR-S7 §2.2-2 — 규칙 중복 구현 금지).
     pub fn try_to_pgml_markup(&self) -> Result<Vec<String>, String> {
-        serialize_table(&self.notation(), &self.title, &self.rows)
-            .map_err(serialize_error_message)
+        serialize_table(&self.notation(), &self.title, &self.rows).map_err(serialize_error_message)
     }
 
     /// raw_lines 원본 텍스트에 현재 뷰모델의 수정 내역을 적용합니다.
@@ -312,7 +319,11 @@ mod tests {
         assert_eq!(out[2], "[/TL]");
 
         // ':' 구분자도 보존
-        let colon = vec!["[TB:제목]".to_string(), "X\tY".to_string(), "[/TB]".to_string()];
+        let colon = vec![
+            "[TB:제목]".to_string(),
+            "X\tY".to_string(),
+            "[/TB]".to_string(),
+        ];
         let m2 = TableEditViewModel::from_raw_lines(&colon, 0).unwrap();
         let out2 = m2.try_to_pgml_markup().unwrap();
         assert_eq!(out2[0], "[TB:제목]");

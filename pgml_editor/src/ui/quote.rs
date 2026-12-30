@@ -3,9 +3,9 @@
 //! children 블록의 재귀 렌더링을 위해 [`super::render_block_with_raw`]를 호출한다.
 //! [`UIRenderer`](super::super::ui_renderer::UIRenderer)의 dispatch 함수에서 호출된다.
 
-use pgml::ast::{Block, BlockType};
 use crate::process_line::ProcessedLine;
 use crate::ui_renderer::empty_processed_line;
+use pgml::ast::{Block, BlockType};
 
 /// BlockQuote 블록이 차지하는 raw_lines 라인 수.
 pub fn quote_raw_line_count(block: &Block) -> usize {
@@ -34,10 +34,9 @@ pub fn render_quote_block(
         let child_depth = depth + 1;
         for child in children {
             let child_count = super::block_raw_line_count(child);
-            let child_raw = |offset: usize| -> String {
-                raw(child_offset + offset)
-            };
-            let child_lines = super::render_block_with_raw(child, &child_raw, child_count, child_depth);
+            let child_raw = |offset: usize| -> String { raw(child_offset + offset) };
+            let child_lines =
+                super::render_block_with_raw(child, &child_raw, child_count, child_depth);
             for cl in child_lines {
                 let mut pl = cl;
                 pl.is_blockquote = true;
@@ -51,4 +50,3 @@ pub fn render_quote_block(
         vec![empty_processed_line("")]
     }
 }
-

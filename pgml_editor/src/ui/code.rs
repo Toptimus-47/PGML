@@ -2,8 +2,8 @@
 //!
 //! [`UIRenderer`](super::super::ui_renderer::UIRenderer)의 dispatch 함수에서 호출된다.
 
-use pgml::ast::{Block, BlockType};
 use crate::process_line::ProcessedLine;
+use pgml::ast::{Block, BlockType};
 
 /// CodeBlock 블록이 차지하는 raw_lines 라인 수.
 ///
@@ -11,7 +11,11 @@ use crate::process_line::ProcessedLine;
 ///      "미배정 라인"으로 흘려 표시 높이·블록 경계를 어긋나게 했다 (ADR-S6F §3.4, F11).
 pub fn code_raw_line_count(block: &Block) -> usize {
     if let BlockType::CodeBlock { code, .. } = &block.kind {
-        let body = if code.is_empty() { 0 } else { code.lines().count() };
+        let body = if code.is_empty() {
+            0
+        } else {
+            code.lines().count()
+        };
         2 + body
     } else {
         1
@@ -57,7 +61,11 @@ pub fn render_code_block(
 
         // Why: 본문·닫기 태그 줄도 raw 1줄씩 점유한다. `is_code_content` 로 표식해 다른 분기가
         //      코드 본문을 텍스트로 중복 표시하지 않게 한다 (ADR-S6F §3.4, F11).
-        let body_count = if code.is_empty() { 0 } else { code.lines().count() };
+        let body_count = if code.is_empty() {
+            0
+        } else {
+            code.lines().count()
+        };
         for i in 0..(body_count + 1) {
             result.push(ProcessedLine {
                 rich_text: String::new(),
@@ -108,4 +116,3 @@ pub fn render_code_block(
         }]
     }
 }
-

@@ -2,11 +2,9 @@
 //!
 //! [`UIRenderer`](super::super::ui_renderer::UIRenderer)의 dispatch 함수에서 호출된다.
 
-use pgml::ast::{Block, BlockType};
 use crate::process_line::ProcessedLine;
-use crate::ui_renderer::{
-    empty_processed_line, inline_spans_to_span_data, split_inline_by_lines,
-};
+use crate::ui_renderer::{empty_processed_line, inline_spans_to_span_data, split_inline_by_lines};
+use pgml::ast::{Block, BlockType};
 
 /// Heading 블록이 차지하는 raw_lines 라인 수.
 pub fn heading_raw_line_count(_block: &Block) -> usize {
@@ -129,4 +127,3 @@ pub fn render_paragraph_block(
         vec![empty_processed_line("")]
     }
 }
-

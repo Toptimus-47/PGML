@@ -106,7 +106,12 @@ fn length_token(source: &str, name: &str) -> Option<f64> {
             .strip_prefix("out property <length> ")?;
         let raw = rest.strip_prefix(&needle)?;
         let value = raw.trim().trim_end_matches(';').trim();
-        value.strip_suffix("px").unwrap_or(value).trim().parse().ok()
+        value
+            .strip_suffix("px")
+            .unwrap_or(value)
+            .trim()
+            .parse()
+            .ok()
     })
 }
 

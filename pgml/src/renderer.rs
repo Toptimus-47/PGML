@@ -5,5 +5,5 @@
 //! `ProcessedLine`은 pgml_editor 크레이트(`process_line.rs`)가 소유한다.
 
 pub use crate::span::{
-    SpanData, CellData, cmyk_to_rgb, escape_html, is_valid_html_color, named_color,
+    CellData, SpanData, cmyk_to_rgb, escape_html, is_valid_html_color, named_color,
 };

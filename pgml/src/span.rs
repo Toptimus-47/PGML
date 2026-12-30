@@ -16,7 +16,9 @@
 /// 2. `!`(Not) 연산자는 **제공하지 않는다** — 미지정 비트까지 켜지므로 해제는 [`FormatFlags::remove`] 만 쓴다.
 /// 3. [`FormatFlags::from_bits_truncate`] 는 알려진 비트(0~5)만 보존한다(모르는 상위 비트는 버림).
 /// 4. 색(`has_color`/`color`)과 각주(`footnote`)는 **비트가 아니며** 별도 필드다.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, PartialEq, Eq, Hash, Default, Debug, serde::Serialize, serde::Deserialize,
+)]
 #[serde(transparent)]
 pub struct FormatFlags(u8);
 
@@ -233,10 +235,22 @@ pub fn escape_html(s: &str, _in_code: bool) -> String {
     for c in s.chars() {
         match c {
             // Trap: 도구가 HTML 엔티티 리터럴을 디코딩하므로 '&'를 별도 push로 분리해 안전하게 조립한다.
-            '<' => { out.push('&'); out.push_str("lt;"); }
-            '>' => { out.push('&'); out.push_str("gt;"); }
-            '&' => { out.push('&'); out.push_str("amp;"); }
-            '"' => { out.push('&'); out.push_str("quot;"); }
+            '<' => {
+                out.push('&');
+                out.push_str("lt;");
+            }
+            '>' => {
+                out.push('&');
+                out.push_str("gt;");
+            }
+            '&' => {
+                out.push('&');
+                out.push_str("amp;");
+            }
+            '"' => {
+                out.push('&');
+                out.push_str("quot;");
+            }
             _ => out.push(c),
         }
     }
@@ -250,8 +264,153 @@ pub fn is_valid_html_color(c: &str) -> bool {
     } else if c.starts_with("rgb(") && c.ends_with(')') {
         true
     } else {
-        matches!(c.as_str(),
-            "black" | "silver" | "gray" | "white" | "maroon" | "red" | "purple" | "fuchsia" | "green" | "lime" | "olive" | "yellow" | "navy" | "blue" | "teal" | "aqua" | "orange" | "aliceblue" | "antiquewhite" | "aquamarine" | "azure" | "beige" | "bisque" | "blanchedalmond" | "blueviolet" | "brown" | "burlywood" | "cadetblue" | "chartreuse" | "chocolate" | "coral" | "cornflowerblue" | "cornsilk" | "crimson" | "cyan" | "darkblue" | "darkcyan" | "darkgoldenrod" | "darkgray" | "darkgreen" | "darkgrey" | "darkkhaki" | "darkmagenta" | "darkolivegreen" | "darkorange" | "darkorchid" | "darkred" | "darksalmon" | "darkseagreen" | "darkslateblue" | "darkslategray" | "darkslategrey" | "darkturquoise" | "darkviolet" | "deeppink" | "deepskyblue" | "dimgray" | "dimgrey" | "dodgerblue" | "firebrick" | "floralwhite" | "forestgreen" | "gainsboro" | "ghostwhite" | "gold" | "goldenrod" | "greenyellow" | "grey" | "honeydew" | "hotpink" | "indianred" | "indigo" | "ivory" | "khaki" | "lavender" | "lavenderblush" | "lawngreen" | "lemonchiffon" | "lightblue" | "lightcoral" | "lightcyan" | "lightgoldenrodyellow" | "lightgray" | "lightgreen" | "lightgrey" | "lightpink" | "lightsalmon" | "lightseagreen" | "lightskyblue" | "lightslategray" | "lightslategrey" | "lightsteelblue" | "lightyellow" | "magenta" | "mediumaquamarine" | "mediumblue" | "mediumorchid" | "mediumpurple" | "mediumseagreen" | "mediumslateblue" | "mediumspringgreen" | "mediumturquoise" | "mediumvioletred" | "midnightblue" | "mintcream" | "mistyrose" | "moccasin" | "navajowhite" | "oldlace" | "olivedrab" | "orangered" | "orchid" | "palegoldenrod" | "palegreen" | "paleturquoise" | "palevioletred" | "papayawhip" | "peachpuff" | "peru" | "pink" | "plum" | "powderblue" | "rosybrown" | "royalblue" | "saddlebrown" | "salmon" | "sandybrown" | "seagreen" | "seashell" | "sienna" | "skyblue" | "slateblue" | "slategray" | "slategrey" | "snow" | "springgreen" | "steelblue" | "tan" | "thistle" | "tomato" | "turquoise" | "violet" | "wheat" | "whitesmoke" | "yellowgreen"
+        matches!(
+            c.as_str(),
+            "black"
+                | "silver"
+                | "gray"
+                | "white"
+                | "maroon"
+                | "red"
+                | "purple"
+                | "fuchsia"
+                | "green"
+                | "lime"
+                | "olive"
+                | "yellow"
+                | "navy"
+                | "blue"
+                | "teal"
+                | "aqua"
+                | "orange"
+                | "aliceblue"
+                | "antiquewhite"
+                | "aquamarine"
+                | "azure"
+                | "beige"
+                | "bisque"
+                | "blanchedalmond"
+                | "blueviolet"
+                | "brown"
+                | "burlywood"
+                | "cadetblue"
+                | "chartreuse"
+                | "chocolate"
+                | "coral"
+                | "cornflowerblue"
+                | "cornsilk"
+                | "crimson"
+                | "cyan"
+                | "darkblue"
+                | "darkcyan"
+                | "darkgoldenrod"
+                | "darkgray"
+                | "darkgreen"
+                | "darkgrey"
+                | "darkkhaki"
+                | "darkmagenta"
+                | "darkolivegreen"
+                | "darkorange"
+                | "darkorchid"
+                | "darkred"
+                | "darksalmon"
+                | "darkseagreen"
+                | "darkslateblue"
+                | "darkslategray"
+                | "darkslategrey"
+                | "darkturquoise"
+                | "darkviolet"
+                | "deeppink"
+                | "deepskyblue"
+                | "dimgray"
+                | "dimgrey"
+                | "dodgerblue"
+                | "firebrick"
+                | "floralwhite"
+                | "forestgreen"
+                | "gainsboro"
+                | "ghostwhite"
+                | "gold"
+                | "goldenrod"
+                | "greenyellow"
+                | "grey"
+                | "honeydew"
+                | "hotpink"
+                | "indianred"
+                | "indigo"
+                | "ivory"
+                | "khaki"
+                | "lavender"
+                | "lavenderblush"
+                | "lawngreen"
+                | "lemonchiffon"
+                | "lightblue"
+                | "lightcoral"
+                | "lightcyan"
+                | "lightgoldenrodyellow"
+                | "lightgray"
+                | "lightgreen"
+                | "lightgrey"
+                | "lightpink"
+                | "lightsalmon"
+                | "lightseagreen"
+                | "lightskyblue"
+                | "lightslategray"
+                | "lightslategrey"
+                | "lightsteelblue"
+                | "lightyellow"
+                | "magenta"
+                | "mediumaquamarine"
+                | "mediumblue"
+                | "mediumorchid"
+                | "mediumpurple"
+                | "mediumseagreen"
+                | "mediumslateblue"
+                | "mediumspringgreen"
+                | "mediumturquoise"
+                | "mediumvioletred"
+                | "midnightblue"
+                | "mintcream"
+                | "mistyrose"
+                | "moccasin"
+                | "navajowhite"
+                | "oldlace"
+                | "olivedrab"
+                | "orangered"
+                | "orchid"
+                | "palegoldenrod"
+                | "palegreen"
+                | "paleturquoise"
+                | "palevioletred"
+                | "papayawhip"
+                | "peachpuff"
+                | "peru"
+                | "pink"
+                | "plum"
+                | "powderblue"
+                | "rosybrown"
+                | "royalblue"
+                | "saddlebrown"
+                | "salmon"
+                | "sandybrown"
+                | "seagreen"
+                | "seashell"
+                | "sienna"
+                | "skyblue"
+                | "slateblue"
+                | "slategray"
+                | "slategrey"
+                | "snow"
+                | "springgreen"
+                | "steelblue"
+                | "tan"
+                | "thistle"
+                | "tomato"
+                | "turquoise"
+                | "violet"
+                | "wheat"
+                | "whitesmoke"
+                | "yellowgreen"
         )
     }
 }
@@ -385,7 +544,10 @@ mod tests {
             footnote: Some(3),
         };
         let json = serde_json::to_string(&span).expect("직렬화 실패");
-        assert!(json.contains("\"flags\""), "신 포맷은 flags 키를 쓴다: {json}");
+        assert!(
+            json.contains("\"flags\""),
+            "신 포맷은 flags 키를 쓴다: {json}"
+        );
         assert!(
             !json.contains("\"bold\""),
             "구 bool 키를 다시 쓰지 않는다: {json}"

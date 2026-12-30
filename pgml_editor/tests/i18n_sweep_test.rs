@@ -43,7 +43,8 @@ fn literal_text_values(source: &str) -> Vec<(usize, String)> {
                 while i < bytes.len() && bytes[i] == b' ' {
                     i += 1;
                 }
-                if i < bytes.len() && bytes[i] == b'"'
+                if i < bytes.len()
+                    && bytes[i] == b'"'
                     && let Some(len) = line[i + 1..].find('"')
                 {
                     let value = &line[i + 1..i + 1 + len];
@@ -129,9 +130,7 @@ fn window_title_is_the_only_allowed_literal_title() {
         .lines()
         .filter_map(|line| {
             let trimmed = line.trim();
-            trimmed
-                .strip_prefix("title: \"")
-                .map(|_| trimmed)
+            trimmed.strip_prefix("title: \"").map(|_| trimmed)
         })
         .collect();
 

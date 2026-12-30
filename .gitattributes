@@ -1,0 +1,9 @@
+# 줄바꿈 정본 — 텍스트 파일은 LF 로 고정한다.
+#
+# Why: `cargo fmt --all -- --check` 는 줄바꿈 문자까지 비교한다. Windows 체크아웃이
+# core.autocrlf 로 CRLF 를 만들면 코드는 동일한데 서식 게이트가 OS 때문에 실패한다.
+# (바이너리는 `text=auto` 가 자동 판별하므로 폰트 `.xz` 는 영향받지 않는다.)
+* text=auto eol=lf
+*.rs text eol=lf
+*.slint text eol=lf
+*.toml text eol=lf

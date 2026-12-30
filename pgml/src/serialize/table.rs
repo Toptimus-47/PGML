@@ -266,7 +266,8 @@ mod tests {
     #[test]
     fn serialize_table_rejects_four_spaces_in_cell() {
         let rows = cells(&[&["ok"], &["a    b"]]);
-        let err = serialize_table(&TableNotation::default(), "", &rows).expect_err("spaces must fail");
+        let err =
+            serialize_table(&TableNotation::default(), "", &rows).expect_err("spaces must fail");
         assert_eq!(
             err,
             SerializeError::CellContainsDelimiter {

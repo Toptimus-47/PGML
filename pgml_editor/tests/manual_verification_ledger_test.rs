@@ -117,7 +117,10 @@ fn schema_validator_catches_injected_violations() {
     type Mutation = (&'static str, fn(&mut Value));
     let mutations: &[Mutation] = &[
         ("필수 필드 누락(expect)", |l| {
-            l["items"][0].as_object_mut().expect("items[0] 객체").remove("expect");
+            l["items"][0]
+                .as_object_mut()
+                .expect("items[0] 객체")
+                .remove("expect");
         }),
         ("허용되지 않은 키", |l| {
             l["items"][0]["bogus_key"] = Value::String("x".to_string());
@@ -228,27 +231,33 @@ fn validate_node(
                 }
             }
             "minLength" => {
-                let Some(text) = instance.as_str() else { continue };
+                let Some(text) = instance.as_str() else {
+                    continue;
+                };
                 let min = u64_of(constraint, path, "minLength");
                 if (text.chars().count() as u64) < min {
-                    problems.push(format!("{path}: minLength 위반 — {}자 < {min}", text.chars().count()));
+                    problems.push(format!(
+                        "{path}: minLength 위반 — {}자 < {min}",
+                        text.chars().count()
+                    ));
                 }
             }
             "minItems" => {
-                let Some(array) = instance.as_array() else { continue };
+                let Some(array) = instance.as_array() else {
+                    continue;
+                };
                 let min = u64_of(constraint, path, "minItems") as usize;
                 if array.len() < min {
-                    problems.push(format!(
-                        "{path}: minItems 위반 — {}개 < {min}",
-                        array.len()
-                    ));
+                    problems.push(format!("{path}: minItems 위반 — {}개 < {min}", array.len()));
                 }
             }
             "uniqueItems" => {
                 if constraint.as_bool() != Some(true) {
                     continue;
                 }
-                let Some(array) = instance.as_array() else { continue };
+                let Some(array) = instance.as_array() else {
+                    continue;
+                };
                 let mut seen: Vec<String> = Vec::with_capacity(array.len());
                 for child in array {
                     let key = serde_json::to_string(child).expect("Value 직렬화 실패");
@@ -260,7 +269,9 @@ fn validate_node(
                 }
             }
             "minimum" => {
-                let Some(number) = instance.as_f64() else { continue };
+                let Some(number) = instance.as_f64() else {
+                    continue;
+                };
                 let min = constraint
                     .as_f64()
                     .unwrap_or_else(|| panic!("minimum 은 숫자({path})"));
@@ -269,7 +280,9 @@ fn validate_node(
                 }
             }
             "required" => {
-                let Some(map) = instance.as_object() else { continue };
+                let Some(map) = instance.as_object() else {
+                    continue;
+                };
                 let required = constraint
                     .as_array()
                     .unwrap_or_else(|| panic!("required 는 배열({path})"));
@@ -280,7 +293,9 @@ fn validate_node(
                 }
             }
             "properties" => {
-                let Some(map) = instance.as_object() else { continue };
+                let Some(map) = instance.as_object() else {
+                    continue;
+                };
                 let properties = constraint
                     .as_object()
                     .unwrap_or_else(|| panic!("properties 는 객체({path})"));
@@ -298,12 +313,16 @@ fn validate_node(
             }
             "additionalProperties" => {
                 let allowed = constraint.as_bool().unwrap_or_else(|| {
-                    panic!("additionalProperties 는 bool 만 지원한다({path}) — 스키마 형태는 미지원")
+                    panic!(
+                        "additionalProperties 는 bool 만 지원한다({path}) — 스키마 형태는 미지원"
+                    )
                 });
                 if allowed {
                     continue;
                 }
-                let Some(map) = instance.as_object() else { continue };
+                let Some(map) = instance.as_object() else {
+                    continue;
+                };
                 let declared = keywords
                     .get("properties")
                     .and_then(Value::as_object)
@@ -319,7 +338,9 @@ fn validate_node(
                 }
             }
             "items" => {
-                let Some(array) = instance.as_array() else { continue };
+                let Some(array) = instance.as_array() else {
+                    continue;
+                };
                 for (index, child) in array.iter().enumerate() {
                     validate_node(
                         child,
@@ -567,7 +588,11 @@ fn apply_matcher(node: &Matcher, chars: &[char], positions: &BTreeSet<usize>) ->
     }
 }
 
-fn apply_sequence(nodes: &[Matcher], chars: &[char], positions: &BTreeSet<usize>) -> BTreeSet<usize> {
+fn apply_sequence(
+    nodes: &[Matcher],
+    chars: &[char],
+    positions: &BTreeSet<usize>,
+) -> BTreeSet<usize> {
     let mut current = positions.clone();
     for node in nodes {
         current = apply_matcher(node, chars, &current);
@@ -589,10 +614,22 @@ fn id_pattern_matcher_rejects_violations() {
 
     assert!(matches_pattern(pattern, "MV-ED-01"), "정상 ID 를 거부했다");
     assert!(matches_pattern(pattern, "MV-MS-03"), "정상 ID 를 거부했다");
-    assert!(!matches_pattern(pattern, "MV-ED-1"), "두 자리 번호가 아닌 ID 를 통과시켰다");
-    assert!(!matches_pattern(pattern, "MV-XX-01"), "없는 도메인 코드를 통과시켰다");
-    assert!(!matches_pattern(pattern, "ED-01"), "접두 없는 ID 를 통과시켰다");
-    assert!(!matches_pattern(pattern, "MV-ED-011"), "세 자리 번호를 통과시켰다");
+    assert!(
+        !matches_pattern(pattern, "MV-ED-1"),
+        "두 자리 번호가 아닌 ID 를 통과시켰다"
+    );
+    assert!(
+        !matches_pattern(pattern, "MV-XX-01"),
+        "없는 도메인 코드를 통과시켰다"
+    );
+    assert!(
+        !matches_pattern(pattern, "ED-01"),
+        "접두 없는 ID 를 통과시켰다"
+    );
+    assert!(
+        !matches_pattern(pattern, "MV-ED-011"),
+        "세 자리 번호를 통과시켰다"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -663,14 +700,21 @@ fn check3_source_coverage_matches_gaps() {
     let ts_total: u32 = TS_SUITE_SIZES.iter().map(|(_, size)| size).sum();
     let v_total: u32 = V1_GROUP_SIZES.iter().map(|(_, size)| size).sum();
     assert_eq!(ts_total, 47, "TS 스위트 크기 합이 47 이어야 한다(설계 §1)");
-    assert_eq!(v_total, 31, "대시보드 v1 그룹 크기 합이 31 이어야 한다(설계 §1)");
+    assert_eq!(
+        v_total, 31,
+        "대시보드 v1 그룹 크기 합이 31 이어야 한다(설계 §1)"
+    );
 
     let mut undeclared: Vec<String> = Vec::new();
     let mut mismatched: Vec<String> = Vec::new();
     let mut checked = 0usize;
 
     let mut check_source = |source: String, ids: Vec<String>| {
-        let missing: Vec<String> = ids.iter().filter(|id| !legacy.contains(*id)).cloned().collect();
+        let missing: Vec<String> = ids
+            .iter()
+            .filter(|id| !legacy.contains(*id))
+            .cloned()
+            .collect();
         let declared = gaps.get(&source).copied().unwrap_or(0);
         checked += ids.len();
         if missing.is_empty() && declared == 0 {
@@ -808,7 +852,10 @@ fn vocabulary_from_criteria() -> BTreeMap<String, BTreeSet<String>> {
             continue;
         };
         let first_cell = row.split('|').next().unwrap_or("").trim();
-        let Some(value) = first_cell.strip_prefix('`').and_then(|s| s.split('`').next()) else {
+        let Some(value) = first_cell
+            .strip_prefix('`')
+            .and_then(|s| s.split('`').next())
+        else {
             continue;
         };
         if !value.is_empty() {
@@ -830,7 +877,10 @@ fn criteria_vocabulary_parser_reads_known_values() {
     let measure = vocabulary.get("measure").cloned().unwrap_or_default();
     let status = vocabulary.get("status").cloned().unwrap_or_default();
 
-    assert!(risk.contains("verify") && risk.contains("defect"), "risk 어휘 파싱 실패: {risk:?}");
+    assert!(
+        risk.contains("verify") && risk.contains("defect"),
+        "risk 어휘 파싱 실패: {risk:?}"
+    );
     assert!(
         measure.contains("manual") && measure.contains("harness") && measure.contains("auto"),
         "measure 어휘 파싱 실패: {measure:?}"

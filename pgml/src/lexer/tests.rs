@@ -17,7 +17,10 @@ fn test_headers() {
 fn test_horizontal_rules() {
     let mut lexer = Lexer::new("[HR]\n[hz]\nnot rule [HRZ]\n[hrz]");
     let tokens = lexer.tokenize();
-    let hr_tokens: Vec<_> = tokens.iter().filter(|t| matches!(t, Token::HorizontalRule)).collect();
+    let hr_tokens: Vec<_> = tokens
+        .iter()
+        .filter(|t| matches!(t, Token::HorizontalRule))
+        .collect();
     assert_eq!(hr_tokens.len(), 3);
 
     // "not rule [HRZ]" 부분에는 HorizontalRule이 없어야 함 (일반 텍스트로 처리됨)
@@ -34,14 +37,19 @@ fn test_horizontal_rules() {
 #[test]
 fn test_comment_only_at_line_start_and_url_preserved() {
     // Why: 문장 중간 `//`(예: URL)는 텍스트로 보존되고, 줄 시작(선행 공백 허용) `//`만 주석이어야 한다 (D3).
-    let mut lexer = Lexer::new(
-        "visit https://example.org/a now\n// real comment\n   // indented comment",
-    );
+    let mut lexer =
+        Lexer::new("visit https://example.org/a now\n// real comment\n   // indented comment");
     let tokens = lexer.tokenize();
 
     let joined_text: String = tokens
         .iter()
-        .filter_map(|t| if let Token::Text(s) = t { Some(s.as_str()) } else { None })
+        .filter_map(|t| {
+            if let Token::Text(s) = t {
+                Some(s.as_str())
+            } else {
+                None
+            }
+        })
         .collect();
     assert!(
         joined_text.contains("https://example.org/a"),
@@ -64,7 +72,13 @@ fn test_code_block_comment_not_stripped() {
     assert!(tokens.iter().all(|t| !matches!(t, Token::Comment(_))));
     let joined: String = tokens
         .iter()
-        .filter_map(|t| if let Token::Text(s) = t { Some(s.as_str()) } else { None })
+        .filter_map(|t| {
+            if let Token::Text(s) = t {
+                Some(s.as_str())
+            } else {
+                None
+            }
+        })
         .collect();
     assert!(joined.contains("// not a comment"), "joined={:?}", joined);
 }
@@ -118,7 +132,10 @@ fn s6_indent_is_clamped_to_max_depth() {
     // Why: §1.5.5 — 깊이 초과는 파싱 실패가 아니라 평탄화다.
     let line = format!("{}- deep", "\t".repeat(12));
     let mut lexer = Lexer::new(&line);
-    assert_eq!(marker_indents(&lexer.tokenize()), vec![super::MAX_NEST_DEPTH]);
+    assert_eq!(
+        marker_indents(&lexer.tokenize()),
+        vec![super::MAX_NEST_DEPTH]
+    );
 }
 
 #[test]
@@ -151,16 +168,24 @@ fn test_complex_spans() {
 
 #[test]
 fn test_colors() {
-    let mut lexer = Lexer::new("[C=red] [C(#FF0000)] [C(255,0,0)] [C(0,100,100,0)] [RGB(255 \t 120,0)] [HEX(AABBCC)] [c=128, 128 \t 128] [c=(128, 128, 128)]");
+    let mut lexer = Lexer::new(
+        "[C=red] [C(#FF0000)] [C(255,0,0)] [C(0,100,100,0)] [RGB(255 \t 120,0)] [HEX(AABBCC)] [c=128, 128 \t 128] [c=(128, 128, 128)]",
+    );
     let tokens = lexer.tokenize();
 
     // Named — 내부 표현은 소문자로 정규화된다 (ADR-004 G8).
     if let Token::SpanOpen(attrs) = &tokens[0] {
-        assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Named("red".to_string())));
+        assert_eq!(
+            attrs[0],
+            SpanAttr::Color(ColorVal::Named("red".to_string()))
+        );
     }
     // Hex
     if let Token::SpanOpen(attrs) = &tokens[2] {
-        assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Hex("#FF0000".to_string())));
+        assert_eq!(
+            attrs[0],
+            SpanAttr::Color(ColorVal::Hex("#FF0000".to_string()))
+        );
     }
     // RGB
     if let Token::SpanOpen(attrs) = &tokens[4] {
@@ -176,7 +201,10 @@ fn test_colors() {
     }
     // HEX New Format
     if let Token::SpanOpen(attrs) = &tokens[10] {
-        assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Hex("#AABBCC".to_string())));
+        assert_eq!(
+            attrs[0],
+            SpanAttr::Color(ColorVal::Hex("#AABBCC".to_string()))
+        );
     }
     // Equal Rgb 1
     if let Token::SpanOpen(attrs) = &tokens[12] {
@@ -207,7 +235,10 @@ fn test_code_block() {
     assert_eq!(tokens[1], Token::Newline);
     assert_eq!(tokens[2], Token::Text("fn main() {".to_string()));
     assert_eq!(tokens[3], Token::Newline);
-    assert_eq!(tokens[4], Token::Text("    `[B] this is not bold".to_string()));
+    assert_eq!(
+        tokens[4],
+        Token::Text("    `[B] this is not bold".to_string())
+    );
     assert_eq!(tokens[5], Token::Newline);
     assert_eq!(tokens[6], Token::Text("}".to_string()));
     assert_eq!(tokens[7], Token::Newline);
@@ -331,7 +362,10 @@ fn l2_4_color_name_is_lowercased() {
     let mut lexer = Lexer::new("[C=Red]텍스트[/TC]");
     let tokens = lexer.tokenize();
     if let Token::SpanOpen(attrs) = &tokens[0] {
-        assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Named("red".to_string())));
+        assert_eq!(
+            attrs[0],
+            SpanAttr::Color(ColorVal::Named("red".to_string()))
+        );
     } else {
         panic!("첫 토큰은 SpanOpen 이어야 한다");
     }
@@ -340,7 +374,10 @@ fn l2_4_color_name_is_lowercased() {
     let mut custom = Lexer::new("[MyColor]텍스트[/TC]");
     let custom_tokens = custom.tokenize();
     if let Token::SpanOpen(attrs) = &custom_tokens[0] {
-        assert_eq!(attrs[0], SpanAttr::Color(ColorVal::Named("mycolor".to_string())));
+        assert_eq!(
+            attrs[0],
+            SpanAttr::Color(ColorVal::Named("mycolor".to_string()))
+        );
     } else {
         panic!("첫 토큰은 SpanOpen 이어야 한다");
     }
@@ -358,8 +395,16 @@ fn table_tag_prefix_boundary_is_fixed() {
     // 1) 세 별칭 모두 표 열기로 인식되고, 이름은 구분자 뒤에서만 추출된다.
     let mut lexer = Lexer::new("[TBL]\n[TBL(이름)]\n[TB]");
     let tokens = lexer.tokenize();
-    assert_eq!(tokens[0], Token::TableOpen(None), "TBL 은 이름 없는 표여야 한다: {tokens:?}");
-    assert_eq!(tokens[2], Token::TableOpen(Some("이름".to_string())), "{tokens:?}");
+    assert_eq!(
+        tokens[0],
+        Token::TableOpen(None),
+        "TBL 은 이름 없는 표여야 한다: {tokens:?}"
+    );
+    assert_eq!(
+        tokens[2],
+        Token::TableOpen(Some("이름".to_string())),
+        "{tokens:?}"
+    );
     assert_eq!(tokens[4], Token::TableOpen(None), "{tokens:?}");
 
     // 2) 접두를 넘는 이름은 표가 아니다 (`TBLX` ≠ `TBL`).
@@ -384,7 +429,11 @@ fn broken_table_tag_is_recovered_from_whole_line() {
     for (line, expected) in cases {
         let mut lexer = Lexer::new(line);
         let tokens = lexer.tokenize();
-        assert_eq!(tokens[0], Token::TableOpen(expected), "line={line:?} tokens={tokens:?}");
+        assert_eq!(
+            tokens[0],
+            Token::TableOpen(expected),
+            "line={line:?} tokens={tokens:?}"
+        );
     }
 
     // 닫는 태그: `[` 유실
@@ -398,14 +447,25 @@ fn broken_table_tag_is_not_recovered_mid_line() {
     let mut lexer = Lexer::new("앞 문장 TL] 뒤 문장");
     let tokens = lexer.tokenize();
     assert!(
-        !tokens.iter().any(|t| matches!(t, Token::TableOpen(_) | Token::TableClose)),
+        !tokens
+            .iter()
+            .any(|t| matches!(t, Token::TableOpen(_) | Token::TableClose)),
         "문장 중간 복원 금지: {tokens:?}"
     );
     let joined: String = tokens
         .iter()
-        .filter_map(|t| if let Token::Text(s) = t { Some(s.as_str()) } else { None })
+        .filter_map(|t| {
+            if let Token::Text(s) = t {
+                Some(s.as_str())
+            } else {
+                None
+            }
+        })
         .collect();
-    assert!(joined.contains("TL]"), "깨진 태그는 텍스트로 보존되어야 한다: {joined:?}");
+    assert!(
+        joined.contains("TL]"),
+        "깨진 태그는 텍스트로 보존되어야 한다: {joined:?}"
+    );
 }
 
 /// 각주 태그 표면 고정 — `[FN]` / `[FN 라벨]` / `[/FN]`.
@@ -416,7 +476,9 @@ fn footnote_tags_are_tokenized() {
     assert!(tokens.contains(&Token::FootnoteOpen(None)), "{tokens:?}");
     assert!(tokens.contains(&Token::FootnoteClose), "{tokens:?}");
     assert!(
-        tokens.iter().any(|t| matches!(t, Token::FootnoteOpen(Some("각주 라벨")))),
+        tokens
+            .iter()
+            .any(|t| matches!(t, Token::FootnoteOpen(Some("각주 라벨")))),
         "라벨은 trim 되어야 한다: {tokens:?}"
     );
 }
@@ -428,7 +490,10 @@ fn invalid_header_level_is_lexer_error() {
         let mut lexer = Lexer::new(src);
         let tokens = lexer.tokenize();
         match tokens.first() {
-            Some(Token::Error(crate::error::ParseError::InvalidHeaderLevel { level: got, line })) => {
+            Some(Token::Error(crate::error::ParseError::InvalidHeaderLevel {
+                level: got,
+                line,
+            })) => {
                 assert_eq!(*got, level, "{src:?}");
                 assert_eq!(*line, 1, "{src:?}");
             }
@@ -439,8 +504,14 @@ fn invalid_header_level_is_lexer_error() {
     // 문장 중간의 헤더 태그는 레벨과 무관하게 리터럴 텍스트다 (L2-3).
     let mut inline = Lexer::new("문장 [H7] 리터럴");
     let tokens = inline.tokenize();
-    assert!(tokens.iter().any(|t| *t == Token::Text("[H7]".to_string())), "{tokens:?}");
-    assert!(!tokens.iter().any(|t| matches!(t, Token::Error(_))), "{tokens:?}");
+    assert!(
+        tokens.iter().any(|t| *t == Token::Text("[H7]".to_string())),
+        "{tokens:?}"
+    );
+    assert!(
+        !tokens.iter().any(|t| matches!(t, Token::Error(_))),
+        "{tokens:?}"
+    );
 }
 
 /// 구조적 색상 명세의 값 위반은 렉서 단계에서 오류 토큰이 된다 (Sprint 2).
@@ -452,7 +523,9 @@ fn invalid_color_value_is_lexer_error() {
     assert!(
         matches!(
             tokens.first(),
-            Some(Token::Error(crate::error::ParseError::InvalidColorValue { .. }))
+            Some(Token::Error(
+                crate::error::ParseError::InvalidColorValue { .. }
+            ))
         ),
         "{tokens:?}"
     );

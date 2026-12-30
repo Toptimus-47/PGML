@@ -26,9 +26,9 @@
 //! 운영 코드에서 호출되지 않아 제거했다. 이유: 같은 블록을 두 규칙으로 렌더하면 계약 변경 시
 //! 수정면적이 배가 되고, 두 경로의 출력이 갈라질 위험이 있다.
 
+use crate::process_line::ProcessedLine;
 use pgml::ast::{Block, BlockType, Document, InlineSpan};
 use pgml::lexer::{ColorVal, SpanAttr};
-use crate::process_line::ProcessedLine;
 use pgml::renderer::SpanData;
 use pgml::span::FormatFlags;
 
@@ -41,7 +41,11 @@ impl UIRenderer {
     /// 각 raw_line을 해당 AST 블록에 SourceSpan.start_line 기준으로 매핑한다.
     /// 블록이 없는 라인(빈 줄, 주석 등)은 기본 ProcessedLine으로 채워,
     /// raw_lines와 반환값의 길이가 항상 일치한다.
-    pub fn render_with_raw_lines(&self, doc: &Document, raw_lines: &[String]) -> Vec<ProcessedLine> {
+    pub fn render_with_raw_lines(
+        &self,
+        doc: &Document,
+        raw_lines: &[String],
+    ) -> Vec<ProcessedLine> {
         let mut lines: Vec<ProcessedLine> = Vec::new();
         let mut next_free_line: usize = 0; // start_line=0 블록을 위한 순차 위치
 
@@ -84,9 +88,8 @@ impl UIRenderer {
             if bi < positions.len() && positions[bi].start_line == current_1based {
                 let count = positions[bi].count;
                 // Why: 최상위 블록의 깊이는 0 — 중첩 깊이는 렌더 재귀에서만 증가한다 (ADR-S6 §2.2-4).
-                let mut block_lines = block_to_lines_with_raw(
-                    &doc.blocks[bi], raw_lines, line_no, count, 0,
-                );
+                let mut block_lines =
+                    block_to_lines_with_raw(&doc.blocks[bi], raw_lines, line_no, count, 0);
 
                 // count보다 부족한 경우 빈 줄로 채움
                 while block_lines.len() < count {
@@ -179,10 +182,10 @@ fn attach_footnote_bodies(lines: &mut [ProcessedLine], doc: &Document) {
     }
 
     for line in lines.iter_mut() {
-        let has_ref = line
-            .spans
-            .iter()
-            .any(|s| s.footnote.is_some_and(|i| (i as usize) <= bodies.len() && i > 0));
+        let has_ref = line.spans.iter().any(|s| {
+            s.footnote
+                .is_some_and(|i| (i as usize) <= bodies.len() && i > 0)
+        });
         if !has_ref {
             continue;
         }
@@ -195,7 +198,10 @@ fn attach_footnote_bodies(lines: &mut [ProcessedLine], doc: &Document) {
             let is_marker = span.text.is_empty();
             let idx = span.footnote;
             out.push(span);
-            if is_marker && let Some(i) = idx && let Some(body) = bodies.get((i - 1) as usize) {
+            if is_marker
+                && let Some(i) = idx
+                && let Some(body) = bodies.get((i - 1) as usize)
+            {
                 let text = format!(" {}", body);
                 added.push_str(&text);
                 out.push(SpanData {
@@ -253,9 +259,8 @@ fn block_to_lines_with_raw(
     count: usize,
     depth: u8,
 ) -> Vec<ProcessedLine> {
-    let raw = |offset: usize| -> String {
-        raw_lines.get(raw_idx + offset).cloned().unwrap_or_default()
-    };
+    let raw =
+        |offset: usize| -> String { raw_lines.get(raw_idx + offset).cloned().unwrap_or_default() };
     crate::ui::render_block_with_raw(block, &raw, count, depth)
 }
 
@@ -329,38 +334,41 @@ pub(crate) fn split_inline_by_lines(inline: &[InlineSpan]) -> Vec<Vec<InlineSpan
 
 /// `SpanAttr` 벡터를 `SpanData` 목록으로 변환한다.
 pub(crate) fn inline_spans_to_span_data(inline: &[InlineSpan]) -> Vec<SpanData> {
-    inline.iter().map(|s| {
-        // Why 단일 비트필드인가: 서식 5종은 FormatFlags 하나로 표현한다 (ADR-003 F6=A).
-        //      Sprint 5 이전에는 Highlight/FootnoteRef 를 버려 UI에 표현되지 않았다 (ADR-S5 D1=A).
-        let mut flags = FormatFlags::EMPTY;
-        let mut has_color = false;
-        let mut color = String::new();
-        let mut footnote: Option<u32> = None;
+    inline
+        .iter()
+        .map(|s| {
+            // Why 단일 비트필드인가: 서식 5종은 FormatFlags 하나로 표현한다 (ADR-003 F6=A).
+            //      Sprint 5 이전에는 Highlight/FootnoteRef 를 버려 UI에 표현되지 않았다 (ADR-S5 D1=A).
+            let mut flags = FormatFlags::EMPTY;
+            let mut has_color = false;
+            let mut color = String::new();
+            let mut footnote: Option<u32> = None;
 
-        for attr in &s.attrs {
-            match attr {
-                SpanAttr::Bold => flags.insert(FormatFlags::BOLD),
-                SpanAttr::Italic => flags.insert(FormatFlags::ITALIC),
-                SpanAttr::Underline => flags.insert(FormatFlags::UNDERLINE),
-                SpanAttr::Strikethrough => flags.insert(FormatFlags::STRIKETHROUGH),
-                SpanAttr::Highlight => flags.insert(FormatFlags::HIGHLIGHT),
-                SpanAttr::Color(cv) => {
-                    has_color = true;
-                    color = color_val_to_string(cv);
+            for attr in &s.attrs {
+                match attr {
+                    SpanAttr::Bold => flags.insert(FormatFlags::BOLD),
+                    SpanAttr::Italic => flags.insert(FormatFlags::ITALIC),
+                    SpanAttr::Underline => flags.insert(FormatFlags::UNDERLINE),
+                    SpanAttr::Strikethrough => flags.insert(FormatFlags::STRIKETHROUGH),
+                    SpanAttr::Highlight => flags.insert(FormatFlags::HIGHLIGHT),
+                    SpanAttr::Color(cv) => {
+                        has_color = true;
+                        color = color_val_to_string(cv);
+                    }
+                    SpanAttr::FootnoteRef(idx) => footnote = Some(*idx),
+                    SpanAttr::Link(_) | SpanAttr::Image { .. } => {}
                 }
-                SpanAttr::FootnoteRef(idx) => footnote = Some(*idx),
-                SpanAttr::Link(_) | SpanAttr::Image { .. } => {}
             }
-        }
 
-        SpanData {
-            text: s.text.clone(),
-            flags,
-            has_color,
-            color,
-            footnote,
-        }
-    }).collect()
+            SpanData {
+                text: s.text.clone(),
+                flags,
+                has_color,
+                color,
+                footnote,
+            }
+        })
+        .collect()
 }
 
 /// `ColorVal`을 CSS 스타일 색상 문자열로 변환한다.
@@ -413,8 +421,14 @@ mod tests {
     #[test]
     fn test_render_heading() {
         let doc = make_doc(vec![
-            Block::new(BlockType::Heading { level: 1, inline: make_inline("Title") }),
-            Block::new(BlockType::Heading { level: 3, inline: make_inline("Subtitle") }),
+            Block::new(BlockType::Heading {
+                level: 1,
+                inline: make_inline("Title"),
+            }),
+            Block::new(BlockType::Heading {
+                level: 3,
+                inline: make_inline("Subtitle"),
+            }),
         ]);
         let lines = render_ui(&doc);
         assert_eq!(lines.len(), 2);
@@ -425,9 +439,9 @@ mod tests {
 
     #[test]
     fn test_render_paragraph() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::Paragraph { inline: make_inline("Hello, PGML!") }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::Paragraph {
+            inline: make_inline("Hello, PGML!"),
+        })]);
         let lines = render_ui(&doc);
         assert_eq!(lines.len(), 1);
         assert!(!lines[0].is_special);
@@ -437,9 +451,24 @@ mod tests {
     #[test]
     fn test_render_multiline_paragraph() {
         let inline = vec![
-            InlineSpan::new("첫 번째 줄").with_span(pgml::ast::SourceSpan { start_line: 1, start_col: 0, end_line: 1, end_col: 0 }),
-            InlineSpan::new(" ").with_span(pgml::ast::SourceSpan { start_line: 1, start_col: 0, end_line: 1, end_col: 0 }),
-            InlineSpan::new("두 번째 줄").with_span(pgml::ast::SourceSpan { start_line: 2, start_col: 0, end_line: 2, end_col: 0 }),
+            InlineSpan::new("첫 번째 줄").with_span(pgml::ast::SourceSpan {
+                start_line: 1,
+                start_col: 0,
+                end_line: 1,
+                end_col: 0,
+            }),
+            InlineSpan::new(" ").with_span(pgml::ast::SourceSpan {
+                start_line: 1,
+                start_col: 0,
+                end_line: 1,
+                end_col: 0,
+            }),
+            InlineSpan::new("두 번째 줄").with_span(pgml::ast::SourceSpan {
+                start_line: 2,
+                start_col: 0,
+                end_line: 2,
+                end_col: 0,
+            }),
         ];
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let lines = render_ui(&doc);
@@ -450,12 +479,10 @@ mod tests {
 
     #[test]
     fn test_render_code_block() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::CodeBlock {
-                language: Some("rust".to_string()),
-                code: "fn main() {}".to_string(),
-            }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::CodeBlock {
+            language: Some("rust".to_string()),
+            code: "fn main() {}".to_string(),
+        })]);
         let lines = render_ui(&doc);
         // Why: 코드 블록은 여는 줄 + 본문 줄 + 닫는 줄을 점유한다 (ADR-S6F §3.4, F11).
         assert_eq!(lines.len(), 3, "여는 줄 1 + 본문 1 + 닫는 줄 1");
@@ -476,39 +503,51 @@ mod tests {
     #[test]
     fn test_render_unordered_list() {
         let items = vec![
-            pgml::ast::ListItem::new(vec![
-                Block::new(BlockType::Paragraph { inline: make_inline("Item 1") }),
-            ]),
-            pgml::ast::ListItem::new(vec![
-                Block::new(BlockType::Paragraph { inline: make_inline("Item 2") }),
-            ]),
+            pgml::ast::ListItem::new(vec![Block::new(BlockType::Paragraph {
+                inline: make_inline("Item 1"),
+            })]),
+            pgml::ast::ListItem::new(vec![Block::new(BlockType::Paragraph {
+                inline: make_inline("Item 2"),
+            })]),
         ];
-        let doc = make_doc(vec![Block::new(BlockType::List { ordered: false, items })]);
+        let doc = make_doc(vec![Block::new(BlockType::List {
+            ordered: false,
+            items,
+        })]);
         let lines = render_ui(&doc);
         assert_eq!(lines.len(), 2);
         assert!(lines[0].is_unordered_list);
         assert!(!lines[0].is_ordered_list);
         assert_eq!(lines[0].clean_text, "Item 1");
         // spans가 비어 있지 않은지 검증 (회귀 방지)
-        assert!(!lines[0].spans.is_empty(), "List item spans must not be empty");
+        assert!(
+            !lines[0].spans.is_empty(),
+            "List item spans must not be empty"
+        );
         assert_eq!(lines[0].spans[0].text, "Item 1");
         assert!(!lines[0].spans[0].flags.contains(FormatFlags::BOLD));
     }
 
     #[test]
     fn test_render_ordered_list() {
-        let items = vec![
-            pgml::ast::ListItem::new(vec![
-                Block::new(BlockType::Paragraph { inline: make_inline("First") }),
-            ]),
-        ];
-        let doc = make_doc(vec![Block::new(BlockType::List { ordered: true, items })]);
+        let items = vec![pgml::ast::ListItem::new(vec![Block::new(
+            BlockType::Paragraph {
+                inline: make_inline("First"),
+            },
+        )])];
+        let doc = make_doc(vec![Block::new(BlockType::List {
+            ordered: true,
+            items,
+        })]);
         let lines = render_ui(&doc);
         assert_eq!(lines.len(), 1);
         assert!(lines[0].is_ordered_list);
         assert_eq!(lines[0].ordered_list_index, 1);
         // spans가 비어 있지 않은지 검증 (회귀 방지)
-        assert!(!lines[0].spans.is_empty(), "List item spans must not be empty");
+        assert!(
+            !lines[0].spans.is_empty(),
+            "List item spans must not be empty"
+        );
         assert_eq!(lines[0].spans[0].text, "First");
     }
 
@@ -519,12 +558,13 @@ mod tests {
             InlineSpan::new("Bold ").with_attrs(vec![SpanAttr::Bold]),
             InlineSpan::new("and Normal"),
         ];
-        let items = vec![
-            pgml::ast::ListItem::new(vec![
-                Block::new(BlockType::Paragraph { inline }),
-            ]),
-        ];
-        let doc = make_doc(vec![Block::new(BlockType::List { ordered: false, items })]);
+        let items = vec![pgml::ast::ListItem::new(vec![Block::new(
+            BlockType::Paragraph { inline },
+        )])];
+        let doc = make_doc(vec![Block::new(BlockType::List {
+            ordered: false,
+            items,
+        })]);
         let lines = render_ui(&doc);
         assert_eq!(lines.len(), 1);
         assert!(lines[0].is_unordered_list);
@@ -542,13 +582,11 @@ mod tests {
 
     #[test]
     fn test_render_blockquote() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::BlockQuote {
-                children: vec![
-                    Block::new(BlockType::Paragraph { inline: make_inline("인용문입니다.") }),
-                ],
-            }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::BlockQuote {
+            children: vec![Block::new(BlockType::Paragraph {
+                inline: make_inline("인용문입니다."),
+            })],
+        })]);
         let lines = render_ui(&doc);
         assert_eq!(lines.len(), 1);
         assert!(lines[0].is_blockquote);
@@ -556,15 +594,14 @@ mod tests {
 
     #[test]
     fn test_render_table() {
-        let rows = vec![
-            pgml::ast::TableRow::new(vec![
-                pgml::ast::TableCell::new(make_inline("A1")),
-                pgml::ast::TableCell::new(make_inline("B1")),
-            ]),
-        ];
-        let doc = make_doc(vec![
-            Block::new(BlockType::Table { name: Some("TestTable".to_string()), rows }),
-        ]);
+        let rows = vec![pgml::ast::TableRow::new(vec![
+            pgml::ast::TableCell::new(make_inline("A1")),
+            pgml::ast::TableCell::new(make_inline("B1")),
+        ])];
+        let doc = make_doc(vec![Block::new(BlockType::Table {
+            name: Some("TestTable".to_string()),
+            rows,
+        })]);
         let lines = render_ui(&doc);
         assert!(lines.len() >= 3);
         assert!(lines[0].is_table_start);
@@ -593,9 +630,8 @@ mod tests {
     #[test]
     fn test_color_conversion() {
         let inline = vec![
-            InlineSpan::new("Red text").with_attrs(vec![
-                SpanAttr::Color(ColorVal::Named("red".to_string())),
-            ]),
+            InlineSpan::new("Red text")
+                .with_attrs(vec![SpanAttr::Color(ColorVal::Named("red".to_string()))]),
         ];
         let doc = make_doc(vec![Block::new(BlockType::Paragraph { inline })]);
         let lines = render_ui(&doc);
@@ -617,7 +653,11 @@ mod tests {
             "Highlight 가 SpanData 비트로 전달되어야 함"
         );
         assert_eq!(lines[0].spans[0].footnote, None);
-        assert_eq!(lines[0].spans[1].footnote, Some(2), "FootnoteRef 번호가 전달되어야 함");
+        assert_eq!(
+            lines[0].spans[1].footnote,
+            Some(2),
+            "FootnoteRef 번호가 전달되어야 함"
+        );
         assert!(!lines[0].spans[1].flags.contains(FormatFlags::HIGHLIGHT));
         // 원문 무변형 (ADR-004 G7)
         assert_eq!(lines[0].spans[0].text, "주의");
@@ -626,14 +666,12 @@ mod tests {
 
     #[test]
     fn test_footnote_rendered_as_special_line() {
-        let doc = make_doc(vec![
-            Block::new(BlockType::Footnote {
-                label: Some("note1".to_string()),
-                children: vec![
-                    Block::new(BlockType::Paragraph { inline: make_inline("각주 내용") }),
-                ],
-            }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::Footnote {
+            label: Some("note1".to_string()),
+            children: vec![Block::new(BlockType::Paragraph {
+                inline: make_inline("각주 내용"),
+            })],
+        })]);
         let lines = render_ui(&doc);
         assert_eq!(lines.len(), 1);
         assert!(lines[0].is_special);
@@ -644,8 +682,13 @@ mod tests {
     fn test_render_with_raw_lines_parity() {
         // render_with_raw_lines는 raw_lines와 같은 길이의 Vec을 반환해야 함
         let doc = make_doc(vec![
-            Block::new(BlockType::Heading { level: 1, inline: make_inline("Title") }),
-            Block::new(BlockType::Paragraph { inline: make_inline("Hello") }),
+            Block::new(BlockType::Heading {
+                level: 1,
+                inline: make_inline("Title"),
+            }),
+            Block::new(BlockType::Paragraph {
+                inline: make_inline("Hello"),
+            }),
         ]);
         let raw = vec!["[H1] Title".to_string(), "Hello".to_string()];
         let result = UIRenderer.render_with_raw_lines(&doc, &raw);
@@ -655,9 +698,10 @@ mod tests {
     #[test]
     fn test_render_with_raw_lines_extra_raw() {
         // raw_lines가 블록보다 많으면 남은 라인은 기본 ProcessedLine으로 채워짐
-        let doc = make_doc(vec![
-            Block::new(BlockType::Heading { level: 1, inline: make_inline("Title") }),
-        ]);
+        let doc = make_doc(vec![Block::new(BlockType::Heading {
+            level: 1,
+            inline: make_inline("Title"),
+        })]);
         let raw = vec!["[H1] Title".to_string(), "extra line".to_string()];
         let result = UIRenderer.render_with_raw_lines(&doc, &raw);
         assert_eq!(result.len(), 2);
@@ -672,19 +716,41 @@ mod tests {
         let rows: Vec<pgml::ast::TableRow> = (0..5)
             .map(|i| {
                 pgml::ast::TableRow::new(vec![pgml::ast::TableCell::new(make_inline(&format!(
-                    "r{}", i
+                    "r{}",
+                    i
                 )))])
             })
             .collect();
         // 표: count = 2 + 5 = 7 → 1~7 라인 점유
-        let block0 = Block::new(BlockType::Table { name: None, rows })
-            .with_span(pgml::ast::SourceSpan { start_line: 1, start_col: 0, end_line: 1, end_col: 0 });
+        let block0 =
+            Block::new(BlockType::Table { name: None, rows }).with_span(pgml::ast::SourceSpan {
+                start_line: 1,
+                start_col: 0,
+                end_line: 1,
+                end_col: 0,
+            });
         // stale: 표가 이미 지나간 라인(2)을 가리킴
-        let block1 = Block::new(BlockType::Heading { level: 2, inline: make_inline("Stale") })
-            .with_span(pgml::ast::SourceSpan { start_line: 2, start_col: 0, end_line: 2, end_col: 0 });
+        let block1 = Block::new(BlockType::Heading {
+            level: 2,
+            inline: make_inline("Stale"),
+        })
+        .with_span(pgml::ast::SourceSpan {
+            start_line: 2,
+            start_col: 0,
+            end_line: 2,
+            end_col: 0,
+        });
         // 정상: 표 이후 라인(8)에서 렌더링되어야 함
-        let block2 = Block::new(BlockType::Heading { level: 3, inline: make_inline("Last") })
-            .with_span(pgml::ast::SourceSpan { start_line: 8, start_col: 0, end_line: 8, end_col: 0 });
+        let block2 = Block::new(BlockType::Heading {
+            level: 3,
+            inline: make_inline("Last"),
+        })
+        .with_span(pgml::ast::SourceSpan {
+            start_line: 8,
+            start_col: 0,
+            end_line: 8,
+            end_col: 0,
+        });
         let doc = make_doc(vec![block0, block1, block2]);
 
         let raw: Vec<String> = (0..10).map(|i| format!("line{}", i)).collect();
@@ -701,12 +767,8 @@ mod tests {
     #[test]
     fn test_block_raw_line_count_table() {
         let rows = vec![
-            pgml::ast::TableRow::new(vec![
-                pgml::ast::TableCell::new(make_inline("A")),
-            ]),
-            pgml::ast::TableRow::new(vec![
-                pgml::ast::TableCell::new(make_inline("B")),
-            ]),
+            pgml::ast::TableRow::new(vec![pgml::ast::TableCell::new(make_inline("A"))]),
+            pgml::ast::TableRow::new(vec![pgml::ast::TableCell::new(make_inline("B"))]),
         ];
         let block = Block::new(BlockType::Table { name: None, rows });
         assert_eq!(block_raw_line_count(&block), 4); // 2 + 2 rows
@@ -745,7 +807,10 @@ mod tests {
         })]);
         let lines = UIRenderer.render_with_raw_lines(&doc, &raw);
         assert!(!lines[0].is_comment);
-        assert!(lines[1].is_comment, "주석 라인은 is_comment 여야 화면에 보인다");
+        assert!(
+            lines[1].is_comment,
+            "주석 라인은 is_comment 여야 화면에 보인다"
+        );
         assert!(lines[2].is_comment, "선행 공백이 있는 주석도 인식한다");
         assert_eq!(lines[1].clean_text, "// 설명 주석");
     }

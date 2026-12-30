@@ -307,10 +307,7 @@ impl EditorHandlers {
                     ui.set_toast_message(
                         self.tr_fmt(
                             "toast.export_parse_failed",
-                            &[
-                                ("format", "PDF".to_string()),
-                                ("error", e.to_string()),
-                            ],
+                            &[("format", "PDF".to_string()), ("error", e.to_string())],
                         )
                         .into(),
                     );
@@ -390,7 +387,8 @@ impl EditorHandlers {
             Ok(content) => match std::fs::write(&path, content) {
                 Ok(_) => {
                     ui.set_toast_message(
-                        self.tr_fmt("toast.export_done", &[("format", label)]).into(),
+                        self.tr_fmt("toast.export_done", &[("format", label)])
+                            .into(),
                     );
                     ui.set_show_toast(true);
                 }

@@ -2,11 +2,11 @@
 //!
 //! `ActiveAttrs`와 `StopReason`은 인라인 파싱 중 스타일 상태와 종료 원인을 추적한다.
 
-use crate::error::ParseError;
+use super::Parser;
 use crate::ast::{InlineSpan, SourceSpan};
+use crate::error::ParseError;
 use crate::lexer::{ColorVal, SpanAttr, Token};
 use crate::span::FormatFlags;
-use super::Parser;
 
 /// 인라인 서식(Bold/Italic/...)의 현재 활성 상태를 추적하는 누산기.
 ///
@@ -115,12 +115,24 @@ impl ActiveAttrs {
     /// 순서를 바꾸면 렌더 결과 문자열이 달라져 기존 테스트·정본 표기가 흔들린다 — 변경 금지.
     pub(crate) fn to_vec(&self) -> Vec<SpanAttr> {
         let mut v = Vec::new();
-        if self.flags.contains(FormatFlags::BOLD) { v.push(SpanAttr::Bold); }
-        if self.flags.contains(FormatFlags::ITALIC) { v.push(SpanAttr::Italic); }
-        if self.flags.contains(FormatFlags::UNDERLINE) { v.push(SpanAttr::Underline); }
-        if self.flags.contains(FormatFlags::STRIKETHROUGH) { v.push(SpanAttr::Strikethrough); }
-        if self.flags.contains(FormatFlags::HIGHLIGHT) { v.push(SpanAttr::Highlight); }
-        if let Some(c) = &self.color { v.push(SpanAttr::Color(c.clone())); }
+        if self.flags.contains(FormatFlags::BOLD) {
+            v.push(SpanAttr::Bold);
+        }
+        if self.flags.contains(FormatFlags::ITALIC) {
+            v.push(SpanAttr::Italic);
+        }
+        if self.flags.contains(FormatFlags::UNDERLINE) {
+            v.push(SpanAttr::Underline);
+        }
+        if self.flags.contains(FormatFlags::STRIKETHROUGH) {
+            v.push(SpanAttr::Strikethrough);
+        }
+        if self.flags.contains(FormatFlags::HIGHLIGHT) {
+            v.push(SpanAttr::Highlight);
+        }
+        if let Some(c) = &self.color {
+            v.push(SpanAttr::Color(c.clone()));
+        }
         v
     }
 }
@@ -137,8 +149,17 @@ pub(crate) enum StopReason {
 /// 현재 텍스트 버퍼를 `ActiveAttrs`와 함께 `InlineSpan`으로 플러시한다.
 fn flush(current_text: &mut String, active: &ActiveAttrs, out: &mut Vec<InlineSpan>, line_no: u32) {
     if !current_text.is_empty() {
-        let span = SourceSpan { start_line: line_no, start_col: 0, end_line: line_no, end_col: 0 };
-        out.push(InlineSpan::new(std::mem::take(current_text)).with_attrs(active.to_vec()).with_span(span));
+        let span = SourceSpan {
+            start_line: line_no,
+            start_col: 0,
+            end_line: line_no,
+            end_col: 0,
+        };
+        out.push(
+            InlineSpan::new(std::mem::take(current_text))
+                .with_attrs(active.to_vec())
+                .with_span(span),
+        );
     }
 }
 
@@ -207,7 +228,11 @@ impl<'a> Parser<'a> {
                     let ln = self.line_no;
                     flush(&mut current_text, &active, out, ln);
                     active.apply_close(tag.as_deref()).map_err(|m| {
-                        ParseError::MismatchedCloseTag { expected: m.expected, found: m.found, line: ln }
+                        ParseError::MismatchedCloseTag {
+                            expected: m.expected,
+                            found: m.found,
+                            line: ln,
+                        }
                     })?;
                     self.bump();
                 }
@@ -220,32 +245,37 @@ impl<'a> Parser<'a> {
                     let mut fn_inline = Vec::new();
                     let stop = self.collect_inline_run(&mut fn_inline, true)?;
                     if !matches!(stop, StopReason::FootnoteClose) {
-                        return Err(ParseError::UnclosedTag { tag: "fn".to_string(), start_line: self.line_no });
+                        return Err(ParseError::UnclosedTag {
+                            tag: "fn".to_string(),
+                            start_line: self.line_no,
+                        });
                     }
 
                     let idx = (self.footnotes.len() + 1) as u32;
-                    self.footnotes.push(
-                        crate::ast::Block::new(
-                            crate::ast::BlockType::Footnote {
-                                label,
-                                children: vec![
-                                    crate::ast::Block::new(
-                                        crate::ast::BlockType::Paragraph { inline: fn_inline },
-                                    ),
-                                ],
-                            },
-                        ),
-                    );
+                    self.footnotes
+                        .push(crate::ast::Block::new(crate::ast::BlockType::Footnote {
+                            label,
+                            children: vec![crate::ast::Block::new(
+                                crate::ast::BlockType::Paragraph { inline: fn_inline },
+                            )],
+                        }));
                     out.push(
                         InlineSpan::new("")
                             .with_attrs(vec![SpanAttr::FootnoteRef(idx)])
-                            .with_span(SourceSpan { start_line: ln, start_col: 0, end_line: ln, end_col: 0 }),
+                            .with_span(SourceSpan {
+                                start_line: ln,
+                                start_col: 0,
+                                end_line: ln,
+                                end_col: 0,
+                            }),
                     );
                 }
                 Some(Token::Comment(_)) => {
                     self.bump();
                 }
-                Some(Token::CodeBlockClose) | Some(Token::TableClose) | Some(Token::FootnoteClose) => {
+                Some(Token::CodeBlockClose)
+                | Some(Token::TableClose)
+                | Some(Token::FootnoteClose) => {
                     let found = match tok {
                         Some(Token::CodeBlockClose) => "[/CD]",
                         Some(Token::TableClose) => "[/TL]",

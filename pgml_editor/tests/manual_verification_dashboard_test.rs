@@ -145,7 +145,10 @@ fn render_dashboard(ledger_json: &str, template: &str, criteria_markdown: &str) 
         "템플릿의 데이터 주입 지점이 정확히 1개여야 한다(현재 {token_count}개) — \
          주입이 빠지면 대시보드가 빈 화면이 된다"
     );
-    template.replace(PAYLOAD_TOKEN, &payload_from_ledger(ledger_json, criteria_markdown))
+    template.replace(
+        PAYLOAD_TOKEN,
+        &payload_from_ledger(ledger_json, criteria_markdown),
+    )
 }
 
 /// 두 문자열의 첫 차이 지점을 사람이 읽을 수 있는 형태로 돌려준다.
@@ -275,7 +278,10 @@ fn criteria_html(markdown: &str) -> String {
                 i += 1;
             }
             i += 1; // 닫는 펜스
-            out.push_str(&format!("<pre class=\"crit-code\">{}</pre>\n", escape_html(&body)));
+            out.push_str(&format!(
+                "<pre class=\"crit-code\">{}</pre>\n",
+                escape_html(&body)
+            ));
             continue;
         }
 
@@ -566,10 +572,7 @@ fn criteria_html_has_no_unconverted_markdown() {
         !html.lines().any(|line| line.trim_start().starts_with('|')),
         "변환되지 않은 표 행이 남았다 — 표 문법이 바뀌었는지 확인하라"
     );
-    assert!(
-        !html.contains("```"),
-        "변환되지 않은 코드 펜스가 남았다"
-    );
+    assert!(!html.contains("```"), "변환되지 않은 코드 펜스가 남았다");
     assert!(
         html.matches("<h").count() >= 10,
         "기준서 제목이 충분히 변환되지 않았다(현재 {}개) — 절이 사라지면 앵커도 사라진다",

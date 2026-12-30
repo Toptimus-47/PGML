@@ -53,9 +53,10 @@ fn s7_3a_format_preserves_structure_on_all_fixtures() {
     for name in FIXTURES {
         let source = load_fixture(name);
         let formatted = format_source(&source);
-        let before = parse_pgml(&source).unwrap_or_else(|e| panic!("원문 파싱 실패 {}: {}", name, e));
-        let after = parse_pgml(&formatted)
-            .unwrap_or_else(|e| panic!("포맷 후 파싱 실패 {}: {}", name, e));
+        let before =
+            parse_pgml(&source).unwrap_or_else(|e| panic!("원문 파싱 실패 {}: {}", name, e));
+        let after =
+            parse_pgml(&formatted).unwrap_or_else(|e| panic!("포맷 후 파싱 실패 {}: {}", name, e));
         assert!(
             trailing_ws_insensitive_eq(&before, &after),
             "구조 항등 위반: {}\n--- formatted ---\n{:?}",
@@ -69,7 +70,10 @@ fn s7_3a_format_preserves_structure_on_all_fixtures() {
 fn s7_3a_stress_fixture_exercises_normalization() {
     let source = load_fixture("sample_format_stress.pgml");
     let formatted = format_source(&source);
-    assert_ne!(formatted, source, "스트레스 픽스처는 규칙이 실제로 작동해야 한다");
+    assert_ne!(
+        formatted, source,
+        "스트레스 픽스처는 규칙이 실제로 작동해야 한다"
+    );
     assert!(
         !formatted.starts_with('\n'),
         "규칙 4: 파일 선두 빈 줄이 제거되어야 한다"

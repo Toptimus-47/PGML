@@ -43,7 +43,10 @@ pub enum SpanAttr {
     /// (확장 예약) PGML 명세에 아직 링크 문법이 없어 현재 파서는 생성하지 않음.
     Link(String),
     /// (확장 예약) PGML 명세에 아직 이미지 문법이 없어 현재 파서는 생성하지 않음.
-    Image { src: String, alt: String },
+    Image {
+        src: String,
+        alt: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -56,15 +59,21 @@ pub enum Token<'a> {
     HorizontalRule,
     /// 순서 없는 목록 표식. `indent` = 선행 들여쓰기 깊이(0-based, `MAX_NEST_DEPTH` 클램프).
     /// Why: 자식/조상 판정은 parser 가 깊이 비교만으로 수행하게 하고 lexer 는 판정하지 않는다 (ADR-S6 §2.1).
-    UnorderedList { indent: u8 },
+    UnorderedList {
+        indent: u8,
+    },
     /// 순서 있는 목록 표식. `indent` 규칙은 `UnorderedList` 와 동일하다.
-    OrderedList { indent: u8 },
+    OrderedList {
+        indent: u8,
+    },
     /// 인용문 표식. `indent` 규칙은 `UnorderedList` 와 동일하다.
-    BlockQuote { indent: u8 },
+    BlockQuote {
+        indent: u8,
+    },
     SpanOpen(Vec<SpanAttr>),
     SpanClose(Option<String>), // None 이면 [/TC], Some(tag) 이면 [/B] 등 개별 닫기
     CodeBlockOpen(Option<String>), // [CD rust]
-    CodeBlockClose,                 // [/CD]
+    CodeBlockClose,            // [/CD]
     Text(String),              // 이스케이프가 반영된 텍스트
     Escaped(String),           // 백틱(`) 이스케이프 문자. 다음 문자를 리터럴로 처리
     Newline,
@@ -91,7 +100,11 @@ pub struct Lexer<'a> {
 
 impl<'a> Lexer<'a> {
     pub fn new(input: &'a str) -> Self {
-        Lexer { input, position: 0, in_code_block: false }
+        Lexer {
+            input,
+            position: 0,
+            in_code_block: false,
+        }
     }
 
     /// 현재 위치(0-based byte offset)까지의 개행 수로 1-based 줄 번호를 계산한다.
@@ -146,9 +159,7 @@ impl<'a> Lexer<'a> {
         let at_line_start = self.at_line_start();
 
         // 2-1~2-3. 목록·인용 표식 (list) — 라인 시작(선행 공백·탭 허용)에서 유효하다 (§1.5.2).
-        if at_line_start
-            && let Some(tok) = self.next_list_marker()
-        {
+        if at_line_start && let Some(tok) = self.next_list_marker() {
             return Some(tok);
         }
 
@@ -204,9 +215,7 @@ impl<'a> Lexer<'a> {
 
         // 5.1. WYSIWYG 표(Table) 태그 복원 파싱 (table)
         // 표를 편집할 때 괄호가 잠시 지워져도 표가 유지되도록 함
-        if at_line_start
-            && let Some(tok) = self.next_broken_table_tag()
-        {
+        if at_line_start && let Some(tok) = self.next_broken_table_tag() {
             return Some(tok);
         }
 
@@ -233,14 +242,14 @@ impl<'a> Lexer<'a> {
         }
 
         // 코드 블록 감지 (라인 시작에서만 유효: §1.3 G1) (code)
-        if let Some(tok) = self.parse_code_block_open(inner, trimmed, &upper, consumed, is_line_start) {
+        if let Some(tok) =
+            self.parse_code_block_open(inner, trimmed, &upper, consumed, is_line_start)
+        {
             return Some(tok);
         }
 
         // 표(Table) 태그 감지 (라인 시작에서만 유효) (table)
-        if is_line_start
-            && let Some(tok) = self.parse_table_tag(trimmed, &upper, consumed)
-        {
+        if is_line_start && let Some(tok) = self.parse_table_tag(trimmed, &upper, consumed) {
             return Some(tok);
         }
 
@@ -317,6 +326,9 @@ impl<'a> Lexer<'a> {
         // [H0]/[H7]~[H9] — 명세상 헤더 레벨은 1~6. (Sprint 2) 유령 variant를 실검증으로 승격.
         let line = self.current_line();
         self.position += consumed;
-        Some(Token::Error(ParseError::InvalidHeaderLevel { level: level as u8, line }))
+        Some(Token::Error(ParseError::InvalidHeaderLevel {
+            level: level as u8,
+            line,
+        }))
     }
 }

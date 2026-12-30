@@ -21,7 +21,9 @@ pub fn leading_ws(line: &str) -> &str {
 /// Why: 정본은 `#. ` 이지만 `# ` 도 관용 표기로 인정한다(ADR-004 G13, 명세 §1.5).
 pub fn list_marker(line: &str) -> Option<&'static str> {
     let rest = &line[leading_ws_len(line)..];
-    ["#. ", "- ", "* ", "# "].into_iter().find(|m| rest.starts_with(m))
+    ["#. ", "- ", "* ", "# "]
+        .into_iter()
+        .find(|m| rest.starts_with(m))
 }
 
 /// 목록 항목의 본문(마커 이후)이 비어 있는지.
@@ -66,7 +68,11 @@ pub fn insert_tab(line: &str, cursor: usize) -> Option<(String, usize)> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SplitResult {
     /// 새 줄을 만든다. `next_caret` 은 새 줄에서 캐럿이 놓일 바이트 위치(승계 접두부 끝).
-    Split { current: String, next: String, next_caret: usize },
+    Split {
+        current: String,
+        next: String,
+        next_caret: usize,
+    },
     /// 빈 목록 항목에서 Enter — 새 줄 없이 **목록 탈출**(마커 제거 + 깊이 1단계 감소).
     ExitList { current: String },
 }
@@ -89,7 +95,9 @@ pub fn split_line(line: &str, cursor: usize) -> SplitResult {
             .strip_prefix('\t')
             .or_else(|| ws.strip_prefix("    "))
             .unwrap_or(ws);
-        return SplitResult::ExitList { current: reduced.to_string() };
+        return SplitResult::ExitList {
+            current: reduced.to_string(),
+        };
     }
 
     let marker_end = leading_ws_len(line) + list_marker(line).map_or(0, |m| m.len());
@@ -157,7 +165,11 @@ mod tests {
     fn split_carries_leading_whitespace() {
         let r = split_line("\t\t항목 본문", "\t\t".len() + "항목".len());
         match r {
-            SplitResult::Split { current, next, next_caret } => {
+            SplitResult::Split {
+                current,
+                next,
+                next_caret,
+            } => {
                 assert_eq!(current, "\t\t항목");
                 assert_eq!(next, "\t\t 본문");
                 assert_eq!(next_caret, 2);
@@ -171,7 +183,11 @@ mod tests {
         let line = "\t- 항목";
         let r = split_line(line, line.len());
         match r {
-            SplitResult::Split { current, next, next_caret } => {
+            SplitResult::Split {
+                current,
+                next,
+                next_caret,
+            } => {
                 assert_eq!(current, "\t- 항목");
                 assert_eq!(next, "\t- ");
                 assert_eq!(next_caret, "\t- ".len());
@@ -186,7 +202,9 @@ mod tests {
         let r = split_line("\t\t- ", 4);
         assert_eq!(
             r,
-            SplitResult::ExitList { current: "\t".to_string() },
+            SplitResult::ExitList {
+                current: "\t".to_string()
+            },
             "마커 제거 + 깊이 1단계 감소"
         );
     }
@@ -194,7 +212,11 @@ mod tests {
     #[test]
     fn insert_tab_only_inside_leading_whitespace() {
         assert_eq!(insert_tab("\t- a", 1), Some(("\t\t- a".to_string(), 2)));
-        assert_eq!(insert_tab("abc", 1), None, "본문 안에서는 깊이를 바꾸지 않는다");
+        assert_eq!(
+            insert_tab("abc", 1),
+            None,
+            "본문 안에서는 깊이를 바꾸지 않는다"
+        );
         assert_eq!(insert_tab("\t- a", 3), None);
     }
 

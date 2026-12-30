@@ -2,7 +2,7 @@
 //!
 //! pgml 코어 크레이트의 [`pgml::span::SpanData`]와 [`pgml::span::CellData`]를 참조한다.
 
-use pgml::span::{SpanData, CellData};
+use pgml::span::{CellData, SpanData};
 
 /// UI 렌더링 파이프라인의 최종 출력 단위.
 ///

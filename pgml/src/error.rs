@@ -13,13 +13,21 @@ use thiserror::Error;
 pub enum ParseError {
     /// 여는 태그에 대응하는 닫는 태그가 끝까지 발견되지 않은 경우.
     /// 예: `[CD]`, `[fn]`, `[TL]` 등이 파일 끝까지 닫히지 않음.
-    #[error("{start_line}번째 줄에서 시작된 '[{tag}]' 태그가 닫히지 않았습니다. '[/{tag}]'를 추가해주세요.")]
+    #[error(
+        "{start_line}번째 줄에서 시작된 '[{tag}]' 태그가 닫히지 않았습니다. '[/{tag}]'를 추가해주세요."
+    )]
     UnclosedTag { tag: String, start_line: u32 },
 
     /// 닫는 태그가 현재 열려 있는 태그와 일치하지 않는 경우.
     /// 예: `[B]`가 열려 있는데 `[/I]`로 닫으려는 경우.
-    #[error("{line}번째 줄: '[/{found}]' 태그를 찾았지만, 현재 닫아야 할 태그는 '[/{expected}]'입니다.")]
-    MismatchedCloseTag { expected: String, found: String, line: u32 },
+    #[error(
+        "{line}번째 줄: '[/{found}]' 태그를 찾았지만, 현재 닫아야 할 태그는 '[/{expected}]'입니다."
+    )]
+    MismatchedCloseTag {
+        expected: String,
+        found: String,
+        line: u32,
+    },
 
     /// 헤더 레벨이 1~6 범위를 벗어난 경우.
     #[error("{line}번째 줄: 헤더 레벨은 1~6 사이여야 하지만 {level}입니다.")]
@@ -31,7 +39,11 @@ pub enum ParseError {
 
     /// 예상한 토큰과 실제로 발견된 토큰이 다른 경우 (일반적인 파싱 오류).
     #[error("{line}번째 줄: '{expected}'가 필요하지만 '{found}'을(를) 발견했습니다.")]
-    UnexpectedToken { expected: String, found: String, line: u32 },
+    UnexpectedToken {
+        expected: String,
+        found: String,
+        line: u32,
+    },
 }
 
 impl ParseError {
@@ -45,7 +57,12 @@ impl ParseError {
             ParseError::InvalidColorValue { line, .. } => *line,
             ParseError::UnexpectedToken { line, .. } => *line,
         };
-        SourceSpan { start_line: line, start_col: 0, end_line: line, end_col: 0 }
+        SourceSpan {
+            start_line: line,
+            start_col: 0,
+            end_line: line,
+            end_col: 0,
+        }
     }
 }
 
@@ -80,7 +97,10 @@ mod tests {
 
     #[test]
     fn test_unclosed_tag_message_is_user_friendly() {
-        let err = ParseError::UnclosedTag { tag: "CD".to_string(), start_line: 3 };
+        let err = ParseError::UnclosedTag {
+            tag: "CD".to_string(),
+            start_line: 3,
+        };
         let msg = err.to_string();
         assert!(msg.contains("3번째 줄"));
         assert!(msg.contains("[CD]"));
@@ -110,7 +130,10 @@ mod tests {
 
     #[test]
     fn test_parse_error_span_maps_to_source_span() {
-        let err = ParseError::InvalidColorValue { value: "#ZZZZZZ".to_string(), line: 7 };
+        let err = ParseError::InvalidColorValue {
+            value: "#ZZZZZZ".to_string(),
+            line: 7,
+        };
         let span = err.span();
         assert_eq!(span.start_line, 7);
         assert_eq!(span.end_line, 7);

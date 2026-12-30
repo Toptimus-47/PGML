@@ -25,8 +25,8 @@ use crate::autosave::{
 use crate::handlers::history::History;
 use crate::i18n::{self, Locale};
 use crate::paths::PgmlPaths;
-use crate::recent::RecentStore;
 use crate::process_line::ProcessedLine;
+use crate::recent::RecentStore;
 use crate::ui_renderer::UIRenderer;
 use pgml::parse_pgml;
 use slint::{ComponentHandle, Model, ModelRc, VecModel, Weak};
